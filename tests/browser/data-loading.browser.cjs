@@ -152,7 +152,7 @@ async function residentRecovery(browser) {
 
     // Force the same authenticated notification lookup used by the UI. It must fail
     // refreshing the expired session while public catalog reads continue independently.
-    const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false));
+    const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false)).catch(() => false);
     await page.waitForSelector('.resident-business-card', { timeout: 15000 });
     const residentContentMs = await page.evaluate(() => Number(performance.now().toFixed(1)));
     assert.ok(residentContentMs < 3000, 'resident primary business cards must render within 3 seconds on simulated 4G: ' + residentContentMs);
