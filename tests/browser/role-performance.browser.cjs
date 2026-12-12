@@ -174,7 +174,7 @@ async function inspectRole(browser, role, path) {
         visibleQueueCards: document.querySelectorAll('.control-queue-grid .control-queue').length
       }));
       assert.equal(adminData.visibleTotal, '٤', 'admin summary should render the returned queue total');
-      assert.equal(adminData.visibleQueueCards, 13, 'all admin queue shortcuts should render');
+      assert.equal(adminData.visibleQueueCards, 10, 'all counted admin moderation queues should render');
       assert.ok(adminData.feedStartedAt > 0 && adminData.feedResolvedAt >= adminData.feedStartedAt, 'admin feed timing should be captured');
       adminData.feedToDataVisibleMs = Number((adminData.dataVisibleAt - adminData.feedStartedAt).toFixed(1));
       adminData.pageLoadToDataVisibleMs = Number(adminData.dataVisibleAt.toFixed(1));
