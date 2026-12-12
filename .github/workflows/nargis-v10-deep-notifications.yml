@@ -18,6 +18,10 @@ permissions:
 jobs:
   deep-notifications:
     runs-on: ubuntu-24.04
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_CI_ONLY_NOT_A_REAL_KEY_000000
     timeout-minutes: 20
     permissions:
       contents: read
@@ -93,7 +97,11 @@ jobs:
       - name: Apply canonical notification prerequisites in order
         run: |
           set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210042637_nargis_smart_ads_v1_foundation.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210043311_nargis_smart_ads_v1_operations.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210043403_nargis_smart_ads_v1_advertiser_fix.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210050422_nargis_merchant_growth_notifications_v1.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210050532_nargis_merchant_growth_quote_v1.sql
           sed -E '/^[[:space:]]*create extension if not exists pg_(cron|net)( with schema extensions)?;[[:space:]]*$/Id' supabase/migrations/20261210051218_nargis_smart_push_v1_schema.sql > "$RUNNER_TEMP/nargis-push-schema.sql"
           psql -X -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/nargis-push-schema.sql"
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210051850_nargis_growth_notices_v1_runtime.sql
