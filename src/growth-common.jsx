@@ -7,7 +7,8 @@ export const fmt=n=>n==null?'السعر بعد المراجعة':new Intl.Number
 export const day=x=>new Date(x).toLocaleString('ar-EG');
 export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=8000){
  const readCache=()=>cacheKey&&typeof window!=='undefined'?window.nargisAdminReadCacheGet?.(cacheKey)||null:null;
- const [data,set]=useState(()=>readCache()||{state:'loading'});
+ const [data,set]=useState(()=>readCache()||{state:'loading'}),[cacheRevision,setCacheRevision]=useState(0);
+ useEffect(()=>{if(!cacheKey)return;const invalidate=()=>setCacheRevision(x=>x+1);window.addEventListener('nargis-data-cache-invalidated',invalidate);return()=>window.removeEventListener('nargis-data-cache-invalidated',invalidate)},[cacheKey]);
  useEffect(()=>{
   if(!ready)return;
   let live=true,timer;
@@ -17,7 +18,7 @@ export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=8000){
   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('ADMIN_READ_TIMEOUT')),timeoutMs)});
   Promise.race([Promise.resolve().then(loader),timeout]).then(r=>{if(live)set(r)}).catch(()=>{if(live&&!cached)set({state:'error'})}).finally(()=>clearTimeout(timer));
   return()=>{live=false;clearTimeout(timer);if(cacheKey)window.removeEventListener('nargis-admin-data-updated',onUpdated)};
- },[ready,version,cacheKey,timeoutMs]);
+ },[ready,version,cacheKey,timeoutMs,cacheRevision]);
  return data;
 }
 export function Gate({data,retry}){return <section className="resident-empty">{data.state==='loading'?'جاري التحميل…':data.state==='signed-out'?<a className="btn" href="#account">تسجيل الدخول</a>:data.state==='unauthorized'?'الإدارة فقط':<><p>تعذر تحميل البيانات</p><button className="btn secondary" onClick={retry}>حاول مرة تانية</button></>}</section>}
