@@ -45,7 +45,7 @@ test('critical business and admin feeds avoid auth and membership waterfalls and
  assert.match(hook,/setTimeout\(\(\)=>reject\(new Error\('FEED_TIMEOUT'\)\),2800\)/);
  assert.match(hook,/setFeed\(\{state:'error'\}\)/);
  assert.match(backend,/\[NARGIS_REQUEST_TIMING\]/);
- assert.match(backend,/async function sessionUser\(\{timeoutMs=2600\}\)/);
+ assert.match(backend,/async function sessionUser\(\{timeoutMs=2600\}=\{\}\)/);
  assert.match(backend,/timeoutMs,maxRetries/);
 });
 
@@ -55,4 +55,13 @@ test('business and admin role styles are imported and included in Vite CSS build
  assert.match(control,/import '\.\/role-experiences-v2\.css'/);
  assert.match(vite,/initial_css_bytes=/);
  assert.match(vite,/deferred_css_bytes=/);
+});
+
+test('rating summary SQL uses one grouped scan instead of per-business LATERAL calls',()=>{
+ const migration=read('supabase/migrations/20261212220000_nargis_batch_rating_summaries_v2.sql');
+ assert.match(migration,/LEFT JOIN nargis_private\.business_ratings/);
+ assert.match(migration,/GROUP BY b\.id/);
+ assert.doesNotMatch(migration,/LATERAL/);
+ assert.match(migration,/b\.status = 'approved'/);
+ assert.match(migration,/NOT b\.paused/);
 });
