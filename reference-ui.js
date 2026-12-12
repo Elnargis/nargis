@@ -457,7 +457,7 @@ async function smartAdAdminAllowed(){
 };
 window.nargisSmartAdPause=async function(id){
  if(!validId(id)||await smartAdAdminAllowed()!=='ready')throw Error('غير مصرح');
- const rows=await api.rest('ad_campaigns_v1',{id:'eq.'+id},{method:'PATCH',body:{enabled:false},prefer:'return=representation'});
+ const rows=await api.rest('ad_campaigns_v1',{id:'eq.'+id},{method:'PATCH',body:{enabled:false},prefer:'return=representation',diagnosticScope:'smart-ads-center'});
  if(!Array.isArray(rows)||rows.length!==1)throw Error('تعذر إيقاف الحملة');return true;
 };
 window.nargisRecordSmartAd=async function(id,placement,event,session){
@@ -535,12 +535,12 @@ window.nargisBroadcastRead=async function(){
  const table={business:'businesses',product:'catalog_items',offer:'offers',post:'community_posts'}[kind],term=cleanSearch(String(query||'').slice(0,80));
  const p=kind==='post'?{select:'id,title',status:'eq.approved',closed:'eq.false',expires_at:'gt.'+new Date().toISOString(),order:'created_at.desc,id.asc',...(term?smartSearchV51(term,['title','description']):{})}:queryParams(table,{q:term,area:'all'});
  p.limit='26';p.offset=String(page*25);
- const rows=await api.rest(table,p);if(!Array.isArray(rows))throw Error('تعذر تحميل العناصر');
+ const rows=await api.rest(table,p,{timeoutMs:2400,diagnosticScope:'notification-center'});if(!Array.isArray(rows))throw Error('تعذر تحميل العناصر');
  return {rows:rows.slice(0,25).filter(x=>validId(x.id)).map(x=>({id:x.id,label:x.title||x.name||'عنصر',business:x.businesses?.name||''})),hasMore:rows.length>25};
 };
 window.nargisBroadcast=async function(body){
  if(await smartAdAdminAllowed()!=='ready')throw Error('غير مصرح');
- return api.rpc('smart_broadcast_v2',body);
+ return api.rpc('smart_broadcast_v2',body,{diagnosticScope:'notification-center'});
 };
 window.nargisSmartInbox=async function(user,unread=false){
  const u=user||await api.user(),role=document.body.dataset.appRole;
