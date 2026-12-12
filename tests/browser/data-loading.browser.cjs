@@ -146,7 +146,7 @@ async function residentRecovery(browser) {
     // refreshing the expired session while public catalog reads continue independently.
     const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false));
     await page.waitForSelector('.resident-business-card', { timeout: 15000 });
-    await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { timeout: 10000 });
+    await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { state: 'attached', timeout: 10000 });
     const ratingCardHeightBefore = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
     await page.waitForSelector('.resident-business-card .rating-summary:not(.rating-summary-placeholder)', { timeout: 10000 });
     const ratingCardHeightAfter = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
