@@ -105,12 +105,13 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
    let attempt=0;
    while(true){
     let r,raw,data=null;
+    const requestStarted=Date.now();
     try{
-     const requestStarted=Date.now();
      r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(requestTimeout)}:{})});
      raw=await r.text();
      console.debug?.('[NARGIS_REQUEST_TIMING]',{endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1});
     }catch(error){
+     console.debug?.('[NARGIS_REQUEST_TIMING]',{endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:0,attempt:attempt+1,error:error?.name||'network'});
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
      if(!noRetry&&retry){attempt++;await nargisRetryDelay();continue;}
      const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
