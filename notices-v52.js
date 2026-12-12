@@ -12,7 +12,7 @@ function relevantSeenV52(uid,role){
  try{const value=JSON.parse(localStorage.getItem('nargis-relevant-seen-v52:'+role+':'+uid)||'[]');return new Set(Array.isArray(value)?value.filter(x=>typeof x==='string').slice(-200):[])}catch{return new Set()}
 }
 window.nargisMarkRelevantV52=function(uid,role,key){
- if(!validId(uid)||!['resident','business'].includes(role)||! /^(?:(?:request|offer|urgent):[0-9a-f-]{36}|rating:[0-9a-f-]{36}:\d{13})$/i.test(key))return false;
+ if(!validId(uid)||!['resident','business'].includes(role)||! /^(?:(?:request|offer|urgent|personal-interest):[0-9a-f-]{36}|rating:[0-9a-f-]{36}:\d{13})$/i.test(key))return false;
  try{const seen=relevantSeenV52(uid,role);seen.add(key);localStorage.setItem('nargis-relevant-seen-v52:'+role+':'+uid,JSON.stringify([...seen].slice(-200)));window.dispatchEvent(new Event('nargis-notices-changed'));return true}catch{return false}
 };
 let relevantCacheV52=null, relevantEpochV52=0;
@@ -34,11 +34,15 @@ async function relevantFeedV53(user,force=false,entry=null){
    api.rest('profiles',{select:'area_id',id:'eq.'+uid,limit:'1'})
   ]);
   const ids=favorites.map(x=>x.business_id).filter(validId),area=profiles[0]?.area_id;
-  const [offers,urgent]=await Promise.all([
+  const personalSince=new Date(+now-30*86400000).toISOString();
+  const [offers,urgent,personalNotices]=await Promise.all([
    ids.length?api.rest('offers',{...queryParams('offers'),business_id:'in.('+ids.join(',')+')',created_at:'gte.'+since,limit:'12'}):[],
-   ['n1','n2'].includes(area)?api.rest('community_posts',{...postQuery,area_id:'eq.'+area,kind:'eq.urgent_service',author_id:'neq.'+uid,limit:'12'}):[]
+   ['n1','n2'].includes(area)?api.rest('community_posts',{...postQuery,area_id:'eq.'+area,kind:'eq.urgent_service',author_id:'neq.'+uid,limit:'12'}):[],
+   api.rest('personal_interest_notifications_v1',{select:'id,title,body,destination,created_at',recipient_id:'eq.'+uid,app_role:'eq.resident',created_at:'gte.'+personalSince,order:'created_at.desc,id.asc',limit:'12'})
   ]);
-  cards=[...offers.filter(x=>validId(x.id)&&ids.includes(x.business_id)&&Date.parse(x.created_at)>=Date.parse(favorites.find(f=>f.business_id===x.business_id)?.created_at)).map(x=>({key:'offer:'+x.id,label:'عرض جديد من محلاتك المفضلة: '+x.title,detail:x.businesses?.name||'',href:'#listing/offer/'+x.id,at:x.created_at})),
+  const personalCards=personalNotices.filter(x=>validId(x.id)&&/^#(?:store\/[0-9a-f-]{36}|listing\/offer\/[0-9a-f-]{36})$/i.test(x.destination||'')).map(x=>({key:'personal-interest:'+x.id,label:x.title,detail:x.body,href:x.destination,at:x.created_at}));
+  cards=[...personalCards,
+   ...offers.filter(x=>validId(x.id)&&ids.includes(x.business_id)&&Date.parse(x.created_at)>=Date.parse(favorites.find(f=>f.business_id===x.business_id)?.created_at)).map(x=>({key:'offer:'+x.id,label:'عرض جديد من محلاتك المفضلة: '+x.title,detail:x.businesses?.name||'',href:'#listing/offer/'+x.id,at:x.created_at})),
    ...urgent.filter(x=>validId(x.id)&&x.area_id===area&&x.kind==='urgent_service').map(x=>({key:'urgent:'+x.id,label:'طلب خدمة عاجلة في منطقتك: '+x.title,detail:'منشور حديث من الجيران',href:'#post/'+x.id,at:x.created_at}))];
  }else{
   const shops=await api.rest('businesses',{select:'id,name,area_id',owner_id:'eq.'+uid,status:'eq.approved',paused:'eq.false',order:'created_at.desc,id.asc',limit:'12'});
