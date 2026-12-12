@@ -50,7 +50,7 @@ body[data-app-role=control] .role-home-hero p{color:#effaff}
 .control-queue.tone-6>span{background:#f2ffd7;color:#587400}
 .control-queue>b{grid-column:1/-1;grid-row:2;min-width:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .control-queue>strong{grid-column:1;grid-row:3;font-size:18px;font-variant-numeric:tabular-nums}
-.control-queue>small{grid-column:2;grid-row:3;min-width:0;color:#6c6675;font-size:10px;line-height:1.4;text-align:left;overflow-wrap:anywhere}.control-queue>small.control-queue-open{white-space:nowrap;overflow-wrap:normal}
+.control-queue>small.control-queue-state{grid-column:1;grid-row:3;min-width:0;color:#6c6675;font-size:10px;line-height:1.4;text-align:right;overflow-wrap:anywhere}.control-queue>.control-queue-open{grid-column:2;grid-row:3;min-width:0;color:#005cd9;font-size:10px;font-weight:800;line-height:1.4;text-align:left;white-space:nowrap}
 body[data-app-role=control] #nav a[aria-current=page]{background:#e5f7ff;color:#005cd9}
 body[data-app-role=control] #nav a[aria-current=page] svg{color:#005cd9}
 body[data-app-role=control] #main .btn:not(.secondary),body[data-app-role=control] .role-home .btn:not(.secondary){background:#005cd9;border-color:#005cd9;color:#fff}
