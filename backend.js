@@ -115,7 +115,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   if(cacheTtl&&!skipCache){
    const cached=requestCache.get(cacheKey);
    if(cached){
-    if(Date.now()-cached.at>=cacheTtl&&!requestInflight.has(inflightKey))request(path,{method,token,prefer,idempotent,skipCache:true}).catch(()=>{});
+    if(Date.now()-cached.at>=cacheTtl&&!requestInflight.has(inflightKey))request(path,{method,token,prefer,idempotent,skipCache:true,timeoutMs,diagnosticScope}).catch(()=>{});
     nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:0,status:200,attempt:0,scope:diagnosticScope||null,cache:true});
      return cached.value;
    }
