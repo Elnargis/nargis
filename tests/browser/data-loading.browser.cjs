@@ -58,6 +58,8 @@ async function residentRecovery(browser) {
   });
   const page = await context.newPage();
   const scenario = { failSections: 0, failBusinesses: 0 };
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(String(error)));
   const observed = {
     refreshCalls: 0,
     refreshFinishedAt: 0,
@@ -148,7 +150,13 @@ async function residentRecovery(browser) {
     await page.waitForSelector('.resident-business-card', { timeout: 15000 });
     await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { state: 'attached', timeout: 10000 });
     const ratingCardHeightBefore = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
-    await page.waitForSelector('.resident-business-card .rating-summary:not(.rating-summary-placeholder)', { timeout: 10000 });
+    try {
+      await page.waitForSelector('.resident-business-card .rating-summary:not(.rating-summary-placeholder)', { timeout: 10000 });
+    } catch (error) {
+      const ratingDebug = await page.evaluate(() => ({ placeholders: document.querySelectorAll('.resident-business-card .rating-summary-placeholder').length, summaries: document.querySelectorAll('.resident-business-card .rating-summary:not(.rating-summary-placeholder)').length, text: document.querySelector('.resident-business-card')?.innerText }));
+      process.stdout.write('RATING DEBUG ' + JSON.stringify({ observed, ratingDebug, pageErrors }) + '\\n');
+      throw error;
+    }
     const ratingCardHeightAfter = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
     assert.ok(Math.abs(ratingCardHeightAfter - ratingCardHeightBefore) <= 1, 'resident card height must not shift when delayed rating summaries appear: ' + ratingCardHeightBefore + ' -> ' + ratingCardHeightAfter);
     assert.ok(observed.ratingRequestFinishedAt >= observed.ratingRequestStartedAt && observed.ratingRequestStartedAt > 0, 'rating summary request must be delayed and measured');
