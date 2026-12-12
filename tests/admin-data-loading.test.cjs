@@ -56,7 +56,7 @@ test('notification and smart-ad reads use stale-while-revalidate cache and finit
 
 test('smart-ad campaign reads no longer embed RLS-protected child tables in PostgREST', () => {
   const reference = read('reference-ui.js');
-  const migration = read('supabase/migrations/20261213011000_nargis_admin_data_read_fastpaths_v1.sql');
+  const migration = read('supabase/migrations/20261212232950_nargis_admin_data_read_fastpaths_v1.sql');
   assert.match(reference, /ad_admin_campaigns_read_v1/);
   assert.doesNotMatch(reference, /ad_creatives_v1\(campaign_id,media_type\),ad_bookings_v1/);
   assert.match(migration, /SECURITY DEFINER/);
@@ -74,7 +74,7 @@ test('admin queue home reuses cached data and does not show loading on a fresh r
 });
 
 test('only data-layer files are referenced by the admin data migration', () => {
-  const migration = read('supabase/migrations/20261213011000_nargis_admin_data_read_fastpaths_v1.sql');
+  const migration = read('supabase/migrations/20261212232950_nargis_admin_data_read_fastpaths_v1.sql');
   assert.doesNotMatch(migration, /ALTER TABLE .*ENABLE ROW LEVEL SECURITY/i);
   assert.match(migration, /ad_campaigns_v1_admin_created_idx/);
   for (const table of ['business_verifications','request_replies','reports','loyalty_programs','group_campaigns']) {
