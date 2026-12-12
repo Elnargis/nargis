@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const files=["backend.js","app.js","n02.js","n03.js","n04.js","n05.js","n06.js","n07.js","demo.js","n09.js","n12.js","n13.js","n14.js","n15.js","n16.js","reference-ui.js","notices-v52.js","video-ui05.js","n29-roles.js"];
+const files=["backend.js","app.js","n02.js","n03.js","n04.js","n05.js","n06.js","n07.js","demo.js","n09.js","n12.js","n13.js","n14.js","n15.js","n16.js","n18.js","reference-ui.js","notices-v52.js","video-ui05.js","n29-roles.js"];
 const dir=process.argv[2]||'dist';
 const runtime=fs.readFileSync(path.join(dir,'legacy-runtime.js'),'utf8');
 const sw=fs.readFileSync(path.join(dir,'sw.js'),'utf8');
