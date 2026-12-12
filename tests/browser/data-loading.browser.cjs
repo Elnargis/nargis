@@ -96,7 +96,7 @@ async function residentRecovery(browser) {
     if (homeRead) observed.homeRequests.push(path);
     if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
       observed.refreshCalls++;
-      await sleep(4000);
+      await sleep(8000);
       observed.failedRefreshStatus = 400;
       observed.refreshFinishedAt = Date.now();
       return reply(route, 400, { error: 'invalid_grant', message: 'Invalid Refresh Token' });
