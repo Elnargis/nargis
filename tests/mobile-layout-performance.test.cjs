@@ -72,7 +72,7 @@ test('business and admin role styles are imported and included in Vite CSS build
 });
 
 test('rating summary SQL uses one grouped scan instead of per-business LATERAL calls',()=>{
- const migration=read('supabase/migrations/20261212220000_nargis_batch_rating_summaries_v2.sql');
+ const migration=read('supabase/migrations/20261212215648_nargis_batch_rating_summaries_v2.sql');
  assert.match(migration,/LEFT JOIN nargis_private\.business_ratings/);
  assert.match(migration,/GROUP BY b\.id/);
  const sqlBody=migration.split('AS $function$')[1]||'';
