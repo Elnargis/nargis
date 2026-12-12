@@ -90,7 +90,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  }
  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('nargis-auth-changed',clearRequestCaches);
  async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,maxRetries}={}){
-  const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000),retryLimit=Number.isInteger(maxRetries)?Math.max(0,maxRetries):1;
+  const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000),retryLimit=maxRetries===0?0:1;
   const cacheTtl=requestCacheTtl(path,method),identity=requestIdentity(),requestEpoch=requestCacheEpoch,authMode=token?'auth':'public',cacheKey=nargisRequestCacheKey(identity,path,authMode),inflightKey=nargisRequestInflightKey(identity,method,path,authMode);
   if(cacheTtl&&!skipCache){
    const cached=requestCache.get(cacheKey);
