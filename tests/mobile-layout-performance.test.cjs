@@ -32,14 +32,14 @@ test('resident rating summary slot is reserved before the asynchronous response'
  assert.match(ratings,/error:enabled&&result.key===ids&&result.error/);
  assert.match(ratings,/onClick=\{ratingFeed.retry\}/);
  assert.match(cards,/<RatingStars rating=\{rating\} reserve\/>/);
- assert.match(read('backend.js'),/business_rating_summaries[\s\S]{0,180}timeoutMs:2500,maxRetries:0/);
+ assert.match(read('backend.js'),/business_rating_summaries[\s\S]{0,180}timeoutMs:2500,noRetry:true/);
  assert.match(css,/\.rating-summary-placeholder\{display:inline-flex;visibility:hidden;min-width:78px;min-height:18px/);
 });
 
 test('critical business and admin feeds avoid auth and membership waterfalls and fail within 3 seconds',()=>{
  const feed=read('reference-ui.js'),hook=read('src/role-home-feed.jsx'),backend=read('backend.js');
  assert.match(feed,/api\.sessionUser\(\{timeoutMs:2500\}\)/);
- assert.match(feed,/timeoutMs:2500,maxRetries:0/);
+ assert.match(feed,/timeoutMs:2500,noRetry:true/);
  const start=feed.indexOf('window.nargisRoleHomeFeed=async function(role)');
  const end=feed.indexOf('window.nargisAdminSectionsFeed=',start);
  const roleFeed=feed.slice(start,end);
@@ -49,7 +49,7 @@ test('critical business and admin feeds avoid auth and membership waterfalls and
  assert.match(hook,/setFeed\(\{state:'error'\}\)/);
  assert.match(backend,/\[NARGIS_REQUEST_TIMING\]/);
  assert.match(backend,/async function sessionUser\(\{timeoutMs=2600\}=\{\}\)/);
- assert.match(backend,/timeoutMs,maxRetries/);
+ assert.match(backend,/timeoutMs,noRetry/);
 });
 
 test('business and admin role styles are imported and included in Vite CSS build graph',()=>{
