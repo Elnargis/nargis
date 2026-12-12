@@ -5,7 +5,7 @@ export const packageCopy={reach:'ظهور في الرئيسية لسكان ال�
 export const mediaTypes=['image/jpeg','image/png','image/webp','image/gif','video/mp4'];
 export const fmt=n=>n==null?'السعر بعد المراجعة':new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(n))+' ج.م';
 export const day=x=>new Date(x).toLocaleString('ar-EG');
-export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=8000){
+export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=0){
  const readCache=()=>cacheKey&&typeof window!=='undefined'?window.nargisAdminReadCacheGet?.(cacheKey)||null:null;
  const [data,set]=useState(()=>readCache()||{state:'loading'}),[cacheRevision,setCacheRevision]=useState(0);
  useEffect(()=>{if(!cacheKey)return;const invalidate=()=>setCacheRevision(x=>x+1);window.addEventListener('nargis-data-cache-invalidated',invalidate);return()=>window.removeEventListener('nargis-data-cache-invalidated',invalidate)},[cacheKey]);
@@ -15,8 +15,9 @@ export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=8000){
   const cached=readCache();
   const onUpdated=e=>{if(live&&e.detail?.key===cacheKey&&e.detail?.data)set(e.detail.data)};
   if(cacheKey)window.addEventListener('nargis-admin-data-updated',onUpdated);
-  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('ADMIN_READ_TIMEOUT')),timeoutMs)});
-  Promise.race([Promise.resolve().then(loader),timeout]).then(r=>{if(live)set(r)}).catch(()=>{if(live&&!cached)set({state:'error'})}).finally(()=>clearTimeout(timer));
+  const task=Promise.resolve().then(loader);
+  const guarded=Number.isFinite(timeoutMs)&&timeoutMs>0?Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('ADMIN_READ_TIMEOUT')),timeoutMs)})]):task;
+  guarded.then(r=>{if(live)set(r)}).catch(()=>{if(live&&!cached)set({state:'error'})}).finally(()=>clearTimeout(timer));
   return()=>{live=false;clearTimeout(timer);if(cacheKey)window.removeEventListener('nargis-admin-data-updated',onUpdated)};
  },[ready,version,cacheKey,timeoutMs,cacheRevision]);
  return data;
