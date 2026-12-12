@@ -4,7 +4,21 @@ import {useRoleHomeFeed} from './role-home-feed.jsx';
 
 export function createControlRoutes(shared) {
   const {applications,referenceArt,Icon,ContentSkeleton,LazyRoute}=shared;
-const controlLinks=[['#moderate/businesses/pending/0','الأنشطة','shop',['businesses']],['#moderate/catalog_items/all/0','المنتجات والمنيو','tag',['catalog_items']],['#moderate/offers/all/0','العروض','tag',['offers']],['#moderate/community_posts/all/0','المنشورات','list',['community_posts']],['#moderate/request_replies/all/0','ردود مين عنده؟','list',['request_replies']],['#moderate/business_verifications/pending/0','طلبات التوثيق','check',['business_verifications']],['#moderate/reports/pending/0','البلاغات','bell',['reports']],['#request-admin/moderation_appeals/pending/0','الاعتراضات','check',['moderation_appeals']],['#request-admin/account_requests/pending/0','طلبات الحسابات','user',['account_requests']],['#photo-review/0/pending','صور الأنشطة والمنشورات','list',['entity_photos']],['#listing-photo-review/0/approved','صور المنتجات والعروض','shop',[]],['#audit-log','سجل القرارات','list',[]],['#admin-accounts/0','حسابات الإدارة','user',[]]];
+const controlLinks=[
+  ['#moderate/businesses/pending/0','الأنشطة','shop',['businesses']],
+  ['#moderate/catalog_items/all/0','المنتجات والمنيو','package',['catalog_items']],
+  ['#moderate/offers/all/0','العروض','tag',['offers']],
+  ['#moderate/community_posts/all/0','المنشورات','message-square',['community_posts']],
+  ['#moderate/request_replies/all/0','ردود مين عنده؟','messages-square',['request_replies']],
+  ['#moderate/business_verifications/pending/0','طلبات التوثيق','shield-check',['business_verifications']],
+  ['#moderate/reports/pending/0','البلاغات','flag',['reports']],
+  ['#request-admin/moderation_appeals/pending/0','الاعتراضات','rotate-ccw',['moderation_appeals']],
+  ['#request-admin/account_requests/pending/0','طلبات الحسابات','user-plus',['account_requests']],
+  ['#photo-review/0/pending','صور الأنشطة والمنشورات','image',['entity_photos']],
+  ['#listing-photo-review/0/approved','صور المنتجات والعروض','image',[]],
+  ['#audit-log','سجل القرارات','clipboard-list',[]],
+  ['#admin-accounts/0','حسابات الإدارة','users',[]]
+];
   let homePromise;
   const loadHome=()=>homePromise ||= import('./control-home-workspace.jsx').then(m=>m.createControlHome({useRoleHomeFeed,applications,referenceArt,Icon,ContentSkeleton,controlLinks}));
   const ControlHome=React.lazy(()=>loadHome().then(Component=>({default:Component})));
