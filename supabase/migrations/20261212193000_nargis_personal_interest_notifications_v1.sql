@@ -109,7 +109,7 @@ begin
   where user_id=v_user order by last_interacted_at desc,id desc offset 60
  );
  return v_recorded;
-end $;
+end $$;
 revoke all on function nargis_growth_private.record_personal_search_interest_v1(text[],text,uuid) from public,anon,authenticated;
 
 create function public.record_personal_search_interest_v1(p_topics text[],p_source_kind text,p_source_id uuid)
