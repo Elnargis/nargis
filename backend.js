@@ -98,7 +98,6 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  function requestCacheTtl(path,method){
   if(method!=='GET'||!path.startsWith('/rest/v1/'))return 0;
   const [resource,query='']=path.slice('/rest/v1/'.length).split('?'),params=new URLSearchParams(query);
-  if(resource==='admin_members')return 60000;
   if(resource==='account_notices'||resource==='smart_notice_inbox_v1')return 20000;
   if(resource==='smart_broadcasts_v1')return 15000;
   if(resource.startsWith('admin_')||resource.includes('moderation')||resource==='favorites'||resource==='profiles')return 0;
