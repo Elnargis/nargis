@@ -51,7 +51,7 @@ test('notification and smart-ad reads use stale-while-revalidate cache and finit
   assert.match(common, /nargisAdminReadCacheGet/);
   assert.match(broadcast, /'broadcast-admin'/);
   assert.match(ads, /nargis-admin-data-updated/);
-  assert.match(ads, /5600/);
+  assert.match(ads, /8000/);
 });
 
 test('smart-ad campaign reads no longer embed RLS-protected child tables in PostgREST', () => {
