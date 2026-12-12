@@ -38,18 +38,21 @@ end $$;
 -- The same event cannot be re-created by re-approving the same business.
 update public.businesses set status='pending' where id='20000000-0000-4000-8000-000000000003';
 update public.businesses set status='approved' where id='20000000-0000-4000-8000-000000000003';
-do $$ begin
- if (select count(*) from public.personal_interest_notifications_v1 where recipient_id='10000000-0000-4000-8000-000000000001')<>3 then raise exception 'event deduplication failed'; end if;
+do $ declare n integer; begin
+ select count(*) into n from public.personal_interest_notifications_v1 where recipient_id='10000000-0000-4000-8000-000000000001';
+ if n<>3 then raise exception 'event deduplication failed'; end if;
  if has_table_privilege('authenticated','public.personal_interest_notifications_v1','INSERT') then raise exception 'authenticated role can insert notifications directly'; end if;
  if has_table_privilege('authenticated','nargis_growth_private.personal_search_signals_v1','SELECT') then raise exception 'private signal table is readable by clients'; end if;
 end $$;
 set role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
-do $$ begin
- if (select count(*) from public.personal_interest_notifications_v1)<>0 then raise exception 'RLS exposed another resident notifications'; end if;
+do $ declare n integer; begin
+ select count(*) into n from public.personal_interest_notifications_v1;
+ if n<>0 then raise exception 'RLS exposed another resident notifications'; end if;
 end $$;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
-do $$ begin
- if (select count(*) from public.personal_interest_notifications_v1)<>3 then raise exception 'owner cannot read own notifications'; end if;
+do $ declare n integer; begin
+ select count(*) into n from public.personal_interest_notifications_v1;
+ if n<>3 then raise exception 'owner cannot read own notifications'; end if;
 end $$;
 reset role;
