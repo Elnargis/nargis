@@ -10,9 +10,12 @@ test('admin moderation categories render as independent RTL grid cards with real
  assert.match(home,/className="control-queue-icon"/);
  assert.match(home,/new Intl\.NumberFormat\('ar-EG'\)\.format\(count\)/);
  assert.match(home,/لا توجد عناصر معلّقة/);
+ assert.match(home,/فتح القائمة/);
+ assert.match(home,/control-queue-open/);
  assert.match(css,/\.control-queue-grid\{display:grid/);
  assert.match(css,/\.control-queue\{position:relative;display:grid/);
  assert.match(css,/\.control-queue\{[^}]*direction:rtl/);
+ assert.match(css,/\.control-queue>small\.control-queue-open\{white-space:nowrap/);
 });
 
 test('business activity card and actions use real grid layout at narrow widths',()=>{
