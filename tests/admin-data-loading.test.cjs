@@ -41,6 +41,8 @@ test('notification and smart-ad reads use stale-while-revalidate cache and finit
   assert.match(reference, /nargisAdminReadCachedV1\('broadcast-admin'/);
   assert.match(reference, /nargisAdminReadCachedV1\('smart-ads-admin'/);
   assert.match(reference, /api\.sessionUser\(\{timeoutMs:2400\}\)/);
+  assert.match(reference, /Promise\.allSettled\(\[/);
+  assert.match(reference, /nargisAdminReadCachePatchV1\('broadcast-admin'/);
   assert.match(common, /timeoutMs=8000/);
   assert.match(common, /nargisAdminReadCacheGet/);
   assert.match(broadcast, /'broadcast-admin'/);
