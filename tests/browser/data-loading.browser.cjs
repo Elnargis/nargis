@@ -49,6 +49,7 @@ async function makeBrowser() {
 async function residentRecovery(browser) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   await context.addInitScript(() => {
+    localStorage.setItem('nargis-demo', 'false');
     localStorage.setItem('nargis-session-v2', JSON.stringify({
       access_token: 'expired-access-token',
       refresh_token: 'expired-refresh-token',
