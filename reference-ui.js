@@ -192,12 +192,12 @@ window.nargisSaveFavorite=async function(id){
 };
 
 window.nargisRoleHomeFeed=async function(role){
- const user=await api.sessionUser({timeoutMs:2500});if(!user)return {state:'signed-out'};
+ const user=await api.sessionUser({timeoutMs:2500,diagnosticScope:role==='control'?'admin-review':'role-home'});if(!user)return {state:'signed-out'};
  if(role==='business'){
   const [profile,rows]=await Promise.all([api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'},{timeoutMs:2500,noRetry:true}),api.rest('businesses',{select:'id,name,status,category_id,area_id,paused',owner_id:'eq.'+user.id,order:'created_at.desc,id.desc',limit:'25'},{timeoutMs:2500,noRetry:true})]);if(!profileComplete02(profile[0],'business'))return {state:'profile-required'};
   return {state:'ready',businesses:rows.map(row=>({id:String(row.id),name:String(row.name||''),status:String(row.status||''),paused:!!row.paused,area:areaName(row.area_id),category:catName(row.category_id)}))};
  }
- const rows=await api.rpc('admin_queue_counts',{}, {timeoutMs:2500});if(!Array.isArray(rows)||!rows.length)return {state:'unauthorized'};const queue=Object.fromEntries((rows||[]).map(row=>[String(row.entity_type),Math.max(0,Number(row.total)||0)]));const total=Object.values(queue).reduce((sum,count)=>sum+count,0);
+ const rows=await api.rpc('admin_queue_counts',{}, {timeoutMs:2500,diagnosticScope:'admin-review'});if(!Array.isArray(rows)||!rows.length)return {state:'unauthorized'};const queue=Object.fromEntries((rows||[]).map(row=>[String(row.entity_type),Math.max(0,Number(row.total)||0)]));const total=Object.values(queue).reduce((sum,count)=>sum+count,0);
  return {state:'ready',queue,total};
 };
 
@@ -398,8 +398,8 @@ window.nargisSmartAdCreative=async function(id){
 };
 
 async function smartAdAdminAllowed(){
-  const user=await api.sessionUser({timeoutMs:2400});if(!user)return 'signed-out';
-  const rows=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400});
+  const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'admin-operations'});if(!user)return 'signed-out';
+  const rows=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400,diagnosticScope:'admin-operations'});
   return rows.length?'ready':'unauthorized';
  }
  const nargisAdminReadCacheV1=new Map(),nargisAdminReadInflightV1=new Map();let nargisAdminReadCacheEpochV1=0;
@@ -434,11 +434,11 @@ async function smartAdAdminAllowed(){
  window.addEventListener('nargis-data-cache-invalidated',nargisAdminReadCacheClearV1);
  window.nargisSmartAdAdminRead=async function(){
   return nargisAdminReadCachedV1('smart-ads-admin',async()=>{
-   const user=await api.sessionUser({timeoutMs:2400});if(!user)return {state:'signed-out',rows:[],stats:null};
+   const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'smart-ads-center'});if(!user)return {state:'signed-out',rows:[],stats:null};
    try{
     const [rows,stats]=await Promise.all([
-     api.rpc('ad_admin_campaigns_read_v1',{p_limit:2001,p_offset:0},{timeoutMs:2400}),
-     api.rpc('ad_admin_summary_v1',{p_days:30},{timeoutMs:2400}).catch(()=>null)
+     api.rpc('ad_admin_campaigns_read_v1',{p_limit:2001,p_offset:0},{timeoutMs:2400,diagnosticScope:'smart-ads-center'}),
+     api.rpc('ad_admin_summary_v1',{p_days:30},{timeoutMs:2400,diagnosticScope:'smart-ads-center'}).catch(()=>null)
     ]);
     if(!Array.isArray(rows))throw Error('تعذر تحميل الحملات');
     if(rows.length>2000)throw Error('تجاوز عدد الحملات حد التحميل');
@@ -500,12 +500,12 @@ window.nargisGrowthCreative=async function(id){
 };
 window.nargisBroadcastRead=async function(){
   return nargisAdminReadCachedV1('broadcast-admin',async()=>{
-   const user=await api.sessionUser({timeoutMs:2400});if(!user)return {state:'signed-out'};
+   const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'notification-center'});if(!user)return {state:'signed-out'};
    const [membershipResult,permissionResult,categoryResult,historyResult]=await Promise.allSettled([
-    api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400}),
-    api.rpc('notice_permissions_read_v2',{},{timeoutMs:2400}),
-    api.rest('categories',{select:'id,name',business_enabled:'eq.true',order:'name.asc'},{timeoutMs:2400}),
-    api.rest('smart_broadcasts_v1',{select:'id,title,body,audience,area,category_id,sound,destination,send_at,recipient_count,created_at,purpose,image_path',order:'created_at.desc,id.asc',limit:'50'},{timeoutMs:2400,forceRefresh:true})
+    api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400,diagnosticScope:'notification-center'}),
+    api.rpc('notice_permissions_read_v2',{},{timeoutMs:2400,diagnosticScope:'notification-center'}),
+    api.rest('categories',{select:'id,name',business_enabled:'eq.true',order:'name.asc'},{timeoutMs:2400,diagnosticScope:'notification-center'}),
+    api.rest('smart_broadcasts_v1',{select:'id,title,body,audience,area,category_id,sound,destination,send_at,recipient_count,created_at,purpose,image_path',order:'created_at.desc,id.asc',limit:'50'},{timeoutMs:2400,forceRefresh:true,diagnosticScope:'notification-center'})
    ]);
    if(membershipResult.status==='rejected'){const error=membershipResult.reason;if([401,403].includes(error?.status)||error?.code==='42501')return {state:'unauthorized'};throw error;}
    if(!membershipResult.value?.length)return {state:'unauthorized'};
@@ -521,7 +521,7 @@ window.nargisBroadcastRead=async function(){
    const categories=categoryResult.value,history=historyResult.value;
    if(history.length){
     const ids=history.map(x=>x.id),cacheEpoch=nargisAdminReadCacheEpochV1;
-    api.rpc('broadcast_stats_v2',{p_ids:ids},{timeoutMs:2400}).then(stats=>{
+    api.rpc('broadcast_stats_v2',{p_ids:ids},{timeoutMs:2400,diagnosticScope:'notification-center'}).then(stats=>{
      if(cacheEpoch!==nargisAdminReadCacheEpochV1)return;
      nargisAdminReadCachePatchV1('broadcast-admin',{stats:Array.isArray(stats)?stats:[]},current=>JSON.stringify((current.history||[]).map(x=>x.id))===JSON.stringify(ids));
     }).catch(()=>{});
