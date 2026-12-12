@@ -100,7 +100,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   const [resource,query='']=path.slice('/rest/v1/'.length).split('?'),params=new URLSearchParams(query);
   if(resource==='account_notices')return 20000;
   if(resource==='smart_broadcasts_v1')return 15000;
-  if(resource.startsWith('admin_')||resource.includes('moderation')||resource==='favorites'||resource==='profiles')return 0;
+  if(resource.startsWith('admin_')||resource.includes('moderation')||resource==='smart_notice_inbox_v1'||resource==='favorites'||resource==='profiles')return 0;
   if(resource==='app_sections')return 60000;
   if(['categories','areas','business_subcategories'].includes(resource))return 600000;
   if(resource==='home_ad_slots'&&params.get('limit')==='3'&&params.get('enabled')==='eq.true')return 60000;
