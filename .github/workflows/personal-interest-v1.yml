@@ -46,6 +46,8 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
       NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_isolated_build_placeholder_0000000000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
