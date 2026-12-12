@@ -116,7 +116,8 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
    const cached=requestCache.get(cacheKey);
    if(cached){
     if(Date.now()-cached.at>=cacheTtl&&!requestInflight.has(inflightKey))request(path,{method,token,prefer,idempotent,skipCache:true}).catch(()=>{});
-    return cached.value;
+    nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:0,status:200,attempt:0,scope:diagnosticScope||null,cache:true});
+     return cached.value;
    }
   }
   if(method==='GET'&&requestInflight.has(inflightKey))return requestInflight.get(inflightKey);
@@ -257,7 +258,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   if(!/^[a-z_][a-z0-9_]*$/.test(name))throw Error('invalid rpc');
   const hadSession=!!session,token=await access({timeoutMs:options.timeoutMs,diagnosticScope:options.diagnosticScope});assertCurrentToken(hadSession,token,true);
   const identity=requestIdentity(),memoTtl=nargisRpcMemoTtl(name),memoKey=identity+'|'+name+'|'+JSON.stringify(body??{}),memoEpoch=rpcMemoEpoch;
-  if(memoTtl){const cached=rpcMemo.get(memoKey);if(cached&&Date.now()-cached.at<memoTtl)return cached.value;}
+  if(memoTtl){const cached=rpcMemo.get(memoKey);if(cached&&Date.now()-cached.at<memoTtl){nargisRecordRequestDiagnosticV1({endpoint:'/rest/v1/rpc/'+name,method:'POST',durationMs:0,status:200,attempt:0,scope:options.diagnosticScope||null,cache:true});return cached.value;}}
   const path='/rest/v1/rpc/'+name,key=nargisRpcInflightKey(identity,name,body);
   const execute=async()=>{
    const result=await scopedResponse(path,{method:'POST',body,token,idempotent:nargisIsReadOnlyRpc(name),...(options.timeoutMs?{timeoutMs:options.timeoutMs}:{}),...(options.noRetry===true?{noRetry:true}:{}),...(options.diagnosticScope?{diagnosticScope:options.diagnosticScope}:{})});
