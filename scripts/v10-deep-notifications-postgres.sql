@@ -60,6 +60,7 @@ insert into public.notice_preferences_v2(user_id,app_role,marketing_enabled,cate
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
 insert into public.businesses(name,description,category_id,area_id,public_phone,contact_consent)
  values('نشاط اختبار الإشعارات','نشاط منشور لاختبار وجهة الإشعار','shops','n1','01012345678',true);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
 update public.businesses set status='approved',paused=false where owner_id='10000000-0000-4000-8000-000000000002';
 insert into public.catalog_items(business_id,kind,name,description,price)
  select id,'product','منتج اختبار الوجهة','وصف منتج اختبار الوجهة',10 from public.businesses where owner_id='10000000-0000-4000-8000-000000000002';
@@ -71,6 +72,7 @@ do $$begin if not exists(select 1 from public.offers o join public.businesses b 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
 insert into public.community_posts(kind,area_id,title,description)
  values('request','n1','منشور اختبار الوجهة','وصف منشور اختبار الوجهة');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
 update public.community_posts set status='approved' where author_id='10000000-0000-4000-8000-000000000003';
 
 set role authenticated;
