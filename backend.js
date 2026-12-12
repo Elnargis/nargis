@@ -256,18 +256,18 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 if(typeof window!=='undefined'){
  window.nargisIdentityKey=()=>api.identityKey();
  const validRatingId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
- const ratingSummaryCache=new Map(),ratingSummaryInflight=new Map(),ratingSummaryTtlMs=60000;
+ const ratingSummaryCache=new Map(),ratingSummaryInflight=new Map(),ratingSummaryTtlMs=60000;let ratingSummaryEpoch=0;
  window.nargisRatingSummaries=async ids=>{
   const list=[...new Set(ids.filter(validRatingId))].sort().slice(0,30);
   if(!list.length)return {};
   const key=list.join(','),cached=ratingSummaryCache.get(key);
   if(cached&&Date.now()-cached.at<ratingSummaryTtlMs)return cached.value;
   if(ratingSummaryInflight.has(key))return ratingSummaryInflight.get(key);
+  const epoch=ratingSummaryEpoch;
   const task=(async()=>{
    const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:2500,noRetry:true});
    const value=Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
-   ratingSummaryCache.set(key,{at:Date.now(),value});
-   while(ratingSummaryCache.size>30)ratingSummaryCache.delete(ratingSummaryCache.keys().next().value);
+   if(epoch===ratingSummaryEpoch){ratingSummaryCache.set(key,{at:Date.now(),value});while(ratingSummaryCache.size>30)ratingSummaryCache.delete(ratingSummaryCache.keys().next().value);}
    return value;
   })();
   ratingSummaryInflight.set(key,task);
@@ -277,6 +277,7 @@ if(typeof window!=='undefined'){
   if(!validRatingId(id)||!Number.isInteger(stars)||stars<1||stars>5||typeof reason!=='string'||reason.trim().length>500)throw Error('أكمل التقييم وسبب التقييم.');
   if(!api.hasSession())return 'signed-out';
   if(await api.rpc('submit_business_rating',{p_business_id:id,p_stars:stars,p_reason:reason.trim()})!==true)throw Error('تعذر حفظ التقييم.');
+  ratingSummaryEpoch++;ratingSummaryCache.clear();ratingSummaryInflight.clear();
   return 'saved';
  };
  window.nargisRatingFeedback=async (id,offset=0)=>{
