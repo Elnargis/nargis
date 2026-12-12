@@ -73,7 +73,7 @@ test('migration keeps personal signals private, deduplicated, bounded and separa
  assert.match(migration,/offset 60/);
  assert.match(migration,/last_interacted_at>=now\(\)-interval '30 days'/);
  assert.match(migration,/recipient_id,created_at desc/);
- assert.match(migration,/timezone\('Africa\\/Cairo',n\\.created_at\\)::date=d/);
+ assert.ok(migration.includes("timezone('Africa/Cairo',n.created_at)::date=d"));
  assert.match(migration,/if v_count>=3/);
  assert.match(migration,/personal_interest_new_business_v1/);
  assert.match(migration,/personal_interest_new_offer_v1/);
