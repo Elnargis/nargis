@@ -89,8 +89,8 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   return 0;
  }
  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('nargis-auth-changed',clearRequestCaches);
- async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,maxRetries}={}){
-  const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000),retryLimit=maxRetries===0?0:1;
+ async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,noRetry=false}={}){
+  const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000);
   const cacheTtl=requestCacheTtl(path,method),identity=requestIdentity(),requestEpoch=requestCacheEpoch,authMode=token?'auth':'public',cacheKey=nargisRequestCacheKey(identity,path,authMode),inflightKey=nargisRequestInflightKey(identity,method,path,authMode);
   if(cacheTtl&&!skipCache){
    const cached=requestCache.get(cacheKey);
@@ -112,13 +112,13 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      console.debug?.('[NARGIS_REQUEST_TIMING]',{endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1});
     }catch(error){
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
-     if(attempt<retryLimit&&retry){attempt++;await nargisRetryDelay();continue;}
+     if(!noRetry&&retry){attempt++;await nargisRetryDelay();continue;}
      const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
      e.code=error?.name==='TimeoutError'||error?.name==='AbortError'?'NARGIS_TIMEOUT':'NARGIS_NETWORK';throw e;
     }
     try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}
     if(!r.ok){
-     if(attempt<retryLimit&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status})){attempt++;await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*301)));continue;}
+     if(!noRetry&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status})){attempt++;await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*301)));continue;}
      const e=new Error('تعذر إتمام العملية ('+r.status+')');e.status=r.status;e.code=typeof data?.error_code==='string'?data.error_code:typeof data?.code==='string'?data.code:'';if(data?.message==='daily write limit exceeded')e.message='تم بلوغ الحد اليومي للنشر. حاول مرة أخرى غدًا.';throw e;
     }
     if(cacheTtl&&nargisCanStoreRequestCache(identity,requestIdentity(),requestEpoch,requestCacheEpoch))nargisStoreRequestCache(requestCache,cacheKey,{at:Date.now(),value:data});
@@ -169,7 +169,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   if(!session)return null;if(session.expires_at>Date.now()/1000+60)return session.access_token;
   const epoch=sessionEpoch;if(refreshing?.epoch===epoch)return refreshing.promise;
   const task={epoch,promise:null},refreshToken=session.refresh_token;refreshing=task;
-  task.promise=(async()=>{try{const s=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refreshToken},...(options.timeoutMs?{timeoutMs:options.timeoutMs,maxRetries:0}:{})});if(epoch!==sessionEpoch)return null;if(!accept(s))throw Error('invalid session');return session.access_token}catch(e){if(epoch===sessionEpoch&&(e.status===400||e.status===401||e.status===403))save(null);throw e}finally{if(refreshing===task)refreshing=null}})();
+  task.promise=(async()=>{try{const s=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refreshToken},...(options.timeoutMs?{timeoutMs:options.timeoutMs,noRetry:true}:{})});if(epoch!==sessionEpoch)return null;if(!accept(s))throw Error('invalid session');return session.access_token}catch(e){if(epoch===sessionEpoch&&(e.status===400||e.status===401||e.status===403))save(null);throw e}finally{if(refreshing===task)refreshing=null}})();
   return task.promise;
  }
  // Never send a deferred request using an earlier account's credentials after a session switch.
@@ -236,7 +236,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   if(memoTtl){const cached=rpcMemo.get(memoKey);if(cached&&Date.now()-cached.at<memoTtl)return cached.value;}
   const path='/rest/v1/rpc/'+name,key=nargisRpcInflightKey(identity,name,body);
   const execute=async()=>{
-   const result=await scopedResponse(path,{method:'POST',body,token,idempotent:nargisIsReadOnlyRpc(name),...(options.timeoutMs?{timeoutMs:options.timeoutMs}:{}),...(Number.isInteger(options.maxRetries)?{maxRetries:options.maxRetries}:{})});
+   const result=await scopedResponse(path,{method:'POST',body,token,idempotent:nargisIsReadOnlyRpc(name),...(options.timeoutMs?{timeoutMs:options.timeoutMs}:{}),...(options.noRetry===true?{noRetry:true}:{})});
    if(memoTtl&&hadSession&&requestIdentity()===identity&&memoEpoch===rpcMemoEpoch)rpcMemo.set(memoKey,{at:Date.now(),value:result});
    return result;
   };
@@ -258,7 +258,7 @@ if(typeof window!=='undefined'){
  window.nargisRatingSummaries=async ids=>{
   const list=[...new Set(ids.filter(validRatingId))].slice(0,30);
   if(!list.length)return {};
-  const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{timeoutMs:2500,maxRetries:0});
+  const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{timeoutMs:2500,noRetry:true});
   return Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
  };
  window.nargisSubmitRating=async (id,stars,reason)=>{
