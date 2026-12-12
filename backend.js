@@ -125,20 +125,22 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   const execute=async()=>{
    let attempt=0;
    while(true){
-    let r,raw,data=null;
+    let r,raw,data=null,timeoutController=null,timeoutId=null;
     const requestStarted=Date.now();
+    const requestSignal=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(requestTimeout):typeof AbortController!=='undefined'?(timeoutController=new AbortController(),timeoutId=setTimeout(()=>timeoutController.abort(),requestTimeout),timeoutController.signal):undefined;
     try{
-     r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(requestTimeout)}:{})});
+     r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});
      raw=await r.text();
      try{data=raw?JSON.parse(raw):null}catch{}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1,...(!r.ok?{errorCode:data?.error_code||data?.code||null,errorMessage:data?.message||data?.error_description||data?.error||(raw?raw.slice(0,240):'HTTP '+r.status)}:{})});
     }catch(error){
+     if(timeoutId)clearTimeout(timeoutId);
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:0,attempt:attempt+1,errorCode:error?.name||'network',errorMessage:error?.message||String(error||'network error')});
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
      if(!noRetry&&retry){attempt++;await nargisRetryDelay();continue;}
      const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
      e.code=error?.name==='TimeoutError'||error?.name==='AbortError'?'NARGIS_TIMEOUT':'NARGIS_NETWORK';throw e;
-    }
+    }finally{if(timeoutId)clearTimeout(timeoutId);}
     try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}
     if(!r.ok){
      if(!noRetry&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status})){attempt++;await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*301)));continue;}
