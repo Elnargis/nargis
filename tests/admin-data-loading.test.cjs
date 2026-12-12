@@ -22,7 +22,7 @@ test('read-only admin RPCs are retryable, bounded and memoized', () => {
   for (const name of ['notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','ad_admin_campaigns_read_v1']) {
     assert.ok(source.includes("'" + name + "'"), name + ' is classified as a read-only RPC');
   }
-  assert.match(source, /access\(options\.timeoutMs\?\{timeoutMs:options\.timeoutMs\}:\{\}\)/);
+  assert.match(source, /access\(\{timeoutMs:options\.timeoutMs,diagnosticScope:options\.diagnosticScope\}\)/);
   assert.match(source, /nargisWaitWithTimeoutV1\(refreshing\.promise,options\.timeoutMs\)/);
 });
 
