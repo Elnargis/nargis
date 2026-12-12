@@ -34,8 +34,9 @@ create function nargis_growth_private.personal_interest_category_v1(p_topic text
 returns text language sql immutable set search_path='' as $$
  select case
   when p_topic in ('pizza','restaurant','dessert') then 'food'
-  when p_topic in ('market','produce','pharmacy','sportswear','kidswear','stationery','furniture','cosmetics') then 'shops'
-  when p_topic in ('ac','appliance','electrician','plumbing','sanitary','fitness','moving','salonWomen','salonMen','services') then 'services'
+  when p_topic in ('market','produce','appliance','sportswear','kidswear','stationery','furniture','cosmetics') then 'shops'
+  when p_topic in ('pharmacy','fitness') then 'health'
+  when p_topic in ('ac','electrician','plumbing','sanitary','moving','salonWomen','salonMen','services') then 'services'
   when p_topic='nursery' then 'education'
   when p_topic='curtain' then 'homebiz'
   else null end
