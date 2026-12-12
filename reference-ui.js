@@ -452,7 +452,7 @@ async function smartAdAdminAllowed(){
  window.nargisSmartAdSave=async function(id,campaign,creative,booking){
  if(id!=null&&!validId(id))throw Error('حملة غير صالحة');
  if(await smartAdAdminAllowed()!=='ready')throw Error('غير مصرح');
- const saved=await api.rpc('save_smart_ad_v1',{p_id:id||null,p_campaign:campaign,p_creative:creative||null,p_booking:booking||null});
+ const saved=await api.rpc('save_smart_ad_v1',{p_id:id||null,p_campaign:campaign,p_creative:creative||null,p_booking:booking||null},{diagnosticScope:'smart-ads-center'});
  if(!validId(saved))throw Error('تعذر تأكيد الحفظ');return saved;
 };
 window.nargisSmartAdPause=async function(id){
