@@ -41,7 +41,7 @@ test('notification and smart-ad reads use stale-while-revalidate cache and finit
   assert.match(reference, /nargisAdminReadCachedV1\('broadcast-admin'/);
   assert.match(reference, /nargisAdminReadCachedV1\('smart-ads-admin'/);
   assert.match(reference, /api\.sessionUser\(\{timeoutMs:2400\}\)/);
-  assert.match(common, /timeoutMs=5600/);
+  assert.match(common, /timeoutMs=8000/);
   assert.match(common, /nargisAdminReadCacheGet/);
   assert.match(broadcast, /'broadcast-admin'/);
   assert.match(ads, /nargis-admin-data-updated/);
@@ -64,7 +64,7 @@ test('admin queue home reuses cached data and does not show loading on a fresh r
   assert.match(home, /ROLE_HOME_CACHE_TTL_MS = 15000/);
   assert.match(home, /roleHomeCache\.get\(key\)/);
   assert.match(home, /if\(Date\.now\(\)-cached\.at<ROLE_HOME_CACHE_TTL_MS\)return/);
-  assert.match(home, /ROLE_HOME_TIMEOUT_MS = 5600/);
+  assert.match(home, /ROLE_HOME_TIMEOUT_MS = 8000/);
 });
 
 test('only data-layer files are referenced by the admin data migration', () => {
