@@ -263,7 +263,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
    if(memoTtl&&hadSession&&requestIdentity()===identity&&memoEpoch===rpcMemoEpoch)rpcMemo.set(memoKey,{at:Date.now(),value:result});
    return result;
   };
-  if(!nargisIsReadOnlyRpc(name)){const result=await execute();if(hadSession&&requestIdentity()===identity){nargisClearRequestMaps(requestCache,requestInflight,rpcInflight,rpcMemo);requestCacheEpoch++;rpcMemoEpoch++;nargisDispatchDataCacheInvalidatedV1(path);}return result;}
+  if(!nargisIsReadOnlyRpc(name))return execute();
   const task=nargisInFlightRequest(rpcInflight,key,execute);
   try{return await task;}finally{if(rpcInflight.get(key)===task)rpcInflight.delete(key);}
  }
