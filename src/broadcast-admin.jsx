@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {day,useLoad,Gate,Frame} from './growth-common.jsx';
 export function BroadcastAdmin({ready}){
  const [v,setV]=useState(0),[audience,setAudience]=useState('all'),[area,setArea]=useState('all'),[category,setCategory]=useState(''),[purpose,setPurpose]=useState('general'),[title,setTitle]=useState(''),[body,setBody]=useState(''),[sound,setSound]=useState(true),[dest,setDest]=useState('#notices'),[schedule,setSchedule]=useState(''),[count,setCount]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[image,setImage]=useState(null),[imageSrc,setImageSrc]=useState(''),[uploaded,setUploaded]=useState('');
- const d=useLoad(ready,()=>window.nargisBroadcastRead(),v,'broadcast-admin'),refresh=()=>setV(x=>x+1);
+ const d=useLoad(ready,()=>window.nargisBroadcastRead(),v,'broadcast-admin',8000),refresh=()=>setV(x=>x+1);
  const canCategory=audience==='business'||audience==='resident'&&purpose==='marketing';
  const [targetKind,setTargetKind]=useState(''),[target,setTarget]=useState(null),[targetQuery,setTargetQuery]=useState(''),[targetPage,setTargetPage]=useState(0),[targetData,setTargetData]=useState({rows:[],hasMore:false,state:'idle'});
  const targetPrefix={offer:'#listing/offer/',product:'#listing/product/',business:'#store/',post:'#post/'};
