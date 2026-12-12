@@ -47,8 +47,9 @@ async function makeBrowser() {
 }
 
 async function residentRecovery(browser) {
-  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
   await context.addInitScript(() => {
+    localStorage.setItem('nargis-demo', 'false');
     localStorage.setItem('nargis-session-v2', JSON.stringify({
       access_token: 'expired-access-token',
       refresh_token: 'expired-refresh-token',
@@ -57,7 +58,14 @@ async function residentRecovery(browser) {
     }));
   });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
   const scenario = { failSections: 0, failBusinesses: 0 };
+  const pageErrors = [];
+  const browserLogs = [];
+  page.on('console', msg => { if (msg.text().includes('NARGIS_RATING_')) browserLogs.push(msg.text()); });
+  page.on('pageerror', error => pageErrors.push(String(error)));
   const observed = {
     refreshCalls: 0,
     refreshFinishedAt: 0,
@@ -67,7 +75,9 @@ async function residentRecovery(browser) {
     forbiddenHosts: [],
     failedRefreshStatus: 0,
     sectionsFailures: 0,
-    businessFailures: 0
+    businessFailures: 0,
+    ratingRequestStartedAt: 0,
+    ratingRequestFinishedAt: 0
   };
 
   await page.route('**/*', async route => {
@@ -86,7 +96,7 @@ async function residentRecovery(browser) {
     if (homeRead) observed.homeRequests.push(path);
     if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
       observed.refreshCalls++;
-      await sleep(4000);
+      await sleep(8000);
       observed.failedRefreshStatus = 400;
       observed.refreshFinishedAt = Date.now();
       return reply(route, 400, { error: 'invalid_grant', message: 'Invalid Refresh Token' });
@@ -104,6 +114,13 @@ async function residentRecovery(browser) {
         { id: 'shops' }, { id: 'services' }, { id: 'education' },
         { id: 'games' }, { id: 'requests' }, { id: 'offers' }
       ]);
+    }
+
+    if (path === '/rest/v1/rpc/business_rating_summaries') {
+      observed.ratingRequestStartedAt = Date.now();
+      await sleep(1200);
+      observed.ratingRequestFinishedAt = Date.now();
+      return reply(route, 200, [{ business_id: '00000000-0000-4000-8000-000000000001', average_stars: 4.8, rating_count: 10 }]);
     }
 
     if (path === '/rest/v1/businesses' && url.searchParams.get('limit') === '6') {
@@ -135,8 +152,23 @@ async function residentRecovery(browser) {
 
     // Force the same authenticated notification lookup used by the UI. It must fail
     // refreshing the expired session while public catalog reads continue independently.
-    const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false));
+    const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false)).catch(() => false);
     await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    const residentContentMs = await page.evaluate(() => Number(performance.now().toFixed(1)));
+    assert.ok(residentContentMs < 3000, 'resident primary business cards must render within 3 seconds on simulated 4G: ' + residentContentMs);
+    await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { state: 'attached', timeout: 10000 });
+    const ratingCardHeightBefore = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
+    try {
+      await page.waitForSelector('.resident-business-card .rating-summary:not(.rating-summary-placeholder)', { timeout: 10000 });
+    } catch (error) {
+      const ratingDebug = await page.evaluate(() => ({ placeholders: document.querySelectorAll('.resident-business-card .rating-summary-placeholder').length, summaries: document.querySelectorAll('.resident-business-card .rating-summary:not(.rating-summary-placeholder)').length, ratingFunction: typeof window.nargisRatingSummaries, homeFunction: typeof window.nargisHomeFeed, hook: window.__nargisRatingDiagnostics || null, demoStored: localStorage.getItem('nargis-demo'), text: document.querySelector('.resident-business-card')?.innerText }));
+      process.stdout.write('RATING DEBUG ' + JSON.stringify({ observed, ratingDebug, pageErrors, browserLogs }) + '\\n');
+      throw error;
+    }
+    const ratingCardHeightAfter = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
+    assert.ok(Math.abs(ratingCardHeightAfter - ratingCardHeightBefore) <= 1, 'resident card height must not shift when delayed rating summaries appear: ' + ratingCardHeightBefore + ' -> ' + ratingCardHeightAfter);
+    assert.ok(observed.ratingRequestFinishedAt >= observed.ratingRequestStartedAt && observed.ratingRequestStartedAt > 0, 'rating summary request must be delayed and measured');
+    process.stdout.write('RATING LAYOUT ' + JSON.stringify({ residentContentMs, before: ratingCardHeightBefore, after: ratingCardHeightAfter, delta: ratingCardHeightAfter - ratingCardHeightBefore, requestMs: observed.ratingRequestFinishedAt - observed.ratingRequestStartedAt }) + '\\n');
     await page.waitForFunction(() => document.querySelectorAll('.resident-category-grid button').length > 0, null, { timeout: 10000 });
 
     assert.ok(observed.publicReads.some(x => x.table === 'app_sections'), 'public sections GET should succeed with expired session');

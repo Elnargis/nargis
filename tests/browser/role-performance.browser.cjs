@@ -23,8 +23,11 @@ async function waitForServer() {
 }
 
 async function inspectRole(browser, role, path) {
-  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
   const requested = [];
   page.on('request', request => requested.push(new URL(request.url()).pathname));
   await page.addInitScript(() => {
@@ -36,6 +39,13 @@ async function inspectRole(browser, role, path) {
       get() { return feed; },
       set(value) {
         feed = async roleName => {
+          if (roleName === 'business') {
+            window.__businessFeedStartedAt = performance.now();
+            await new Promise(resolve => setTimeout(resolve, 350));
+            const result = { state: 'ready', businesses: [{ id: '11111111-1111-4111-8111-111111111111', name: 'نشاط تجريبي للاختبار', status: 'approved', paused: false, area: 'الحي الأول', category: 'مطاعم' }] };
+            window.__businessFeedResolvedAt = performance.now();
+            return result;
+          }
           if (roleName !== 'control') return value(roleName);
           window.__adminFeedStartedAt = performance.now();
           await new Promise(resolve => setTimeout(resolve, 350));
@@ -122,6 +132,16 @@ async function inspectRole(browser, role, path) {
     }
 
     if (role === 'business') {
+      await page.waitForSelector('.owned-business', { timeout: 10000 });
+      const businessData = await page.evaluate(() => ({ feedStartedAt: window.__businessFeedStartedAt, feedResolvedAt: window.__businessFeedResolvedAt, dataVisibleAt: performance.now(), cardDisplay: getComputedStyle(document.querySelector('.owned-business')).display, shortcutsDisplay: getComputedStyle(document.querySelector('.role-home-shortcuts')).display, addAction: document.querySelector('.role-home-section-title>a')?.textContent?.trim(), scrollWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth }));
+      businessData.feedToDataVisibleMs = Number((businessData.dataVisibleAt - businessData.feedStartedAt).toFixed(1));
+      businessData.pageLoadToDataVisibleMs = Number(businessData.dataVisibleAt.toFixed(1));
+      assert.equal(businessData.cardDisplay, 'grid', 'business activity must be a grid card at 360px');
+      assert.equal(businessData.shortcutsDisplay, 'grid', 'business shortcuts must use a grid at 360px');
+      assert.equal(businessData.addAction, 'إضافة نشاط', 'add activity action belongs in the section heading');
+      assert.ok(businessData.scrollWidth <= businessData.viewportWidth + 2, 'business page must not overflow horizontally at 360px');
+      assert.ok(businessData.pageLoadToDataVisibleMs < 3000, 'business primary data must render within 3 seconds on simulated 4G: ' + businessData.pageLoadToDataVisibleMs);
+      process.stdout.write('PERF BUSINESS DATA ' + JSON.stringify(businessData) + '\\n');
       businessHomeChunkLoaded = requested.some(url => url.includes('business-home-workspace') && url.endsWith('.js'));
       controlHomeChunkLoaded = requested.some(url => url.includes('control-home-workspace') && url.endsWith('.js'));
       assert.equal(businessHomeChunkLoaded, true, 'business home workspace must load for the business application');
@@ -142,6 +162,10 @@ async function inspectRole(browser, role, path) {
       assert.equal(controlHomeChunkLoaded, true, 'control home workspace must load for the control application');
       assert.equal(businessHomeChunkLoaded, false, 'business home workspace must not load in the control application');
       await page.waitForSelector('.control-live-total', { timeout: 10000 });
+      const queueLayout = await page.evaluate(() => ({ display: getComputedStyle(document.querySelector('.control-queue-grid')).display, cardDisplay: getComputedStyle(document.querySelector('.control-queue')).display, scrollWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth }));
+      assert.equal(queueLayout.display, 'grid', 'admin moderation queue must be a grid at 360px');
+      assert.equal(queueLayout.cardDisplay, 'grid', 'admin moderation items must be separate cards at 360px');
+      assert.ok(queueLayout.scrollWidth <= queueLayout.viewportWidth + 2, 'admin page must not overflow horizontally at 360px');
       adminData = await page.evaluate(() => ({
         feedStartedAt: window.__adminFeedStartedAt,
         feedResolvedAt: window.__adminFeedResolvedAt,
@@ -153,9 +177,11 @@ async function inspectRole(browser, role, path) {
       assert.equal(adminData.visibleQueueCards, 13, 'all admin queue shortcuts should render');
       assert.ok(adminData.feedStartedAt > 0 && adminData.feedResolvedAt >= adminData.feedStartedAt, 'admin feed timing should be captured');
       adminData.feedToDataVisibleMs = Number((adminData.dataVisibleAt - adminData.feedStartedAt).toFixed(1));
+      adminData.pageLoadToDataVisibleMs = Number(adminData.dataVisibleAt.toFixed(1));
       adminData.feedExecutionMs = Number((adminData.feedResolvedAt - adminData.feedStartedAt).toFixed(1));
       assert.ok(adminData.feedToDataVisibleMs >= 300, 'admin data timing must include the controlled 350ms feed delay');
       assert.ok(adminData.feedToDataVisibleMs < 5000, 'admin data should render promptly');
+      assert.ok(adminData.pageLoadToDataVisibleMs < 3000, 'admin primary data must render within 3 seconds on simulated 4G: ' + adminData.pageLoadToDataVisibleMs);
     }
 
     await sleep(150);
