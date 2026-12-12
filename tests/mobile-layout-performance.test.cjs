@@ -42,6 +42,7 @@ test('resident rating summary slot is reserved before the asynchronous response'
  assert.match(read('backend.js'),/rpc\/business_rating_summaries/);
  assert.match(read('backend.js'),/ratingSummaryCache=new Map\(\),ratingSummaryInflight=new Map\(\),ratingSummaryTtlMs=60000/);
  assert.match(read('backend.js'),/ratingSummaryInflight\.has\(key\)/);
+ assert.match(read('backend.js'),/ratingSummaryEpoch\+\+;ratingSummaryCache\.clear\(\);ratingSummaryInflight\.clear\(\)/);
  assert.match(read('backend.js'),/business_rating_summaries[\s\S]{0,180}public:true,timeoutMs:2500,noRetry:true/);
  assert.match(css,/\.rating-summary,\.rating-summary-placeholder\{display:inline-flex;align-items:center;gap:5px;min-height:18px;line-height:18px/);
  assert.match(css,/\.rating-summary-placeholder\{visibility:hidden;min-width:78px/);
