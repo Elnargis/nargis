@@ -40,7 +40,7 @@ export function createResidentHome(shared) {
     useEffect(()=>{const refresh=()=>{const now=Date.now();if(now-lastSuccessfulLoad.current>=60000&&now-lastResumeRefresh.current>=1000){lastResumeRefresh.current=now;setReload(value=>value+1);}};const visible=()=>{if(document.visibilityState==='visible')refresh();};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
     useEffect(()=>{if(!active||!ready||visibleSections)return;const timer=setTimeout(()=>setSectionsSlow(true),4000);return()=>clearTimeout(timer);},[active,ready,visibleSections,reload]);
     const retryHome=()=>{forceRefreshRef.current=true;setReload(x=>x+1);};
-    const ratings=useRatingSummaries(feed.rows,active&&ready&&feed.state==='ready'&&!feed.demo);
+    const ratingFeed=useRatingSummaries(feed.rows,active&&ready&&feed.state==='ready'&&!feed.demo);const ratings=ratingFeed.values;
     const homeAds=useSmartPlacements(active&&ready,['A01','A02','A03'],{page:'home'});
     if(!active)return null;
     const search=e=>{e.preventDefault();const q=String(new FormData(e.currentTarget).get('q')||'').trim();window.nargisOpenDirectory?.(q);};
@@ -69,6 +69,7 @@ export function createResidentHome(shared) {
         {sectionsSlow&&!visibleSections&&<p className="resident-load-status" role="status">الاتصال بطيء، ما زلنا نحمّل…</p>}
       </section>
       <SmartPlacement placement="A02" match={homeAds.ads.A02}/>
+      {ratingFeed.error&&<p className="resident-load-error" role="alert">تعذر تحميل التقييمات حاليًا. <button type="button" onClick={ratingFeed.retry}>إعادة المحاولة</button></p>}
       {feed.error&&<p className="resident-load-error" role="alert">تعذر تحديث المحلات. {feed.rows.length?'نعرض آخر بيانات تم تحميلها بنجاح.':'حاول إعادة التحميل.'} <button type="button" onClick={retryHome}>إعادة المحاولة</button></p>}
       {feed.state==='ready'&&!feed.demo&&feed.rows.length>0&&<section className="resident-section resident-featured">
         <div className="resident-section-head"><h2>محلات قريبة منك</h2><a href="#directory-ui">عرض الكل</a></div>
