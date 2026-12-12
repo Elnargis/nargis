@@ -35,6 +35,9 @@ test('rating UI collects reason but displays aggregate only in public cards',()=
  assert.match(fs.readFileSync('backend.js','utf8'),/window\.nargisReplyRating/);
  assert.match(fs.readFileSync('backend.js','utf8'),/window\.nargisModerateRating/);
  assert.match(fs.readFileSync('backend.js','utf8'),/window\.nargisRatingQualityMetrics/);
+ assert.match(backend,/function nargisRequestCacheKey/);
+ assert.match(backend,/function nargisShouldRetryRequest/);
+ assert.match(backend,/function nargisInFlightRequest/);
  assert.match(fs.readFileSync('src/rating-feedback.jsx','utf8'),/اعتماد التعليق للنشر/);
  assert.match(businessHome,/التقييمات والجودة/);
 });
