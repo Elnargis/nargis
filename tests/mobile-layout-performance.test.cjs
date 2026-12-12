@@ -55,7 +55,7 @@ test('resident rating summary slot is reserved before the asynchronous response'
 
 test('critical business and admin feeds avoid auth and membership waterfalls and fail within a bounded retry budget',()=>{
  const feed=read('reference-ui.js'),hook=read('src/role-home-feed.jsx'),backend=read('backend.js');
- assert.match(feed,/api\.sessionUser\(\{timeoutMs:2500\}\)/);
+ assert.match(feed,/api\.sessionUser\(\{timeoutMs:2500,diagnosticScope:role==='control'\?'admin-review':'role-home'\}\)/);
  assert.match(feed,/timeoutMs:2500,noRetry:true/);
  const start=feed.indexOf('window.nargisRoleHomeFeed=async function(role)');
  const end=feed.indexOf('window.nargisAdminSectionsFeed=',start);
