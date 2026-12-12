@@ -37,7 +37,8 @@ test('resident rating summary slot is reserved before the asynchronous response'
  assert.match(read('src/resident-home-workspace.jsx'),/className="resident-rating-error"/);
  assert.match(css,/\.resident-rating-error\{margin:10px 0/);
  assert.match(read('backend.js'),/business_rating_summaries[\s\S]{0,180}timeoutMs:2500,noRetry:true/);
- assert.match(css,/\.rating-summary-placeholder\{display:inline-flex;visibility:hidden;min-width:78px;min-height:18px/);
+ assert.match(css,/\.rating-summary,\.rating-summary-placeholder\{display:inline-flex;align-items:center;gap:5px;min-height:18px;line-height:18px/);
+ assert.match(css,/\.rating-summary-placeholder\{visibility:hidden;min-width:78px/);
 });
 
 test('critical business and admin feeds avoid auth and membership waterfalls and fail within 3 seconds',()=>{
