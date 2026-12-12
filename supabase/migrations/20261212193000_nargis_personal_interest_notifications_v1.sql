@@ -66,14 +66,15 @@ begin
 
  select b.* into v_business
  from public.businesses b
- where p_source_kind='business' and b.id=p_source_id and b.status='approved' and not b.paused
- union all
- select b.* from public.catalog_items i join public.businesses b on b.id=i.business_id
- where p_source_kind='catalog_item' and i.id=p_source_id and i.status='approved' and i.available and b.status='approved' and not b.paused
- union all
- select b.* from public.offers o join public.businesses b on b.id=o.business_id
- where p_source_kind='offer' and o.id=p_source_id and o.status='approved' and o.starts_at<=now() and o.ends_at>now()
-  and b.status='approved' and not b.paused
+ where b.status='approved' and not b.paused and (
+  (p_source_kind='business' and b.id=p_source_id)
+  or (p_source_kind='catalog_item' and exists(
+   select 1 from public.catalog_items i where i.id=p_source_id and i.business_id=b.id and i.status='approved' and i.available
+  ))
+  or (p_source_kind='offer' and exists(
+   select 1 from public.offers o where o.id=p_source_id and o.business_id=b.id and o.status='approved' and o.starts_at<=now() and o.ends_at>now()
+  ))
+ )
  limit 1;
  if v_business.id is null or v_business.area_id is distinct from v_area then return false; end if;
 
