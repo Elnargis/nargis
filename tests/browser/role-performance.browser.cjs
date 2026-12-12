@@ -177,6 +177,7 @@ async function inspectRole(browser, role, path) {
       assert.equal(adminData.visibleQueueCards, 13, 'all admin queue shortcuts should render');
       assert.ok(adminData.feedStartedAt > 0 && adminData.feedResolvedAt >= adminData.feedStartedAt, 'admin feed timing should be captured');
       adminData.feedToDataVisibleMs = Number((adminData.dataVisibleAt - adminData.feedStartedAt).toFixed(1));
+      adminData.pageLoadToDataVisibleMs = Number(adminData.dataVisibleAt.toFixed(1));
       adminData.feedExecutionMs = Number((adminData.feedResolvedAt - adminData.feedStartedAt).toFixed(1));
       assert.ok(adminData.feedToDataVisibleMs >= 300, 'admin data timing must include the controlled 350ms feed delay');
       assert.ok(adminData.feedToDataVisibleMs < 5000, 'admin data should render promptly');
