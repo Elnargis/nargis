@@ -60,6 +60,8 @@ async function residentRecovery(browser) {
   const page = await context.newPage();
   const scenario = { failSections: 0, failBusinesses: 0 };
   const pageErrors = [];
+  const browserLogs = [];
+  page.on('console', msg => { if (msg.text().includes('NARGIS_RATING_')) browserLogs.push(msg.text()); });
   page.on('pageerror', error => pageErrors.push(String(error)));
   const observed = {
     refreshCalls: 0,
@@ -155,7 +157,7 @@ async function residentRecovery(browser) {
       await page.waitForSelector('.resident-business-card .rating-summary:not(.rating-summary-placeholder)', { timeout: 10000 });
     } catch (error) {
       const ratingDebug = await page.evaluate(() => ({ placeholders: document.querySelectorAll('.resident-business-card .rating-summary-placeholder').length, summaries: document.querySelectorAll('.resident-business-card .rating-summary:not(.rating-summary-placeholder)').length, ratingFunction: typeof window.nargisRatingSummaries, homeFunction: typeof window.nargisHomeFeed, demoStored: localStorage.getItem('nargis-demo'), text: document.querySelector('.resident-business-card')?.innerText }));
-      process.stdout.write('RATING DEBUG ' + JSON.stringify({ observed, ratingDebug, pageErrors }) + '\\n');
+      process.stdout.write('RATING DEBUG ' + JSON.stringify({ observed, ratingDebug, pageErrors, browserLogs }) + '\\n');
       throw error;
     }
     const ratingCardHeightAfter = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
