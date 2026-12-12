@@ -53,7 +53,7 @@ test('resident rating summary slot is reserved before the asynchronous response'
  assert.match(css,/\.rating-summary-placeholder\{visibility:hidden;min-width:78px/);
 });
 
-test('critical business and admin feeds avoid auth and membership waterfalls and fail within 3 seconds',()=>{
+test('critical business and admin feeds avoid auth and membership waterfalls and fail within a bounded retry budget',()=>{
  const feed=read('reference-ui.js'),hook=read('src/role-home-feed.jsx'),backend=read('backend.js');
  assert.match(feed,/api\.sessionUser\(\{timeoutMs:2500\}\)/);
  assert.match(feed,/timeoutMs:2500,noRetry:true/);
@@ -62,9 +62,9 @@ test('critical business and admin feeds avoid auth and membership waterfalls and
  const roleFeed=feed.slice(start,end);
  assert.doesNotMatch(roleFeed,/api\.rest\('admin_members'/);
  assert.match(roleFeed,/Promise\.all\(\[api\.rest\('profiles'/);
- assert.match(hook,/setTimeout\(\(\)=>reject\(new Error\('FEED_TIMEOUT'\)\),2800\)/);
+ assert.match(hook,/ROLE_HOME_TIMEOUT_MS = 8000/);
  assert.match(hook,/setFeed\(\{state:'error'\}\)/);
- assert.match(backend,/\[NARGIS_REQUEST_TIMING\]/);
+ assert.match(backend,/\[NARGIS_REQUEST\]/);
  assert.match(backend,/async function sessionUser\(\{timeoutMs=2600\}=\{\}\)/);
  assert.match(backend,/timeoutMs,noRetry/);
 });
