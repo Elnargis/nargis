@@ -12,6 +12,7 @@ test('every network attempt records timing, status and the server error message'
   assert.match(source, /errorMessage:error\?\.message/);
   assert.match(source, /__NARGIS_REQUEST_DIAGNOSTICS__/);
   assert.match(source, /scope:diagnosticScope\|\|null/);
+  assert.match(source, /skipCache:true,timeoutMs,diagnosticScope/);
   assert.match(read('reference-ui.js'), /diagnosticScope:'admin-review'/);
   assert.match(read('reference-ui.js'), /diagnosticScope:'notification-center'/);
   assert.match(read('reference-ui.js'), /diagnosticScope:'smart-ads-center'/);
