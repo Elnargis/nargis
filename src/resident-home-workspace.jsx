@@ -69,7 +69,7 @@ export function createResidentHome(shared) {
         {sectionsSlow&&!visibleSections&&<p className="resident-load-status" role="status">الاتصال بطيء، ما زلنا نحمّل…</p>}
       </section>
       <SmartPlacement placement="A02" match={homeAds.ads.A02}/>
-      {ratingFeed.error&&<p className="resident-load-error" role="alert">تعذر تحميل التقييمات حاليًا. <button type="button" onClick={ratingFeed.retry}>إعادة المحاولة</button></p>}
+      {ratingFeed.error&&<p className="resident-rating-error" role="alert">تعذر تحميل التقييمات حاليًا. <button type="button" onClick={ratingFeed.retry}>إعادة المحاولة</button></p>}
       {feed.error&&<p className="resident-load-error" role="alert">تعذر تحديث المحلات. {feed.rows.length?'نعرض آخر بيانات تم تحميلها بنجاح.':'حاول إعادة التحميل.'} <button type="button" onClick={retryHome}>إعادة المحاولة</button></p>}
       {feed.state==='ready'&&!feed.demo&&feed.rows.length>0&&<section className="resident-section resident-featured">
         <div className="resident-section-head"><h2>محلات قريبة منك</h2><a href="#directory-ui">عرض الكل</a></div>
