@@ -1,6 +1,5 @@
 begin;
 create schema if not exists nargis_growth_private;
-revoke all on schema nargis_growth_private from public,anon,authenticated;
 
 -- Store only explicit, authenticated result interactions. Never store query text or anonymous session IDs.
 create table nargis_growth_private.personal_search_signals_v1(
@@ -53,14 +52,14 @@ declare
  v_topic text;
  v_added integer;
 begin
- if v_user is null or p_source_id is null or p_source_kind not in ('business','catalog_item','offer')
+ if v_user is null or p_source_id is null or p_source_kind is null or p_source_kind not in ('business','catalog_item','offer')
   or p_topics is null or cardinality(p_topics) not between 1 and 3
   or array_position(p_topics,null) is not null
   or not(p_topics<@array['pizza','restaurant','dessert','market','produce','ac','appliance','electrician','plumbing','sanitary','fitness','sportswear','nursery','kidswear','stationery','furniture','moving','curtain','salonWomen','salonMen','cosmetics','pharmacy','services']::text[])
  then return false; end if;
 
  select p.area_id into v_area from public.profiles p where p.id=v_user;
- if v_area not in ('n1','n2') then return false; end if;
+ if v_area is null or v_area not in ('n1','n2') then return false; end if;
 
  if p_source_kind='business' then
   select b.* into v_business from public.businesses b
@@ -140,7 +139,7 @@ create function nargis_growth_private.queue_personal_interest_notice_v1(
 ) returns void language plpgsql security definer set search_path='' as $$
 declare d date:=timezone('Africa/Cairo',now())::date;
 begin
- if p_user is null or p_event_key is null or p_source_id is null
+ if p_user is null or p_event_key is null or p_source_id is null or p_source_kind is null or p_destination is null
   or p_source_kind not in ('business','offer')
   or p_destination !~ '^#(store|listing/offer)/[0-9a-f-]{36}$' then return; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_user::text||':personal-interest-notices:'||d::text,1));
