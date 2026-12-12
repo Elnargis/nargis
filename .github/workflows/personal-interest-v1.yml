@@ -1,7 +1,7 @@
 name: NARGIS personal-interest notices isolated acceptance
 on:
   push:
-    branches: [feature/nargis-personal-interest-notices-v1]
+    branches: [feature/nargis-personal-interest-notices-v1, integration/nargis-pr7-pr8-notifications-acceptance]
     paths:
       - '.github/workflows/personal-interest-v1.yml'
       - 'n03.js'
