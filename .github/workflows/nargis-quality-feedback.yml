@@ -8,7 +8,7 @@ permissions:
   actions: read
 env:
   NARGIS_PHONE_STAGING: '1'
-  NARGIS_PHONE_STAGING_URL: https://staging.invalid
+  NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
   NARGIS_PHONE_STAGING_KEY: sb_publishable_CI_ONLY_NOT_A_REAL_KEY_000000
 jobs:
   quality-feedback:
