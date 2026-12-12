@@ -296,6 +296,70 @@ async function residentColdHomeBudget(browser) {
   }
 }
 
+async function residentGuestAds(browser) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const observed = { deliveryRequests: [], catalogueRequests: [], forbiddenHosts: [] };
+  const campaignId = '11111111-1111-4111-8111-111111111111';
+  const creative = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII=';
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) return route.abort();
+    if (!url.hostname.endsWith('.supabase.co')) return route.continue();
+    if (url.hostname !== stagingHost) { observed.forbiddenHosts.push(url.hostname); return route.abort(); }
+    if (request.method() === 'OPTIONS') return reply(route, 204, null);
+    const path = url.pathname;
+    if (path === '/rest/v1/rpc/ad_delivery_load_v2') {
+      observed.deliveryRequests.push({ method: request.method(), authorization: request.headers().authorization || null });
+      return reply(route, 200, []);
+    }
+    if (path === '/rest/v1/ad_campaigns_v1') {
+      observed.catalogueRequests.push({ method: request.method(), authorization: request.headers().authorization || null });
+      return reply(route, 200, [{
+        id: campaignId, business_id: '22222222-2222-4222-8222-222222222222',
+        title: 'إعلان اختبار للزوار', target_kind: 'business',
+        target_value: '22222222-2222-4222-8222-222222222222',
+        placements: ['A01', 'A02', 'A03'], topics: [], keywords: [], areas: ['all'],
+        starts_at: new Date(Date.now() - 60000).toISOString(),
+        ends_at: new Date(Date.now() + 3600000).toISOString(),
+        enabled: true, approval_status: 'approved', payment_status: 'confirmed',
+        priority: 50, quality: 90, ad_creatives_v1: [{ campaign_id: campaignId }]
+      }]);
+    }
+    if (path === '/rest/v1/ad_creatives_v1') return reply(route, 200, [{ media_type: 'image/png', media_b64: creative }]);
+    if (path === '/rest/v1/app_sections') return reply(route, 200, [
+      { id: 'shops' }, { id: 'services' }, { id: 'education' }, { id: 'games' }, { id: 'requests' }, { id: 'offers' }
+    ]);
+    if (path === '/rest/v1/businesses' && url.searchParams.get('limit') === '6') return reply(route, 200, [{
+      id: '33333333-3333-4333-8333-333333333333', name: 'متجر زائر', status: 'approved',
+      category_id: 'shops', area_id: 'n1', public_phone: '01012345678'
+    }]);
+    if (path === '/rest/v1/rpc/business_rating_summaries') return reply(route, 200, []);
+    if (path.startsWith('/rest/v1/')) return reply(route, 200, []);
+    if (path.startsWith('/auth/v1/')) return reply(route, 200, { id: 'guest-test-user' });
+    return reply(route, 200, []);
+  });
+  try {
+    await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    await page.waitForSelector('.smart-ad-placement', { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('.smart-ad-placement img'), null, { timeout: 10000 });
+    assert.equal(await page.locator('.smart-ad-placement').count() > 0, true, 'guest resident home must render a smart ad');
+    assert.ok(observed.catalogueRequests.some(x => x.method === 'GET' && !x.authorization), 'guest must load the ad catalogue through an unauthenticated GET');
+    assert.ok(observed.deliveryRequests.some(x => x.method === 'GET' && !x.authorization), 'guest must send an unauthenticated GET to ad_delivery_load_v2');
+    assert.deepEqual(observed.forbiddenHosts, [], 'guest test must never contact production or another Supabase host');
+    process.stdout.write('GUEST SMART ADS ' + JSON.stringify({
+      scenario: 'resident-home-without-session',
+      catalogueRequests: observed.catalogueRequests,
+      deliveryRequests: observed.deliveryRequests,
+      renderedAds: await page.locator('.smart-ad-placement').count()
+    }) + '\n');
+  } finally {
+    await context.close();
+  }
+}
+
 async function businessStartup(browser) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   await context.addInitScript(() => {
@@ -556,6 +620,7 @@ async function browserHttpCacheProbe(browser) {
     browser = await makeBrowser();
     await residentRecovery(browser);
     await residentColdHomeBudget(browser);
+    await residentGuestAds(browser);
     await businessStartup(browser);
     await cacheInvalidationImpact(browser);
     await browserHttpCacheProbe(browser);
