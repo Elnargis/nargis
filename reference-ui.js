@@ -402,15 +402,16 @@ async function smartAdAdminAllowed(){
   const rows=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400});
   return rows.length?'ready':'unauthorized';
  }
- const nargisAdminReadCacheV1=new Map(),nargisAdminReadInflightV1=new Map();
+ const nargisAdminReadCacheV1=new Map(),nargisAdminReadInflightV1=new Map();let nargisAdminReadCacheEpochV1=0;
  const nargisAdminReadKeyV1=key=>api.identityKey()+'|'+key;
- function nargisAdminReadCacheClearV1(){nargisAdminReadCacheV1.clear();nargisAdminReadInflightV1.clear();}
+ function nargisAdminReadCacheClearV1(){nargisAdminReadCacheEpochV1++;nargisAdminReadCacheV1.clear();nargisAdminReadInflightV1.clear();}
  function nargisAdminReadCachedV1(key,loader,ttl=15000){
   const full=nargisAdminReadKeyV1(key),cached=nargisAdminReadCacheV1.get(full);
   const refresh=()=>{
    if(nargisAdminReadInflightV1.has(full))return nargisAdminReadInflightV1.get(full);
+   const epoch=nargisAdminReadCacheEpochV1;
    const task=Promise.resolve().then(loader).then(data=>{
-    if(data?.state==='ready'){
+    if(epoch===nargisAdminReadCacheEpochV1&&data?.state==='ready'){
      nargisAdminReadCacheV1.set(full,{at:Date.now(),value:data});
      if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('nargis-admin-data-updated',{detail:{key,data}}));
     }
@@ -516,8 +517,9 @@ window.nargisBroadcastRead=async function(){
    if(historyResult.status==='rejected')throw historyResult.reason;
    const categories=categoryResult.value,history=historyResult.value;
    if(history.length){
-    const ids=history.map(x=>x.id);
+    const ids=history.map(x=>x.id),cacheEpoch=nargisAdminReadCacheEpochV1;
     api.rpc('broadcast_stats_v2',{p_ids:ids},{timeoutMs:2400}).then(stats=>{
+     if(cacheEpoch!==nargisAdminReadCacheEpochV1)return;
      nargisAdminReadCachePatchV1('broadcast-admin',{stats:Array.isArray(stats)?stats:[]},current=>JSON.stringify((current.history||[]).map(x=>x.id))===JSON.stringify(ids));
     }).catch(()=>{});
    }
