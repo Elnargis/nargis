@@ -1,0 +1,122 @@
+/* Distinct companion-app surfaces, sharing NARGIS spacing and type without collapsing their roles. */
+.role-home{max-width:840px;padding:12px 16px 132px}
+.role-home-hero{position:relative;isolation:isolate;overflow:hidden;margin:4px 0 22px;padding:22px 24px;border:0;border-radius:25px;background:linear-gradient(118deg,#ff6b00 0%,#ff8b00 58%,#ffe000 100%);color:#171321;box-shadow:0 12px 27px #ff6b0024}
+.role-home-hero:after{position:absolute;z-index:-1;inset:auto -30px -86px auto;width:190px;height:190px;border:25px solid #fff8;border-radius:50%;content:""}
+.role-home-brand{display:flex;align-items:center;gap:10px;width:max-content;max-width:100%;margin-bottom:17px;padding:6px 12px 6px 7px;border:1px solid #ffffff90;border-radius:999px;background:#ffffffef}
+.role-home-brand img{display:block;width:42px;height:42px;object-fit:contain}
+.role-home-brand span{display:grid;gap:1px}
+.role-home-brand small{font-size:11px;font-weight:900}
+.role-home-brand b{color:#645c52;font-size:10px;font-weight:700}
+.role-home-kicker{display:block;color:#482300;font-size:11px;font-weight:900}
+.role-home-hero h1{position:relative;z-index:1;margin:5px 0;font-size:clamp(28px,6vw,38px);line-height:1.2}
+.role-home-hero p{position:relative;z-index:1;max-width:570px;margin:0 0 14px;color:#38230e;font-size:13px;line-height:1.65}
+.role-home-hero .btn{position:relative;z-index:1;min-height:42px;border:0;border-radius:999px;background:#171321;color:#fff;box-shadow:0 5px 13px #17132124}
+body[data-app-role=control] .role-home-hero{background:linear-gradient(118deg,#005cd9 0%,#007fea 56%,#00cfff 100%);color:#fff;box-shadow:0 12px 27px #005cd926}
+body[data-app-role=control] .role-home-hero:after{border-color:#ffffff65}
+body[data-app-role=control] .role-home-kicker{color:#dff8ff}
+body[data-app-role=control] .role-home-hero h1{color:#fff}
+body[data-app-role=control] .role-home-hero p{color:#effaff}
+.owned-businesses{gap:10px}
+.owned-business{grid-template-columns:58px minmax(0,1fr) auto;gap:11px;padding:10px;border:1px solid #eeeaf2;border-radius:19px;box-shadow:0 5px 16px #1713210a}
+.owned-business-photo{display:grid;width:58px;height:58px;place-items:center;border-radius:15px;object-fit:cover;background:linear-gradient(135deg,#ffe000,#ff6b00)}
+.owned-business-photo.resident-business-photo-fallback{background:linear-gradient(135deg,#ffe000,#ff6b00)}
+.owned-business-photo.tone-2{background:linear-gradient(135deg,#ffb8dc,#ff008a)}
+.owned-business-photo.tone-3{background:linear-gradient(135deg,#c8ff00,#70b700)}
+.owned-business-photo.tone-4{background:linear-gradient(135deg,#00cfff,#005cd9)}
+.owned-business-photo.tone-5{background:linear-gradient(135deg,#ff6b00,#ffe000)}
+.owned-business-photo.tone-6{background:linear-gradient(135deg,#9200ff,#00cfff)}
+.owned-business-photo .category-art{width:38px;height:42px}
+.owned-business-action{min-height:38px;border-radius:999px;background:#ff6b00;color:#fff}
+.business-state{display:inline-flex;width:max-content;max-width:100%;padding:4px 8px;border-radius:999px;background:#f6f7fb}
+.business-state.state-approved{background:#effbd4;color:#436100}
+.business-state.state-pending{background:#fff2cc;color:#805000}
+.business-state.state-rejected{background:#ffe7f1;color:#ae0054}
+.business-state.state-suspended{background:#eceaf2;color:#5e5866}
+.role-home-shortcuts{gap:8px}
+.role-home-shortcuts>a{min-height:45px;border-radius:999px}
+.role-home-message{border:1px dashed #ded4e7;border-radius:20px;background:#faf9fc}
+.control-live-total{position:relative;overflow:hidden;min-height:76px;margin:0 0 20px;padding:15px 18px;border:0;border-radius:19px;background:linear-gradient(110deg,#e3f6ff,#f4fbff);box-shadow:inset 4px 0 #00cfff}
+.control-live-total>b{color:#005cd9;font-size:34px}
+.control-live-total>span{color:#33485b}
+.control-queue-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.control-queue{position:relative;min-height:132px;padding:13px;border:1px solid #e8eaf1;border-radius:19px;box-shadow:0 5px 16px #1713210b;transition:transform .18s ease,box-shadow .18s ease}
+.control-queue:hover{transform:translateY(-2px);box-shadow:0 9px 20px #17132114}
+.control-queue>span{width:42px;height:42px;border-radius:15px;background:#e5efff;color:#005cd9}
+.control-queue.tone-2>span{background:#f2e5ff;color:#7900d5}
+.control-queue.tone-3>span{background:#fff0f8;color:#e40078}
+.control-queue.tone-4>span{background:#e5faff;color:#008cad}
+.control-queue.tone-5>span{background:#fff2df;color:#d85a00}
+.control-queue.tone-6>span{background:#f2ffd7;color:#587400}
+.control-queue>b{font-size:13px}
+.control-queue>strong{font-size:18px}
+.control-queue>small{color:#6c6675;font-size:10px}
+body[data-app-role=control] #nav a[aria-current=page]{background:#e5f7ff;color:#005cd9}
+body[data-app-role=control] #nav a[aria-current=page] svg{color:#005cd9}
+body[data-app-role=control] #main .btn:not(.secondary),body[data-app-role=control] .role-home .btn:not(.secondary){background:#005cd9;border-color:#005cd9;color:#fff}
+body[data-app-role=control] #main .btn.secondary,body[data-app-role=control] .role-home .btn.secondary{background:#eaf7ff;border-color:#ccecff;color:#0052c2}
+body[data-app-role=business] #nav a[aria-current=page]{background:#fff0e2;color:#c95300}
+body[data-app-role=business] #nav a[aria-current=page] svg{color:#c95300}
+body[data-app-role=business] .business-form-heading,body[data-app-role=business] .business-manage-heading{position:relative;overflow:hidden;border:0;background:linear-gradient(118deg,#ff6b00,#ff9a00 62%,#ffe000);box-shadow:0 10px 24px #ff6b001a}
+body[data-app-role=business] .business-form-heading:after,body[data-app-role=business] .business-manage-heading:after{position:absolute;inset:auto -25px -75px auto;width:160px;height:160px;border:21px solid #ffffff68;border-radius:50%;content:"";pointer-events:none}
+body[data-app-role=business] .business-form-heading small,body[data-app-role=business] .business-manage-heading>small{color:#542900}
+body[data-app-role=business] .business-form-heading h1,body[data-app-role=business] .business-manage-heading h1{color:#171321}
+body[data-app-role=business] .business-form-heading p,body[data-app-role=business] .business-manage-heading p{color:#3d2917}
+body[data-app-role=business] .business-form-card,body[data-app-role=business] .managed-item{border-color:#f4dfcb;border-radius:18px}
+body[data-app-role=business] .business-form-card .field input:focus,body[data-app-role=business] .business-form-card .field select:focus,body[data-app-role=business] .business-form-card .field textarea:focus{outline:3px solid #ff6b0030;border-color:#ff6b00}
+body[data-app-role=business] .managed-item-icon{background:#fff0de;color:#d85a00}
+body[data-app-role=business] .managed-item-icon.offer{background:#fff2cc;color:#a85c00}
+body[data-app-role=business] .business-metrics{border-color:#f5dfc9;background:linear-gradient(110deg,#fff0df,#fff 64%,#fff8d9)}
+body[data-app-role=business] .business-metrics-grid strong{color:#d85a00}
+body[data-app-role=business] .business-metrics-grid article{border:1px solid #f4e8de}
+@media(max-width:760px){.role-home{padding:8px 14px 128px}.control-queue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){
+ .role-home{padding:6px 12px 126px}
+ .role-home-hero{margin:3px 0 18px;padding:17px 16px;border-radius:21px}
+ .role-home-brand{margin-bottom:14px}
+ .role-home-brand img{width:38px;height:38px}
+ .role-home-hero h1{font-size:27px}
+ .role-home-hero p{font-size:12px}
+ .owned-business{grid-template-columns:50px minmax(0,1fr);gap:9px;padding:9px}
+ .owned-business-photo{width:50px;height:50px;border-radius:13px}
+ .owned-business-copy>b{font-size:13px}
+ .owned-business-action{grid-column:2;justify-self:start;min-height:35px;padding-inline:13px}
+ .owned-business-edit{grid-column:2}
+ .control-live-total{min-height:65px;padding:12px 14px}
+ .control-live-total>b{font-size:28px}
+ .control-live-total>span{font-size:11px}
+ .control-queue-grid{gap:8px}
+ .control-queue{min-height:115px;padding:10px;border-radius:17px}
+ .control-queue>b{font-size:12px}
+ .control-queue>strong{font-size:17px}
+ .role-home-shortcuts{display:grid;grid-template-columns:1fr}
+ .role-home-shortcuts>a{min-height:44px}
+ body[data-app-role=business] .business-form-heading,body[data-app-role=business] .business-manage-heading{padding:17px 15px}
+ body[data-app-role=business] .business-form-heading h1,body[data-app-role=business] .business-manage-heading h1{font-size:25px}
+}
+@media(prefers-reduced-motion:reduce){.control-queue{transition:none}}
+
+
+/* Central section visibility and multi-directory membership */
+.admin-section-list{display:grid;gap:12px;margin:18px 0}
+.admin-section-card{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.admin-section-copy{min-width:0;flex:1}
+.admin-section-copy h2{font-size:1.05rem;margin:8px 0 4px}
+.admin-section-copy p{margin:0;color:var(--muted,#64748b);font-size:.9rem}
+.admin-section-card>.btn{flex:0 0 auto;min-width:128px}
+.admin-section-audit{margin-top:22px}
+.admin-section-audit-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line,#e2e8f0)}
+.admin-section-audit-row small{grid-column:1/-1;color:var(--muted,#64748b)}
+.business-directory-sections{border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:14px;margin:16px 0}
+.business-directory-sections legend{font-weight:800;padding:0 6px}
+.business-directory-sections>p{margin:4px 0 12px}
+.business-directory-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.business-directory-options .business-consent{margin:0;padding:10px;border:1px solid var(--line,#e2e8f0);border-radius:12px}
+.admin-sections-page{padding-bottom:28px}
+@media(max-width:560px){.admin-section-card{align-items:stretch;flex-direction:column}.admin-section-card>.btn{width:100%}.business-directory-options{grid-template-columns:1fr}}
+
+/* Central section manager: keep the page heading stacked inside the shared global header rules. */
+.admin-sections-page>.business-form-heading{display:block;align-items:initial;justify-content:initial;margin:0 0 20px;padding:22px;border:1px solid #d7e8f7;border-radius:20px;background:linear-gradient(115deg,#eff8ff,#fff);box-shadow:none}
+.admin-sections-page>.business-form-heading small{display:block;color:#0052c2;font-size:13px;font-weight:800}
+.admin-sections-page>.business-form-heading h1{margin:8px 0;font-size:clamp(24px,4vw,32px);line-height:1.25;color:#171321}
+.admin-sections-page>.business-form-heading p{max-width:760px;margin:0;color:#46566a;font-size:14px;line-height:1.75}
+@media(max-width:560px){.admin-sections-page>.business-form-heading{padding:17px 15px}.admin-sections-page>.business-form-heading h1{font-size:25px}.admin-sections-page>.business-form-heading p{font-size:13px}}

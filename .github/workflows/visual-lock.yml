@@ -1,0 +1,43 @@
+name: Nargis visual lock mobile evidence
+on:
+  push:
+    branches: [work/nargis-reference-ui]
+    paths: ['.github/workflows/visual-lock.yml','scripts/visual-lock-browser.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    if: github.repository == 'abdelrahmanalaaegy/nargis' && github.ref == 'refs/heads/work/nargis-reference-ui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Browser test on real development public data, no writes
+        run: |
+          npm install --prefix /tmp/nargis-visual-browser --no-save --ignore-scripts playwright@1.56.1
+          /tmp/nargis-visual-browser/node_modules/.bin/playwright install chromium
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/nargis-vite.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
+          NODE_PATH=/tmp/nargis-visual-browser/node_modules node scripts/visual-lock-browser.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: nargis-visual-lock-tested-dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: nargis-visual-screenshots
+          path: visual-evidence/
+          retention-days: 1
+          if-no-files-found: warn

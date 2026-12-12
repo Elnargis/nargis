@@ -1,0 +1,92 @@
+name: Nargis official domain merchant flow acceptance
+on:
+  push:
+    branches: [work/nargis-product-stability-v1]
+    paths: ['.github/workflows/nargis-roleux-live.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Verify three live apps with actual service worker and staging API
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-ux --no-save playwright@1.56.1
+          export NODE_PATH=/tmp/nargis-ux/node_modules
+          /tmp/nargis-ux/node_modules/.bin/playwright install chromium
+          node <<'NODE'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          const urls={resident:'https://elnargis.pages.dev',business:'https://nargis-business.pages.dev',control:'https://nargis-admin.pages.dev'};
+          const api='https://tvjghotcgsdzafnkeudn.supabase.co';
+          (async()=>{const browser=await chromium.launch();
+          try{
+            for(const [role,base] of Object.entries(urls)){
+              const ctx=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,serviceWorkers:'allow'});
+              try{
+                await ctx.addInitScript(()=>{for(const r of ['resident','business','control'])localStorage.setItem('nargis-install-offer-v1:'+r,'1');localStorage.setItem('nargis-demo','true')});
+                const page=await ctx.newPage(),errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                const first=await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+                assert.ok(first.ok());assert.match(await first.text(),/main-sQF3CwQ9\.js/);
+                await page.locator('body:not([data-booting])').waitFor({timeout:25000});
+                await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{timeout:30000});
+                const r=await page.goto(base+'/?utm_source=chatgpt.com',{waitUntil:'domcontentloaded'});
+                assert.ok(r.ok());assert.ok(r.fromServiceWorker());await page.locator('body:not([data-booting])').waitFor({timeout:25000});
+                assert.equal(await page.locator('body').getAttribute('data-app-role'),role);
+                const runtime=await page.evaluate(async()=>{const r=await fetch('/legacy-runtime.js',{cache:'no-store'});return r.text()});
+                assert.ok(runtime.includes("if(role==='business'&&p==='category')return ['requests','urgent']"));
+                assert.ok(runtime.includes("const merchantView=document.body.dataset.appRole==='business'"));
+                if(role==='business'){
+                  for(const group of ['requests','urgent']){
+                    await page.goto(base+'/#category/'+group);
+                    await page.locator('#community-search').waitFor({timeout:15000});
+                    await page.locator('#community-results[aria-busy="false"]').waitFor({timeout:15000});
+                    assert.equal(await page.locator('#main a[href^="#new-post/"]').count(),0);
+                    assert.equal(new URL(page.url()).hash,'#category/'+group);
+                  }
+                  console.log('PASS business real request feed and urgent service feed, no resident publishing');
+                }
+
+                if(role==='resident'){
+                  await page.locator('#video-menu').click();const menu=page.locator('.video-menu-sheet[open]');await menu.waitFor();
+                  assert.equal(await menu.locator('a[href="#mine"],a[href="#business/new"],a[href="#admin-center"]').count(),0);
+                  assert.equal(await menu.locator('#video-toggle-demo').count(),0);
+                  await menu.locator('[data-close]').click();
+                  assert.equal(await page.locator('#demo-mode').count(),0);
+                  assert.equal(await page.locator('a[href^="#demo-store/"]').count(),0);
+                  await page.goto(base+'/#demo-store/example');
+                  await page.waitForFunction(()=>location.hash==='#home');
+                  assert.equal(await page.locator('.demo-card').count(),0);
+                  console.log('PASS official resident ignores stored demo preference and blocks sample routes');
+                  const summary=await page.evaluate(()=>window.nargisRatingSummaries(['00000000-0000-4000-8000-000000000001']));
+                  assert.deepEqual(summary,{});
+                  const privateResult=await page.evaluate(()=>window.nargisRatingFeedback(null,0));
+                  assert.equal(privateResult.state,'signed-out');
+                  console.log('PASS resident menu separation, live aggregate RPC and signed-out feedback guard');
+                }
+                await page.goto(base+'/#account');
+                await page.locator('#auth-form input[name=email]').waitFor({timeout:20000});
+                assert.equal(await page.locator('#auth-form input[name=phone]').count(),0);
+                await page.locator('#auth-switch').click();
+                assert.equal(await page.locator('#auth-form input[name=password]').getAttribute('autocomplete'),'new-password');
+                await page.locator('#auth-switch').click();
+                await page.locator('#auth-form input[name=email]').fill('qa-nargis-nonexistent@example.invalid');
+                await page.locator('#auth-form input[name=password]').fill('InvalidFixturePassword123!');
+                const reply=page.waitForResponse(r=>r.url().startsWith(api+'/auth/v1/token')&&r.request().method()==='POST');
+                await page.locator('#auth-form button[value=signin]').click();
+                const auth=await reply;assert.ok([400,401].includes(auth.status()),'auth status '+auth.status());
+                await page.waitForFunction(()=>document.querySelector('#auth-status')?.textContent.includes('البريد'));
+                await page.locator('a[href="#recover"]').click();
+                await page.locator('#recover-form input[name=email]').waitFor({timeout:15000});
+                assert.deepEqual(errors,[]);
+                console.log('PASS '+role+' exact build, active service worker, role identity, separate auth modes, real invalid login and recovery UI');
+              }finally{await ctx.close()}
+            }
+          }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE

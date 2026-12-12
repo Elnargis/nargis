@@ -1,0 +1,75 @@
+name: Nargis deployed staging smoke
+on:
+  push:
+    branches: [work/nargis-product-stability-v1]
+    paths: ['.github/workflows/nargis-staging-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      PREVIEW: https://9913298b.nargis-dev-preview.pages.dev
+      ALIAS: https://nargis-visual-v6.nargis-dev-preview.pages.dev
+      STAGING_API: https://tvjghotcgsdzafnkeudn.supabase.co
+    steps:
+      - name: Check deployed entries and backend isolation
+        run: |
+          set -euo pipefail
+          for base in "$PREVIEW" "$ALIAS"; do
+            for entry in index.html business.html control.html; do
+              curl -fsSL --retry 2 --max-time 30 "$base/$entry" -o "/tmp/$entry"
+              grep -q 'id="root"' "/tmp/$entry"
+              grep -q 'main-BYm3KKNG.js' "/tmp/$entry"
+              echo "PASS $base/$entry"
+            done
+            for asset in backend.js legacy-runtime.js; do
+              curl -fsSL --retry 2 --max-time 30 "$base/$asset" -o "/tmp/$asset"
+              grep -q 'tvjghotcgsdzafnkeudn.supabase.co' "/tmp/$asset"
+              ! grep -Eq 'bgvexegmjzzwjnovikqx.supabase.co|aaaaaaaaaaaaaaaaaaaa.supabase.co' "/tmp/$asset"
+            done
+            curl -fsSL "$base/build/main-BYm3KKNG.js" -o /tmp/main.js
+            curl -fsSL "$base/build/main-BrwEM8Wg.css" -o /tmp/main.css
+            test "$(wc -c </tmp/main.js)" -gt 100000
+            test "$(wc -c </tmp/main.css)" -gt 10000
+            echo "PASS assets and staging backend $base"
+          done
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Real signed-out mobile browser smoke (read-only)
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-smoke --no-save playwright@1.56.1
+          export NODE_PATH=/tmp/nargis-smoke/node_modules
+          /tmp/nargis-smoke/node_modules/.bin/playwright install chromium
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              for(const [role,entry,hash] of [['resident','index.html','home'],['business','business.html','mine'],['control','control.html','admin-center']]){
+                const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+                const page=await context.newPage(),errors=[],api=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                page.on('response',r=>{if(new URL(r.url()).origin===process.env.STAGING_API)api.push(r.status());});
+                await context.route('**/*',route=>{
+                  const req=route.request(),origin=new URL(req.url()).origin;
+                  return (origin===process.env.PREVIEW||origin===process.env.STAGING_API)&&['GET','HEAD','OPTIONS'].includes(req.method())?route.continue():route.abort();
+                });
+                const response=await page.goto(process.env.PREVIEW+'/'+entry+'#'+hash,{waitUntil:'domcontentloaded'});
+                assert.ok(response?.ok(),'HTTP '+role);
+                await page.locator('#boot-splash').waitFor({state:'detached',timeout:30000});
+                await page.locator('#root').waitFor({state:'visible',timeout:20000});
+                assert.equal(await page.locator('body').getAttribute('data-app-role'),role);
+                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'overflow '+role);
+                await page.waitForTimeout(1000);
+                assert.deepEqual(errors,[],'page errors '+role);
+                console.log('PASS deployed '+role+' read-only; staging API responses '+JSON.stringify(api));
+                await context.close();
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE

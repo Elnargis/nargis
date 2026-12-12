@@ -1,0 +1,64 @@
+name: Nargis real service worker navigation recovery acceptance
+on:
+  push:
+    branches: [work/nargis-product-stability-v1]
+    paths: ['.github/workflows/nargis-sw-navigation.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci && npm test
+      - name: Build isolated shell
+        env:
+          NARGIS_PHONE_STAGING: '1'
+          NARGIS_PHONE_STAGING_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+          NARGIS_PHONE_STAGING_KEY: sb_publishable_fixture_only_000000
+        run: npm run build
+      - name: Reproduce on deployed origin and verify fix with Pages-like redirects
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-browser --no-save playwright@1.56.1
+          export NODE_PATH=/tmp/nargis-browser/node_modules
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          node <<'NODE'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+          const origin='http://127.0.0.1:4179',live='https://elnargis.pages.dev',fixture='https://aaaaaaaaaaaaaaaaaaaa.supabase.co';
+          const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'};
+          const server=http.createServer((req,res)=>{
+            const u=new URL(req.url,origin);
+            if(u.pathname==='/index.html'){res.writeHead(308,{Location:'/'+u.search});res.end();return}
+            if(['/business.html','/control.html'].includes(u.pathname)){res.writeHead(308,{Location:u.pathname.replace('.html','')+u.search});res.end();return}
+            const file=path.resolve('dist',u.pathname==='/'?'index.html':['/business','/control'].includes(u.pathname)?u.pathname.slice(1)+'.html':u.pathname.slice(1));
+            if(!file.startsWith(path.resolve('dist')+'/')||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
+            res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-store'});res.end(fs.readFileSync(file));
+          });
+          (async()=>{await new Promise(r=>server.listen(4179,'127.0.0.1',r));const browser=await chromium.launch();
+          try{
+            for(const base of [live,origin]){
+              const ctx=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,serviceWorkers:'allow'});
+              const page=await ctx.newPage();
+              await ctx.route('**/*',route=>{const req=route.request(),u=new URL(req.url());if(u.origin===base&&['GET','HEAD'].includes(req.method()))return route.continue();if(u.origin===fixture)return route.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:'[]'});return route.abort()});
+              try{
+                const first=await page.goto(base+'/',{waitUntil:'domcontentloaded'});assert.ok(first.ok());
+                await page.locator('body:not([data-booting])').waitFor({timeout:20000});
+                await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{timeout:30000});
+                const info=await page.evaluate(async()=>{const keys=await caches.keys();const c=await caches.open(keys.find(k=>k.startsWith('nargis-shell-')));const h=await c.match(location.origin+'/index.html');return {redirected:h?.redirected,url:h?.url}});
+                console.log('SW cache evidence '+base+' '+JSON.stringify(info));
+                for(const suffix of ['/?utm_source=chatgpt.com','/index.html?utm_source=chatgpt.com','/?utm_source=chatgpt.com']){
+                  const r=await page.goto(base+suffix,{waitUntil:'domcontentloaded'});assert.ok(r.ok());assert.ok(r.fromServiceWorker(),'must be controlled');await page.locator('body:not([data-booting])').waitFor({timeout:20000});
+                }
+                console.log('PASS service-worker tracked navigation '+base);
+              }catch(e){if(base===live)console.log('LIVE REPRODUCTION '+String(e));else throw e}finally{await ctx.close()}
+            }
+          }finally{await browser.close();server.close()}
+          })().catch(e=>{console.error(e);server.close();process.exitCode=1});
+          NODE

@@ -1,0 +1,190 @@
+TAP version 13
+# Subtest: guest can read businesses without access token
+ok 1 - guest can read businesses without access token
+  ---
+  duration_ms: 3.545615
+  type: 'test'
+  ...
+# Subtest: sign-in stores session and attaches bearer
+ok 2 - sign-in stores session and attaches bearer
+  ---
+  duration_ms: 1.352855
+  type: 'test'
+  ...
+# Subtest: signup without session waits for confirmation
+ok 3 - signup without session waits for confirmation
+  ---
+  duration_ms: 2.722088
+  type: 'test'
+  ...
+# Subtest: refresh expired session before request
+ok 4 - refresh expired session before request
+  ---
+  duration_ms: 1.103675
+  type: 'test'
+  ...
+# Subtest: logout revokes session and clears local store
+ok 5 - logout revokes session and clears local store
+  ---
+  duration_ms: 1.499513
+  type: 'test'
+  ...
+# Subtest: unauthorized user lookup clears session
+ok 6 - unauthorized user lookup clears session
+  ---
+  duration_ms: 1.156755
+  type: 'test'
+  ...
+# Subtest: 26 distinct sample businesses, eight business categories
+ok 7 - 26 distinct sample businesses, eight business categories
+  ---
+  duration_ms: 0.891042
+  type: 'test'
+  ...
+# Subtest: both regions covered and filtered
+ok 8 - both regions covered and filtered
+  ---
+  duration_ms: 0.402176
+  type: 'test'
+  ...
+# Subtest: search finds provider
+ok 9 - search finds provider
+  ---
+  duration_ms: 0.199531
+  type: 'test'
+  ...
+# Subtest: detail sample has no tel or Whatsapp links
+ok 10 - detail sample has no tel or Whatsapp links
+  ---
+  duration_ms: 0.555436
+  type: 'test'
+  ...
+# Subtest: sample contacts absent from dataset
+ok 11 - sample contacts absent from dataset
+  ---
+  duration_ms: 1.676846
+  type: 'test'
+  ...
+# Subtest: own preview wired into live business form
+ok 12 - own preview wired into live business form
+  ---
+  duration_ms: 0.584878
+  type: 'test'
+  ...
+# Subtest: admin invitation uses confirmed email and single claim, not frontend email
+ok 13 - admin invitation uses confirmed email and single claim, not frontend email
+  ---
+  duration_ms: 0.36394
+  type: 'test'
+  ...
+# Subtest: auth return never treats credentials as a route and requires login
+ok 14 - auth return never treats credentials as a route and requires login
+  ---
+  duration_ms: 7.678001
+  type: 'test'
+  ...
+# Subtest: auth callback error identified without exposing its message
+ok 15 - auth callback error identified without exposing its message
+  ---
+  duration_ms: 0.340533
+  type: 'test'
+  ...
+# Subtest: normal hash routes unaffected
+ok 16 - normal hash routes unaffected
+  ---
+  duration_ms: 4.818619
+  type: 'test'
+  ...
+# Subtest: admin moderation approved and suspended filters and pagination
+ok 17 - admin moderation approved and suspended filters and pagination
+  ---
+  duration_ms: 0.387116
+  type: 'test'
+  ...
+# Subtest: admin verification uses business primary key
+ok 18 - admin verification uses business primary key
+  ---
+  duration_ms: 0.348286
+  type: 'test'
+  ...
+# Subtest: invalid table, state and page denied
+ok 19 - invalid table, state and page denied
+  ---
+  duration_ms: 8.825697
+  type: 'test'
+  ...
+# Subtest: new job and initiative feeds scoped to approved open posts
+ok 20 - new job and initiative feeds scoped to approved open posts
+  ---
+  duration_ms: 1.54046
+  type: 'test'
+  ...
+# Subtest: signup targets same HTTPS preview URL without route fragment
+ok 21 - signup targets same HTTPS preview URL without route fragment
+  ---
+  duration_ms: 4.419656
+  type: 'test'
+  ...
+# Subtest: stale refresh cannot overwrite a newer successful login
+ok 22 - stale refresh cannot overwrite a newer successful login
+  ---
+  duration_ms: 1.413467
+  type: 'test'
+  ...
+# Subtest: only bounded JPEG base64 accepted
+ok 23 - only bounded JPEG base64 accepted
+  ---
+  duration_ms: 1.02433
+  type: 'test'
+  ...
+# Subtest: cover checks route identifier and renders category fallback
+ok 24 - cover checks route identifier and renders category fallback
+  ---
+  duration_ms: 0.642545
+  type: 'test'
+  ...
+# Subtest: recovery request uses HTTPS origin only
+ok 25 - recovery request uses HTTPS origin only
+  ---
+  duration_ms: 2.890245
+  type: 'test'
+  ...
+# Subtest: recovery token remains memory only, verified before password change, cleared after
+ok 26 - recovery token remains memory only, verified before password change, cleared after
+  ---
+  duration_ms: 1.430903
+  type: 'test'
+  ...
+# Subtest: signup fragment cannot act as recovery token
+ok 27 - signup fragment cannot act as recovery token
+  ---
+  duration_ms: 0.803911
+  type: 'test'
+  ...
+# Subtest: password change reports incomplete revocation separately
+ok 28 - password change reports incomplete revocation separately
+  ---
+  duration_ms: 1.147269
+  type: 'test'
+  ...
+# Subtest: photo permissions and moderation are enforced in migration
+ok 29 - photo permissions and moderation are enforced in migration
+  ---
+  duration_ms: 0.49676
+  type: 'test'
+  ...
+# Subtest: photo routes linked on activity, post and admin
+ok 30 - photo routes linked on activity, post and admin
+  ---
+  duration_ms: 0.296168
+  type: 'test'
+  ...
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 174.922149

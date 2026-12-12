@@ -1,0 +1,2 @@
+'use strict';
+(()=>{const html=document.documentElement,role=html.dataset.bootRole||'resident';const key='nargis-intro-v2:'+role;let seen=false,type='navigate';try{type=performance.getEntriesByType('navigation')[0]?.type||'navigate';}catch{}try{seen=sessionStorage.getItem(key)==='1';sessionStorage.setItem(key,'1');}catch{}html.dataset.launch=seen||type==='reload'||type==='back_forward'?'resume':'intro';})();

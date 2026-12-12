@@ -1,0 +1,36 @@
+/* UI03: full app visual regression refinements; no data/auth policy changes. */
+.video-editorial.video-hero-art{height:clamp(254px,70vw,380px)}
+.video-hero-art .video-recovered-photo{object-fit:cover;object-position:50% 58%}
+.video-hero-art .video-arch{background:#d9c9c2}
+.video-hero-art .video-editorial-label{top:12.5%;width:clamp(100px,28.1vw,150px);padding:8px 10px;gap:5px}
+.video-hero-art .video-editorial-caption{min-height:54px;bottom:6px}
+#main .video-home-hero h1{letter-spacing:-.02em}
+.video-location{margin-bottom:19px}
+body[data-ref-page=directory-ui] #main .video-intro>p,body[data-ref-page=offers-ui] #main .video-intro>p{font-size:clamp(11px,2.9vw,14px)}
+body[data-ref-page=directory-ui] .video-divider{margin:18px 0 17px}
+.video-category-rail{padding-bottom:9px}
+.video-result-head{min-height:47px}
+#main .video-list-card .video-card-detail{display:flex;justify-content:space-between;margin:6px 10px 0;padding:8px 0;background:transparent;border:0;border-top:1px solid var(--border);border-radius:0;color:var(--plum);min-height:44px}
+#main .video-list-card .actions,#main .video-list-card .biz-details12,#main .video-list-card .hours14{display:none}
+#main .video-list-card .section-head{margin-top:0;margin-bottom:0}
+#main .video-list-card>p:not(.muted){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px}
+.video-menu-sheet .video-sheet-head{margin-bottom:4px}
+.video-menu-sheet .video-sheet-head .video-kicker:empty{display:none}
+.video-menu-sheet .video-sheet-head h2{margin-top:0}
+.video-menu-sheet .video-sheet-inner{padding-bottom:calc(15px + env(safe-area-inset-bottom))}
+.video-menu-sheet .video-menu-list>a{min-height:48px;padding-block:9px}
+.video-menu-extra>summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;color:var(--plum);font-size:13px;font-weight:600}
+.video-menu-extra[open]>summary>svg{transform:rotate(-90deg)}
+.video-auth-preview{position:fixed;inset:var(--video-header-h) 0 calc(var(--video-nav-h) + env(safe-area-inset-bottom));overflow:hidden;pointer-events:none;background:var(--canvas);z-index:0}
+.video-auth-preview-content{width:100%;max-width:var(--video-width);padding:28px var(--video-gutter) 24px;margin:auto;min-height:100%;display:block}
+body[data-ref-page=account]:has(.video-auth-sheet[open]) .ref-region-wrap,body[data-ref-page=account]:has(.video-auth-sheet[open]) .shell>#demo-mode{display:none}
+.video-auth-sheet .field{font-size:13px}
+.video-auth-sheet .actions{padding-bottom:0}
+.video-merchant .video-recovered-photo{object-position:center 40%}
+.video-hero-art .video-editorial-label{min-height:52px;gap:4px}
+.video-hero-art .video-editorial-label>span{white-space:nowrap;font-size:10px}
+.video-hero-art .video-editorial-label>svg{width:17px;height:17px;flex:none}
+.video-hero-art .video-editorial-label small{font-size:9px}
+
+/* UI10: use the existing scalable Nargis app symbol instead of a low-resolution screenshot fragment. */
+.video-header-mark{width:34px;height:34px;object-fit:contain;flex:none}

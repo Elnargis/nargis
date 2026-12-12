@@ -1,0 +1,130 @@
+TAP version 13
+# Subtest: guest can read businesses without access token
+ok 1 - guest can read businesses without access token
+  ---
+  duration_ms: 5.286012
+  type: 'test'
+  ...
+# Subtest: sign-in stores session and attaches bearer
+ok 2 - sign-in stores session and attaches bearer
+  ---
+  duration_ms: 2.206666
+  type: 'test'
+  ...
+# Subtest: signup without session waits for confirmation
+ok 3 - signup without session waits for confirmation
+  ---
+  duration_ms: 3.344775
+  type: 'test'
+  ...
+# Subtest: refresh expired session before request
+ok 4 - refresh expired session before request
+  ---
+  duration_ms: 1.661682
+  type: 'test'
+  ...
+# Subtest: logout revokes session and clears local store
+ok 5 - logout revokes session and clears local store
+  ---
+  duration_ms: 1.684314
+  type: 'test'
+  ...
+# Subtest: unauthorized user lookup clears session
+ok 6 - unauthorized user lookup clears session
+  ---
+  duration_ms: 1.503487
+  type: 'test'
+  ...
+# Subtest: search operates on server with stable pagination
+ok 7 - search operates on server with stable pagination
+  ---
+  duration_ms: 14.110459
+  type: 'test'
+  ...
+# Subtest: catalog search limits parent status and available items
+ok 8 - catalog search limits parent status and available items
+  ---
+  duration_ms: 0.758404
+  type: 'test'
+  ...
+# Subtest: offers explicitly exclude future and expired items
+ok 9 - offers explicitly exclude future and expired items
+  ---
+  duration_ms: 3.871219
+  type: 'test'
+  ...
+# Subtest: search removes query syntax
+ok 10 - search removes query syntax
+  ---
+  duration_ms: 1.897948
+  type: 'test'
+  ...
+# Subtest: request feed is public approved and open only
+ok 11 - request feed is public approved and open only
+  ---
+  duration_ms: 11.967182
+  type: 'test'
+  ...
+# Subtest: lost and found use one feed
+ok 12 - lost and found use one feed
+  ---
+  duration_ms: 3.377121
+  type: 'test'
+  ...
+# Subtest: urgent has dedicated filter
+ok 13 - urgent has dedicated filter
+  ---
+  duration_ms: 0.260873
+  type: 'test'
+  ...
+# Subtest: community pagination stable
+ok 14 - community pagination stable
+  ---
+  duration_ms: 3.499524
+  type: 'test'
+  ...
+# Subtest: invalid group rejected
+ok 15 - invalid group rejected
+  ---
+  duration_ms: 5.178751
+  type: 'test'
+  ...
+# Subtest: group campaign open and unmet
+ok 16 - group campaign open and unmet
+  ---
+  duration_ms: 1.056961
+  type: 'test'
+  ...
+# Subtest: closed campaign distinguishes met and unmet
+ok 17 - closed campaign distinguishes met and unmet
+  ---
+  duration_ms: 0.164124
+  type: 'test'
+  ...
+# Subtest: analytics counts only recognized event types
+ok 18 - analytics counts only recognized event types
+  ---
+  duration_ms: 0.294685
+  type: 'test'
+  ...
+# Subtest: group filter approved active and local
+ok 19 - group filter approved active and local
+  ---
+  duration_ms: 0.823134
+  type: 'test'
+  ...
+# Subtest: report targets fixed allowlist
+ok 20 - report targets fixed allowlist
+  ---
+  duration_ms: 0.689719
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 378.854488

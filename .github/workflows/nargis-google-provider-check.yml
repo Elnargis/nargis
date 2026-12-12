@@ -1,0 +1,47 @@
+name: Nargis hosted Google authorization redirects
+on:
+  push:
+    branches: [work/nargis-product-stability-v1]
+    paths: ['.github/workflows/nargis-google-provider-check.yml']
+permissions:
+  contents: read
+jobs:
+  provider:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      API: https://tvjghotcgsdzafnkeudn.supabase.co
+      PUBLIC_KEY: sb_publishable_1MDK1fz0-JC3Zf0gwVlL6A_PfVTH2Q4
+    steps:
+      - name: Read hosted provider settings without changing accounts
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 20 -H "apikey: $PUBLIC_KEY" "$API/auth/v1/settings" -o /tmp/nargis-auth-settings.json
+          python - <<'PY'
+          import json
+          with open('/tmp/nargis-auth-settings.json') as f: s=json.load(f)
+          print('GOOGLE_ENABLED='+str(s.get('external',{}).get('google') is True))
+          print('EMAIL_ENABLED='+str(s.get('external',{}).get('email') is True))
+          print('SIGNUP_DISABLED='+str(s.get('disable_signup') is True))
+          PY
+          python - <<'PY'
+          import urllib.request, urllib.parse, urllib.error, os, json, hashlib, base64, secrets
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl): return None
+          opener=urllib.request.build_opener(NoRedirect())
+          api=os.environ['API']
+          for origin in ('https://elnargis.pages.dev','https://nargis-business.pages.dev','https://nargis-admin.pages.dev'):
+              verifier=secrets.token_urlsafe(32)
+              challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
+              q=urllib.parse.urlencode(dict(provider='google',redirect_to=origin+'/',code_challenge=challenge,code_challenge_method='s256'))
+              req=urllib.request.Request(api+'/auth/v1/authorize?'+q,headers={'apikey':os.environ['PUBLIC_KEY']})
+              try:
+                  response=opener.open(req,timeout=20)
+              except urllib.error.HTTPError as e:
+                  response=e
+              target=urllib.parse.urlparse(response.headers.get('Location',''))
+              params=urllib.parse.parse_qs(target.query)
+              ok=response.code in (302,303,307,308) and target.scheme=='https' and target.hostname=='accounts.google.com' and params.get('redirect_uri')==[api+'/auth/v1/callback'] and bool(params.get('client_id'))
+              print('GOOGLE_AUTHORIZE '+origin+' status='+str(response.code)+' redirect_host='+str(target.hostname)+' callback_ok='+str(ok))
+              if not ok: raise SystemExit('Google authorization did not redirect to Google with expected callback')
+          PY

@@ -1,0 +1,123 @@
+name: Nargis Google-only cleanup and PWA upgrade acceptance
+on:
+  push:
+    branches: [work/nargis-product-stability-v1]
+    paths: ['.github/workflows/nargis-product-stability-v3.yml', 'tests/n06.test.cjs']
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_fixture_only_000000
+      NARGIS_FIXTURE_API: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build && node --check dist/legacy-runtime.js && node --check dist/sw.js
+      - name: Verify build and dev isolation
+        run: |
+          set -euo pipefail
+          for f in dist/backend.js dist/legacy-runtime.js dist/_headers; do
+            grep -q 'aaaaaaaaaaaaaaaaaaaa.supabase.co' "$f"
+            ! grep -q 'bgvexegmjzzwjnovikqx.supabase.co' "$f"
+          done
+          for entry in index business control; do test -s "dist/$entry.html"; done
+          node_modules/.bin/vite --host 127.0.0.1 --port 4180 --strictPort >/tmp/nargis-dev.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4180/legacy-runtime.js -o /tmp/nargis-dev-runtime.js; then break; fi
+            sleep 1
+          done
+          node --check /tmp/nargis-dev-runtime.js
+          grep -q 'window.nargisDevRuntime=true' /tmp/nargis-dev-runtime.js
+          grep -q 'aaaaaaaaaaaaaaaaaaaa.supabase.co' /tmp/nargis-dev-runtime.js
+          ! grep -q 'bgvexegmjzzwjnovikqx.supabase.co' /tmp/nargis-dev-runtime.js
+          for entry in index business control; do curl -fsS "http://127.0.0.1:4180/$entry.html" >/dev/null; done
+      - name: Browser tests with isolated fixtures
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-browser --no-save playwright@1.56.1
+          export NODE_PATH=/tmp/nargis-browser/node_modules
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort >/tmp/nargis-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node scripts/pwa-upgrade.cjs
+          node scripts/visual-lock-03.cjs
+      - name: Preserve mobile browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-final-mobile-evidence
+          path: inner-evidence/
+          if-no-files-found: warn
+          retention-days: 1
+  staging:
+    permissions:
+      contents: write
+    needs: acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_1MDK1fz0-JC3Zf0gwVlL6A_PfVTH2Q4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build strictly for approved staging backend
+        run: |
+          set -euo pipefail
+          npm run build
+          node --check dist/legacy-runtime.js
+          for f in dist/backend.js dist/legacy-runtime.js dist/_headers; do
+            grep -q 'tvjghotcgsdzafnkeudn.supabase.co' "$f"
+            ! grep -Eq 'bgvexegmjzzwjnovikqx.supabase.co|aaaaaaaaaaaaaaaaaaaa.supabase.co' "$f"
+          done
+          for entry in index business control; do test -s "dist/$entry.html"; done
+      - name: Preserve staging-only build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-final-staging-dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Prepare public static assets for scoped Pages direct upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = abdelrahmanalaaegy/nargis
+          test "$GITHUB_REF" = refs/heads/work/nargis-product-stability-v1
+          npm install --prefix /tmp/nargis-upload --no-save @noble/hashes@1.8.0
+          export NODE_PATH=/tmp/nargis-upload/node_modules
+          payload=$(mktemp -d)
+          node scripts/pages-preview-payload.cjs dist "$payload" "$GITHUB_SHA"
+          node -e 'const p=require(process.argv[1]);const expected={resident:["elnargis","/index.html"],business:["nargis-business","/business.html"],control:["nargis-admin","/control.html"]};for(const [role,[project,entry]] of Object.entries(expected)){const n=p.named[role];if(n.project!==project||n.branch!=="main"||n.manifest["/index.html"]!==p.manifest[entry])process.exit(1)}' "$payload/index.json"
+          branch="staging-payload-google-clean-${GITHUB_SHA:0:12}"
+          git -C "$payload" init -b "$branch"
+          git -C "$payload" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$payload" config user.name "github-actions[bot]"
+          git -C "$payload" add .
+          git -C "$payload" commit -qm "Static preview transfer for $GITHUB_SHA"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -C "$payload" -c "http.extraHeader=Authorization: Basic $auth" push "https://github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          echo "PREVIEW_PAYLOAD_BRANCH=$branch"

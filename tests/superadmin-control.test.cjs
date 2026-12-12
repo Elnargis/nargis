@@ -1,0 +1,50 @@
+// Regression coverage for Nargis super-admin controls and audit history.
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const migration=fs.readFileSync('supabase/migrations/20261211122340_nargis_superadmin_control_v1.sql','utf8');
+const expiry=fs.readFileSync('supabase/migrations/20261211122436_nargis_superadmin_control_expiry_fix.sql','utf8');
+const guard=fs.readFileSync('supabase/migrations/20261211122705_nargis_business_control_null_action_guard.sql','utf8');
+const auditFix=fs.readFileSync('supabase/migrations/20261211123046_nargis_superadmin_audit_union_shape_fix.sql','utf8');
+const restoreFix=fs.readFileSync('supabase/migrations/20261211123040_nargis_superadmin_audit_and_restore_fix.sql','utf8');
+const fieldGuard=fs.readFileSync('supabase/migrations/20261211123210_nargis_business_admin_fields_guard.sql','utf8');
+const ui=fs.readFileSync('n18.js','utf8'),vite=fs.readFileSync('vite.config.js','utf8'),roles=fs.readFileSync('scripts/n29-roles.js','utf8'),main=fs.readFileSync('src/main.jsx','utf8');
+test('account controls are super-admin-only, expiring and reversible',()=>{
+ assert.match(migration,/nargis_private\.v5_is_super_admin\(\)/);
+ assert.match(migration,/suspended_until timestamptz/);
+ assert.match(migration,/c\.suspended_until>now\(\)/);
+ assert.match(migration,/set_account_deleted_v1/);
+ assert.match(migration,/account_soft_delete/);
+ assert.match(migration,/account_restore/);
+ assert.match(expiry,/c\.deleted_at is not null or \(c\.suspended and \(c\.suspended_until is null or c\.suspended_until>now\(\)\)\)/);
+ assert.doesNotMatch(migration,/auth\.admin\.deleteUser|delete from auth\.users/i);
+});
+test('business controls preserve moderation state and support restore/expiry',()=>{
+ assert.match(migration,/admin_paused_until timestamptz/);
+ assert.match(migration,/admin_deleted_previous_status/);
+ assert.match(migration,/business_soft_delete/);
+ assert.match(migration,/business_restore/);
+ assert.match(migration,/admin_paused_until<=now\(\)/);
+ assert.match(guard,/p_action is null/);
+ assert.match(auditFix,/nargis_private\.account_control_audit/);
+ assert.match(auditFix,/nargis_private\.admin_access_audit_v5/);
+ assert.match(auditFix,/union all/);
+ assert.match(restoreFix,/p_action in \('pause','resume'\)/);
+ const restoreBranch=restoreFix.slice(restoreFix.indexOf("elsif p_action='restore'"));
+ assert.doesNotMatch(restoreBranch,/admin_pause_reason=null/);
+ assert.match(fieldGuard,/business_admin_control_fields_guard/);
+ assert.match(fieldGuard,/admin_deleted_at is null/);
+ assert.match(fieldGuard,/administrative business controls are read-only/);
+});
+test('admin UI routes are included in the staging build and protected shell',()=>{
+ assert.match(vite,/'n18\.js'/);
+ assert.match(roles,/'admin-businesses-control','admin-control-audit'/);
+ assert.match(main+fs.readFileSync('src/control-home-workspace.jsx','utf8'),/#admin-businesses-control\/0/);
+ assert.match(main+fs.readFileSync('src/control-home-workspace.jsx','utf8'),/#admin-control-audit\/0/);
+ assert.match(ui,/admin_accounts_control_v2/);
+ assert.match(ui,/const controlLocked=r\.protected\|\|r\.is_super_admin\|\|r\.is_admin/);
+ assert.doesNotMatch(ui,/api\.rpc\('set_account_control_v2'/);
+ assert.doesNotMatch(ui,/api\.rpc\('set_account_deleted_v1'/);
+ assert.match(ui,/set_admin_role_v1/);
+ assert.match(ui,/admin_businesses_control_v1/);
+ assert.match(ui,/admin_control_audit_v1/);
+ assert.match(ui,/data-action="delete"/);
+});

@@ -1,0 +1,81 @@
+name: NARGIS central sections staging validation
+on:
+  push:
+    branches: [work/nargis-central-sections-v1, work/nargis-performance-repair-v1, work/nargis-resident-hardening-v1]
+    paths:
+      - 'src/**'
+      - 'reference-ui.js'
+      - 'app.js'
+      - 'n02.js'
+      - 'n03.js'
+      - 'n12.js'
+      - 'n13.js'
+      - 'backend.js'
+      - 'scripts/n29-roles.js'
+      - 'supabase/migrations/**'
+      - 'tests/**'
+      - 'vite.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/nargis-central-sections.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    if: github.repository == 'abdelrahmanalaaegy/nargis' && contains(fromJSON('["refs/heads/work/nargis-central-sections-v1","refs/heads/work/nargis-performance-repair-v1","refs/heads/work/nargis-resident-hardening-v1"]'), github.ref)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_1MDK1fz0-JC3Zf0gwVlL6A_PfVTH2Q4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run full regression suite
+        run: npm test
+      - name: Build all three isolated staging apps
+        run: npm run build
+      - name: Run isolated admin browser preview (no deployment)
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false playwright
+          npx playwright install chromium
+          (npm run dev -- --host 127.0.0.1 --port 4179 > /tmp/nargis-vite.log 2>&1 & echo $! > /tmp/nargis-vite.pid)
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:4179/tests/visual/admin-sections-preview.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/visual/admin-sections-preview.mjs
+          node tests/browser/progressive-app-shell.browser.cjs
+          node tests/browser/data-loading.browser.cjs
+          node tests/browser/role-performance.browser.cjs
+      - name: Upload visual preview screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-admin-sections-visual-preview
+          path: /tmp/nargis-admin-preview/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Verify built role runtimes and staging-only configuration
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -s dist/business.html
+          test -s dist/control.html
+          node --check dist/legacy-runtime.js
+          node --check dist/legacy-business.js
+          node --check dist/legacy-control.js
+          if grep -R -n 'bgvexegmjzzwjnovikqx.supabase.co' dist; then
+            echo 'Production backend reference detected; refusing validation.'
+            exit 1
+          fi
+          grep -q 'tvjghotcgsdzafnkeudn.supabase.co' dist/legacy-runtime.js
+          echo 'PASS: three role apps built against isolated Staging; no deployment performed.'

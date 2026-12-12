@@ -1,0 +1,90 @@
+name: Visual Lock 03 isolated inner screens
+on:
+  push:
+    branches: [work/nargis-reference-ui]
+    paths: ['.github/workflows/visual-lock-03.yml','scripts/visual-lock-03.cjs','demo.js','src/startup-community.css','startup.js']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    if: github.repository == 'abdelrahmanalaaegy/nargis' && github.ref == 'refs/heads/work/nargis-reference-ui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
+      digest: ${{ steps.bundle.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - run: node --check dist/legacy-runtime.js
+      - name: Isolated browser fixtures only
+        run: |
+          npm install --prefix /tmp/nargis-visual-browser --no-save --ignore-scripts playwright@1.56.1
+          /tmp/nargis-visual-browser/node_modules/.bin/playwright install chromium
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/nargis-vite.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
+          NODE_PATH=/tmp/nargis-visual-browser/node_modules node scripts/visual-lock-03.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: bundle
+        if: success()
+        with:
+          name: nargis-visual-lock-03-dist
+          path: dist/
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: nargis-visual-lock-03-fixtures
+          path: inner-evidence/
+          retention-days: 1
+          if-no-files-found: warn
+  transfer:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0,1,2,3,4,5,6,7,8]
+    steps:
+      - name: Transfer verified public client files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.check.outputs.artifact }}
+          DIGEST: ${{ needs.check.outputs.digest }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > tested.zip
+          python3 - <<'PY'
+          import zipfile, hashlib, json, base64, mimetypes, os
+          from pathlib import PurePosixPath
+          raw=open('tested.zip','rb').read()
+          assert hashlib.sha256(raw).hexdigest()==os.environ['DIGEST'].removeprefix('sha256:')
+          groups=[[]]
+          size=0
+          with zipfile.ZipFile('tested.zip') as z:
+            for name in sorted(n for n in z.namelist() if not n.endswith('/')):
+              assert not name.startswith('/') and '..' not in PurePosixPath(name).parts
+              data=z.read(name)
+              encoded=base64.b64encode(data).decode()
+              if size+len(encoded)>400000 and groups[-1]:
+                groups.append([])
+                size=0
+              groups[-1].append((name,data,encoded))
+              size+=len(encoded)
+            assert len(groups)<=9
+            group=int(os.environ['GROUP'])
+            for name,data,encoded in (groups[group] if group<len(groups) else []):
+              typ=mimetypes.guess_type(name)[0] or 'application/octet-stream'
+              if name.endswith('.js'): typ='application/javascript'
+              print('NARGIS_META '+json.dumps(dict(path=name,sha256=hashlib.sha256(data).hexdigest(),mime=typ,length=len(encoded))))
+              for i in range(0,len(encoded),8000): print('NARGIS_CHUNK '+encoded[i:i+8000])
+              print('NARGIS_END '+name)
+          PY

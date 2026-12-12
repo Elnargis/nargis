@@ -1,0 +1,71 @@
+name: Nargis verified recovery preview
+on:
+  push:
+    branches: [work/nargis-v2-recovery]
+    paths: ['.github/workflows/nargis-recovery-preview.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  deploy:
+    if: github.repository == 'abdelrahmanalaaegy/nargis'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: '743fb82cdba6863f3c4bb114354764ba'
+    steps:
+      - name: Download exactly the tested artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/16123549608/zip > tested.zip
+          echo '6b80c357497dd23c45eba415256df07e8d5a675847c24381e7d067cb243356a9  tested.zip' | sha256sum -c -
+          unzip -q tested.zip -d dist
+          test -f dist/index.html && test -f dist/business.html && test -f dist/control.html
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Deploy to non-production preview with Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo 'BLOCKED: No existing Cloudflare deployment token is available to this workflow.'
+            exit 1
+          fi
+          set -o pipefail
+          npx --yes wrangler@4.54.0 pages deploy dist --project-name=nargis-dev-preview --branch=nargis-recovery --commit-hash=efb68780fcb190f5a903a3417ffb7b631e8b07da --commit-message='Nargis V2 verified recovery artifact' 2>&1 | tee deployment.log
+          URL=$(grep -Eo 'https://[a-z0-9]+\.nargis-dev-preview\.pages\.dev' deployment.log | head -1)
+          test -n "$URL"
+          printf 'NARGIS_PREVIEW_URL=%s\n' "$URL" >> "$GITHUB_ENV"
+      - name: Verify actual deployed role entries on Chromium
+        run: |
+          npm install --prefix /tmp/nargis-browser --no-save --ignore-scripts playwright@1.56.1
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          NODE_PATH=/tmp/nargis-browser/node_modules node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const base=process.env.NARGIS_PREVIEW_URL;
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              for(const [path,role] of [['/','resident'],['/business','business'],['/control','control']]){
+                const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+                const page=await context.newPage();
+                const errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                page.on('response',r=>{if(new URL(r.url()).origin===base&&r.status()>=400)errors.push(r.status()+' '+r.url())});
+                for(let i=0;i<2;i++){
+                  const res=i===0?await page.goto(base+path):await page.reload();
+                  assert.equal(res.status(),200);
+                  await page.waitForFunction(()=>!document.body.hasAttribute('data-booting'),{},{timeout:25000});
+                  assert.equal(await page.locator('body').getAttribute('data-app-role'),role);
+                  assert.ok((await page.locator('body').innerText()).trim().length>30);
+                  assert.deepEqual(errors,[]);
+                }
+                console.log('PASS deployed '+role+' '+base+path);
+                await context.close();
+              }
+            }finally{await browser.close()}
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          NODE

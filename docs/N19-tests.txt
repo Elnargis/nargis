@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: password recovery response cannot clear newer successful login
+ok 1 - password recovery response cannot clear newer successful login
+  ---
+  duration_ms: 7.019453
+  type: 'test'
+  ...
+# Subtest: password recovery does not cancel a newer pending login
+ok 2 - password recovery does not cancel a newer pending login
+  ---
+  duration_ms: 1.7519
+  type: 'test'
+  ...
+# Subtest: completed recovery token is not reusable in client
+ok 3 - completed recovery token is not reusable in client
+  ---
+  duration_ms: 2.735218
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 66.492661

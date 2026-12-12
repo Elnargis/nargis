@@ -1,0 +1,35 @@
+name: Nargis V10 new integration acceptance
+on:
+  push:
+    branches: [work/nargis-v10-favorites]
+    paths: ['.github/workflows/nargis-v10-integration.yml','supabase/v5/007_v10_remaining_integration.sql']
+permissions:
+  contents: read
+jobs:
+  database-isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: nargis_v5
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_v5"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Isolated V5 database authorization
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker cp supabase/v5 "$PG_CONTAINER:/tmp/nargis-v5"
+          docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_v5 -f /tmp/nargis-v5/007_v10_remaining_integration.sql

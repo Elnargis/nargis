@@ -1,0 +1,122 @@
+name: Nargis Cleanup V8 isolated acceptance
+on:
+  push:
+    branches: [work/nargis-cleanup-v8]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_fixture_only_000000
+      NARGIS_FIXTURE_API: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: Audit production dependency vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
+      - name: Reject unsafe builds without isolated configuration
+        run: |
+          set -euo pipefail
+          if env -u NARGIS_PHONE_STAGING -u NARGIS_PHONE_STAGING_URL -u NARGIS_PHONE_STAGING_KEY npm run build > /tmp/nargis-unsafe-build.log 2>&1; then
+            echo 'Unsafe build unexpectedly succeeded'
+            exit 1
+          fi
+          grep -q 'Build requires explicit isolated staging configuration' /tmp/nargis-unsafe-build.log
+          echo 'PASS build refuses implicit legacy backend'
+      - name: Check syntax of source runtime files
+        run: |
+          set -euo pipefail
+          for f in backend.js app.js n02.js n03.js n04.js n05.js n06.js n07.js demo.js n09.js n12.js n13.js n14.js n15.js n16.js reference-ui.js notices-v52.js video-ui05.js scripts/n29-roles.js startup.js boot-mode.js sw.js; do
+            node --check "$f"
+          done
+          echo 'PASS standalone source runtime syntax'
+      - run: npm run build && node --check dist/legacy-runtime.js && node --check dist/sw.js
+      - name: Verify isolated build
+        run: |
+          set -euo pipefail
+          for f in dist/legacy-runtime.js dist/_headers; do
+            grep -q 'aaaaaaaaaaaaaaaaaaaa.supabase.co' "$f"
+            ! grep -q 'bgvexegmjzzwjnovikqx.supabase.co' "$f"
+          done
+          for entry in index business control; do test -s "dist/$entry.html"; done
+          node scripts/cleanup-v4-build-size.cjs
+          node scripts/cleanup-v5-runtime-guard.cjs
+          node scripts/cleanup-v6-split-guard.cjs
+          node scripts/cleanup-v7-role-guard.cjs
+          node --check dist/legacy-business.js && node --check dist/legacy-control.js
+      - name: Isolated mobile and OAuth browser acceptance
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-browser --no-save playwright@1.56.1
+          export NODE_PATH=/tmp/nargis-browser/node_modules
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort >/tmp/nargis-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node scripts/pwa-upgrade.cjs
+          for run in 1 2 3; do node scripts/v53-static-load.cjs; done
+          export NARGIS_LOW_END=1
+          node scripts/visual-lock-03.cjs
+          node scripts/cleanup-v8-maintenance-browser.cjs
+
+
+      - name: Preserve mobile visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-premium-visual-evidence
+          path: inner-evidence/
+          retention-days: 1
+          if-no-files-found: warn
+
+  database-isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: nargis_v5
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_v5"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Isolated V5 database authorization
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker cp supabase/v5 "$PG_CONTAINER:/tmp/nargis-v5"
+          docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_v5 -f /tmp/nargis-v5/002_admin_access_acceptance.sql
+          docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_v5 -f /tmp/nargis-v5/004_publication_acceptance.sql
+          docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_v5 -f /tmp/nargis-v5/006_full_schema_integration.sql
+
+      - name: Concurrent registration using actual migrated SQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash scripts/cleanup-v5-push-concurrency.sh
+
+      - name: Concurrent trial allocation and absent-policy rejection
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash scripts/cleanup-v6-trial-concurrency.sh

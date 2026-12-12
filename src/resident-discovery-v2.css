@@ -1,0 +1,63 @@
+/* NARGIS V2: carry the approved photo-first, vibrant visual language through discovery and offers. */
+.resident-directory,.resident-offers{max-width:760px;padding-inline:14px}
+.directory-heading,.offers-heading{position:relative;overflow:hidden;min-height:132px;margin:4px 0 16px;padding:22px 24px;border:0;border-radius:24px;background:linear-gradient(118deg,#9200ff 0%,#b500d4 47%,#ff008a 100%);color:#fff;box-shadow:0 12px 28px #9200ff20}
+.directory-heading:after,.offers-heading:after{position:absolute;inset:auto -24px -72px auto;width:176px;height:176px;border:22px solid #ffe000;border-radius:50%;content:"";opacity:.95}
+.directory-heading small,.offers-heading small{color:#ffe000}
+.directory-heading h1,.offers-heading h1{position:relative;z-index:1;color:#fff;font-size:clamp(27px,6vw,34px)}
+.directory-heading p,.offers-heading p{position:relative;z-index:1;color:#fff;font-size:12px}
+.directory-heading-icon,.offers-heading>span{position:relative;z-index:1;width:52px;height:52px;border:1px solid #ffffff55;border-radius:17px;background:#ffffff20;color:#ffe000}
+.directory-search{margin:14px 0 18px;border-radius:999px}
+.directory-search button{border-radius:50%;background:#ff008a}
+.directory-filter-label{margin:16px 0 8px}
+.directory-filter-rail button{min-height:37px}
+.directory-filter-rail button[aria-pressed=true]{border-color:#9200ff;background:#9200ff;box-shadow:0 5px 14px #9200ff30}
+.directory-result-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.directory-result-grid>.resident-business-card{min-height:0}
+.directory-result-grid>.resident-business-card>svg:last-child{display:none}
+.directory-result-head{margin:17px 0 12px}
+.directory-result-head h2{font-size:19px}
+.offers-count{margin:13px 2px;color:#5f5868}
+.offers-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.offer-card{overflow:hidden;padding:0;border:1px solid #eceaf2;border-radius:21px;box-shadow:0 7px 20px #17132112}
+.offer-card-photo{display:grid;width:100%;height:142px;place-items:center;object-fit:cover;background:#f4e8ff}
+.offer-card-photo.resident-business-photo-fallback{background:linear-gradient(135deg,#ff008a,#9200ff)}
+.offer-card-photo.tone-2{background:linear-gradient(135deg,#ff008a,#ff8fbd)}
+.offer-card-photo.tone-3{background:linear-gradient(135deg,#c8ff00,#ffe000)}
+.offer-card-photo.tone-4{background:linear-gradient(135deg,#00cfff,#005cd9)}
+.offer-card-photo.tone-5{background:linear-gradient(135deg,#ff6b00,#ffe000)}
+.offer-card-photo.tone-6{background:linear-gradient(135deg,#9200ff,#00cfff)}
+.offer-card-photo .category-art{width:78px;height:82px;filter:drop-shadow(0 7px 4px #17132130)}
+.offer-card-content{display:flex;min-height:260px;flex-direction:column;padding:14px}
+.offer-card-top{color:#9200ff}
+.offer-tag{background:#ffe000;color:#171321}
+.offer-card-content h2{margin:12px 0 4px;font-size:17px}
+.offer-card-content>p{min-height:38px;font-size:12px}
+.offer-card-business{gap:7px}
+.offer-prices strong{color:#9200ff}
+.offer-card-actions .btn{background:#9200ff}
+@media(min-width:700px){.directory-result-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.offers-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){
+ .resident-directory,.resident-offers{padding:6px 12px 126px}
+ .directory-heading,.offers-heading{min-height:120px;padding:18px 16px;border-radius:21px}
+ .directory-heading-icon,.offers-heading>span{width:46px;height:46px;border-radius:15px}
+ .directory-heading p,.offers-heading p{font-size:11px}
+ .directory-result-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .directory-result-grid .resident-business-photo,.directory-result-grid .resident-business-photo-fallback{height:90px}
+ .directory-result-grid .resident-business-copy{padding:8px}
+ .directory-result-grid .resident-business-copy b{font-size:12px}
+ .directory-result-grid .resident-business-copy>span{font-size:10px}
+ .offers-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .offer-card-photo{height:104px}
+ .offer-card-content{min-height:240px;padding:10px}
+ .offer-card-content h2{font-size:14px}
+ .offer-card-content>p{min-height:45px;font-size:11px}
+ .offer-card-business{flex-wrap:wrap}
+ .offer-card-business>b{max-width:calc(100% - 46px)}
+ .offer-card-business>small{margin-inline-start:40px}
+ .offer-prices{flex-wrap:wrap;gap:6px;margin:11px 0}
+ .offer-prices strong{font-size:17px}
+ .offer-card-actions{align-items:stretch;flex-direction:column;gap:8px}
+ .offer-card-actions .btn{min-height:38px;padding-inline:8px;font-size:11px;text-align:center}
+ .offer-report{align-self:flex-start}
+}
+

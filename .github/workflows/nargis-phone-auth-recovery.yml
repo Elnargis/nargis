@@ -1,0 +1,165 @@
+name: Nargis Phone Auth V1 secure recovery acceptance
+on:
+  push:
+    branches: [work/nargis-phone-auth-v1]
+    paths: ['.github/workflows/nargis-phone-auth-recovery.yml']
+permissions:
+  contents: read
+jobs:
+  client-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci && node --check backend.js && node --check n09.js && node --check scripts/n29-roles.js && node --check supabase/functions/nargis-phone-recovery/handler.mjs && npm run build
+  real-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Start isolated Supabase with native phone password auth
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-sb --no-save supabase@2.39.2
+          CLI=/tmp/nargis-sb/node_modules/.bin/supabase
+          test ! -f supabase/config.toml
+          "$CLI" init
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('supabase/config.toml')
+          s=p.read_text()
+          def setflag(section,key,value):
+            global s
+            match=re.search(r'(?m)^\['+re.escape(section)+r'\]\s*\n',s)
+            assert match,section
+            end=re.search(r'(?m)^\[',s[match.end():])
+            stop=match.end()+end.start() if end else len(s)
+            body=s[match.end():stop]
+            pattern=r'(?m)^'+key+r'\s*=.*$'
+            if re.search(pattern,body): body=re.sub(pattern,key+' = '+value,body)
+            else: body=key+' = '+value+'\n'+body
+            s=s[:match.end()]+body+s[stop:]
+          setflag('auth.sms','enable_signup','true')
+          setflag('auth.sms','enable_confirmations','false')
+          # Local-only dummy provider: CLI otherwise disables phone auth.
+          setflag('auth.sms.twilio','enabled','true')
+          setflag('auth.sms.twilio','account_sid','"test_account_sid"')
+          setflag('auth.sms.twilio','message_service_sid','"test_message_service_sid"')
+          setflag('auth.sms.twilio','auth_token','"local_dummy_not_a_real_secret"')
+          setflag('auth.email','enable_confirmations','true')
+          p.write_text(s)
+          PY
+          "$CLI" migration new phone_auth_v1
+          candidate=$(find supabase/migrations -name '*_phone_auth_v1.sql')
+          test -f "$candidate"
+          cat supabase/phone-auth-v1/guard.sql supabase/phone-auth-v1/recovery.sql > "$candidate"
+          "$CLI" start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,storage-api,realtime,postgres-meta
+          "$CLI" status -o env > /tmp/nargis-phone-local.env
+          chmod 600 /tmp/nargis-phone-local.env
+          DB=$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}')
+          test -n "$DB"
+          docker exec -i "$DB" psql -U postgres -v ON_ERROR_STOP=1 -c "insert into nargis_private.owner_invitation(email) values('owner@example.invalid');"
+      - name: Real local Auth API and direct bypass tests
+        run: |
+          set -euo pipefail
+          set -a
+          source /tmp/nargis-phone-local.env
+          set +a
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {randomUUID} from 'node:crypto';
+          import {recoveryHandler} from './supabase/functions/nargis-phone-recovery/handler.mjs';
+          const base=process.env.API_URL,key=process.env.ANON_KEY,service=process.env.SERVICE_ROLE_KEY;
+          assert.ok(base&&['127.0.0.1','localhost'].includes(new URL(base).hostname),'remote requests forbidden');
+          assert.ok(key&&service);
+          const password='Fixture-'+randomUUID();
+          const request=async(path,{token,method='GET',body,admin=false}={})=>{
+            const k=admin?service:key;
+            const r=await fetch(base+path,{method,headers:{apikey:k,Authorization:'Bearer '+(token||k),'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+            const raw=await r.text();let d;try{d=JSON.parse(raw)}catch{d=raw}
+            return {status:r.status,ok:r.ok,data:d};
+          };
+          const good=async(p,o)=>{const r=await request(p,o);assert.ok(r.ok,p+' '+r.status+' '+(r.data?.msg||r.data?.message||r.data?.error_code||''));return r.data};
+          const sign=(phone)=>request('/auth/v1/signup',{method:'POST',body:{phone,password}});
+          const login=(phone,pass=password)=>good('/auth/v1/token?grant_type=password',{method:'POST',body:{phone,password:pass}});
+          const settings=await good('/auth/v1/settings');
+          assert.equal(settings.external.phone,true,'phone provider must be enabled locally');
+          const phone='+201012345678';
+          const first=await sign(phone);
+          assert.ok(first.ok,'valid signup failed '+first.status+' '+(first.data?.msg||first.data?.message||''));
+          assert.ok(first.data.access_token&&first.data.refresh_token,'OTP-free signup did not return session');
+          const session=await login(phone);
+          assert.ok(session.access_token);
+          assert.equal(session.user.phone,'201012345678');
+          console.log('PASS native Egyptian phone signup/login without OTP');
+          const duplicate=await request('/auth/v1/signup',{method:'POST',body:{phone,password:'Different-'+randomUUID()}});
+          assert.ok(!duplicate.ok||!duplicate.data.access_token,'duplicate issued session');
+          assert.equal((await login(phone)).user.id,session.user.id);
+          for(const bad of ['+12025550123','+201312345678','+20101234567','+2010123456789','+٢٠١٠١٢٣٤٥٦٧٨']){
+            const res=await sign(bad);assert.ok(!res.ok||!res.data.access_token,'invalid phone issued session');
+          }
+          const email=await request('/auth/v1/signup',{method:'POST',body:{email:'outsider@example.invalid',password}});
+          assert.ok(!email.ok,'non-invited email accepted');
+          const change=await request('/auth/v1/user',{method:'PUT',token:session.access_token,body:{phone:'+201112345678'}});
+          assert.ok(!change.ok,'unreviewed phone change accepted');
+          const changeEmail=await request('/auth/v1/user',{method:'PUT',token:session.access_token,body:{email:'other@example.invalid'}});
+          assert.ok(!changeEmail.ok,'unreviewed email change accepted');
+          assert.equal((await good('/auth/v1/user',{token:session.access_token})).phone,'201012345678');
+          console.log('PASS duplicate, foreign numbers, non-invited email and identity changes denied');
+          assert.equal(await good('/rest/v1/rpc/claim_first_admin',{method:'POST',token:session.access_token,body:{}}),false);
+          const owner=await good('/auth/v1/admin/users',{method:'POST',admin:true,body:{email:'owner@example.invalid',password,email_confirm:true}});
+          const ownerSession=await good('/auth/v1/token?grant_type=password',{method:'POST',body:{email:'owner@example.invalid',password}});
+          assert.equal(owner.id,ownerSession.user.id);
+          assert.equal(await good('/rest/v1/rpc/claim_first_admin',{method:'POST',token:ownerSession.access_token,body:{}}),true);
+          assert.equal(await good('/rest/v1/rpc/claim_first_admin',{method:'POST',token:ownerSession.access_token,body:{}}),false);
+          console.log('PASS confirmed invited owner only; ordinary phone account cannot claim admin');
+          const refreshed=await good('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token}});
+          assert.equal(refreshed.user.id,session.user.id);
+          console.log('PASS session refresh');
+          const issue=(token,reviewed=true)=>request('/rest/v1/rpc/issue_phone_recovery_v1',{method:'POST',token,body:{p_phone:'01012345678',p_reviewed:reviewed}});
+          assert.ok(!(await issue(session.access_token)).ok,'resident may not issue recovery');
+          assert.ok(!(await issue(ownerSession.access_token,false)).ok,'review required');
+          const issued=await issue(ownerSession.access_token);
+          assert.ok(issued.ok,'admin issuance failed '+issued.status);
+          assert.match(issued.data,/^[0-9a-f]{64}$/);
+          const code=issued.data;
+          assert.ok(!(await request('/rest/v1/rpc/claim_phone_recovery_v1',{method:'POST',body:{p_code:code}})).ok,'public claim must fail');
+          const handler=recoveryHandler({base,serviceKey:service});
+          const newPassword='New-'+randomUUID();
+          const redeem=async c=>handler(new Request('http://localhost/recovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:c,password:newPassword})}));
+          assert.equal((await redeem('0'.repeat(64))).status,400);
+          assert.equal((await redeem(code)).status,200,'recovery handler failed');
+          assert.equal((await redeem(code)).status,400,'replay allowed');
+          const old=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{phone,password}});
+          assert.ok(!old.ok,'old password still works');
+          assert.equal((await login(phone,newPassword)).user.id,session.user.id);
+          const oldRefresh=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refreshed.refresh_token}});
+          assert.ok(!oldRefresh.ok,'old refresh token not revoked');
+          console.log('PASS admin-reviewed one-time recovery, replay denial, new password and revoked refresh session');
+          NODE
+          DB=$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}')
+          docker exec -i "$DB" psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          do $$begin
+            if (select count(*) from auth.users where phone='201012345678')<>1 then raise exception 'duplicate phone'; end if;
+            if exists(select 1 from auth.users where coalesce(phone,'')<>'' and (length(phone)<>12 or phone !~ '^201[0125][0-9]{8}$')) then raise exception 'invalid phone persisted'; end if;
+            if (select count(*) from public.admin_members)<>1 then raise exception 'unexpected admin count'; end if;
+          end$$;
+          SQL
+          echo 'PASS stored identity invariants'
+      - name: Dispose temporary database
+        if: always()
+        run: |
+          CLI=/tmp/nargis-sb/node_modules/.bin/supabase
+          if [ -x "$CLI" ]; then "$CLI" stop --no-backup || true; fi
+          rm -f /tmp/nargis-phone-local.env

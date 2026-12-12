@@ -1,0 +1,466 @@
+TAP version 13
+# Subtest: guest can read businesses without access token
+ok 1 - guest can read businesses without access token
+  ---
+  duration_ms: 4.144933
+  type: 'test'
+  ...
+# Subtest: sign-in stores session and attaches bearer
+ok 2 - sign-in stores session and attaches bearer
+  ---
+  duration_ms: 2.842257
+  type: 'test'
+  ...
+# Subtest: signup without session waits for confirmation
+ok 3 - signup without session waits for confirmation
+  ---
+  duration_ms: 1.614868
+  type: 'test'
+  ...
+# Subtest: refresh expired session before request
+ok 4 - refresh expired session before request
+  ---
+  duration_ms: 1.349852
+  type: 'test'
+  ...
+# Subtest: logout revokes session and clears local store
+ok 5 - logout revokes session and clears local store
+  ---
+  duration_ms: 1.650773
+  type: 'test'
+  ...
+# Subtest: unauthorized user lookup clears session
+ok 6 - unauthorized user lookup clears session
+  ---
+  duration_ms: 1.751053
+  type: 'test'
+  ...
+# Subtest: search operates on server with stable pagination
+ok 7 - search operates on server with stable pagination
+  ---
+  duration_ms: 3.313157
+  type: 'test'
+  ...
+# Subtest: catalog search limits parent status and available items
+ok 8 - catalog search limits parent status and available items
+  ---
+  duration_ms: 0.672904
+  type: 'test'
+  ...
+# Subtest: offers explicitly exclude future and expired items
+ok 9 - offers explicitly exclude future and expired items
+  ---
+  duration_ms: 0.657303
+  type: 'test'
+  ...
+# Subtest: search removes query syntax
+ok 10 - search removes query syntax
+  ---
+  duration_ms: 0.266697
+  type: 'test'
+  ...
+# Subtest: request feed is public approved and open only
+ok 11 - request feed is public approved and open only
+  ---
+  duration_ms: 1.840722
+  type: 'test'
+  ...
+# Subtest: lost and found use one feed
+ok 12 - lost and found use one feed
+  ---
+  duration_ms: 0.565254
+  type: 'test'
+  ...
+# Subtest: urgent has dedicated filter
+ok 13 - urgent has dedicated filter
+  ---
+  duration_ms: 0.154227
+  type: 'test'
+  ...
+# Subtest: community pagination stable
+ok 14 - community pagination stable
+  ---
+  duration_ms: 0.181752
+  type: 'test'
+  ...
+# Subtest: invalid group rejected
+ok 15 - invalid group rejected
+  ---
+  duration_ms: 0.252598
+  type: 'test'
+  ...
+# Subtest: 26 distinct sample businesses, eight business categories
+ok 16 - 26 distinct sample businesses, eight business categories
+  ---
+  duration_ms: 1.500394
+  type: 'test'
+  ...
+# Subtest: both regions covered and filtered
+ok 17 - both regions covered and filtered
+  ---
+  duration_ms: 0.301129
+  type: 'test'
+  ...
+# Subtest: search finds provider
+ok 18 - search finds provider
+  ---
+  duration_ms: 0.196985
+  type: 'test'
+  ...
+# Subtest: detail sample has no tel or Whatsapp links
+ok 19 - detail sample has no tel or Whatsapp links
+  ---
+  duration_ms: 1.252406
+  type: 'test'
+  ...
+# Subtest: sample contacts absent from dataset
+ok 20 - sample contacts absent from dataset
+  ---
+  duration_ms: 0.312572
+  type: 'test'
+  ...
+# Subtest: own preview wired into live business form
+ok 21 - own preview wired into live business form
+  ---
+  duration_ms: 0.356563
+  type: 'test'
+  ...
+# Subtest: admin invitation uses confirmed email and single claim, not frontend email
+ok 22 - admin invitation uses confirmed email and single claim, not frontend email
+  ---
+  duration_ms: 0.265146
+  type: 'test'
+  ...
+# Subtest: group campaign open and unmet
+ok 23 - group campaign open and unmet
+  ---
+  duration_ms: 1.231251
+  type: 'test'
+  ...
+# Subtest: closed campaign distinguishes met and unmet
+ok 24 - closed campaign distinguishes met and unmet
+  ---
+  duration_ms: 0.282633
+  type: 'test'
+  ...
+# Subtest: analytics counts only recognized event types
+ok 25 - analytics counts only recognized event types
+  ---
+  duration_ms: 0.320133
+  type: 'test'
+  ...
+# Subtest: group filter approved active and local
+ok 26 - group filter approved active and local
+  ---
+  duration_ms: 0.775075
+  type: 'test'
+  ...
+# Subtest: report targets fixed allowlist
+ok 27 - report targets fixed allowlist
+  ---
+  duration_ms: 1.224208
+  type: 'test'
+  ...
+# Subtest: aggregates preserve exact counts over previous 1000 limit
+ok 28 - aggregates preserve exact counts over previous 1000 limit
+  ---
+  duration_ms: 1.066963
+  type: 'test'
+  ...
+# Subtest: aggregate ignores invalid counts and unknown event types
+ok 29 - aggregate ignores invalid counts and unknown event types
+  ---
+  duration_ms: 0.152532
+  type: 'test'
+  ...
+# Subtest: metrics RPC sends authenticated POST with business only
+ok 30 - metrics RPC sends authenticated POST with business only
+  ---
+  duration_ms: 3.257899
+  type: 'test'
+  ...
+# Subtest: invalid RPC names are rejected without network calls
+ok 31 - invalid RPC names are rejected without network calls
+  ---
+  duration_ms: 1.817428
+  type: 'test'
+  ...
+# Subtest: logout clears persisted session even if remote request fails
+ok 32 - logout clears persisted session even if remote request fails
+  ---
+  duration_ms: 1.390475
+  type: 'test'
+  ...
+# Subtest: daily limit returns actionable Arabic message
+ok 33 - daily limit returns actionable Arabic message
+  ---
+  duration_ms: 1.496503
+  type: 'test'
+  ...
+# Subtest: initial render runs only after all route layers are registered
+ok 34 - initial render runs only after all route layers are registered
+  ---
+  duration_ms: 4.40113
+  type: 'test'
+  ...
+# Subtest: auth return never treats credentials as a route and requires login
+ok 35 - auth return never treats credentials as a route and requires login
+  ---
+  duration_ms: 1.186661
+  type: 'test'
+  ...
+# Subtest: auth callback error identified without exposing its message
+ok 36 - auth callback error identified without exposing its message
+  ---
+  duration_ms: 0.356685
+  type: 'test'
+  ...
+# Subtest: normal hash routes unaffected
+ok 37 - normal hash routes unaffected
+  ---
+  duration_ms: 1.273451
+  type: 'test'
+  ...
+# Subtest: admin moderation approved and suspended filters and pagination
+ok 38 - admin moderation approved and suspended filters and pagination
+  ---
+  duration_ms: 0.408225
+  type: 'test'
+  ...
+# Subtest: admin verification uses business primary key
+ok 39 - admin verification uses business primary key
+  ---
+  duration_ms: 0.401072
+  type: 'test'
+  ...
+# Subtest: invalid table, state and page denied
+ok 40 - invalid table, state and page denied
+  ---
+  duration_ms: 0.576455
+  type: 'test'
+  ...
+# Subtest: new job and initiative feeds scoped to approved open posts
+ok 41 - new job and initiative feeds scoped to approved open posts
+  ---
+  duration_ms: 0.902264
+  type: 'test'
+  ...
+# Subtest: signup targets same HTTPS preview URL without route fragment
+ok 42 - signup targets same HTTPS preview URL without route fragment
+  ---
+  duration_ms: 5.045089
+  type: 'test'
+  ...
+# Subtest: stale refresh cannot overwrite a newer successful login
+ok 43 - stale refresh cannot overwrite a newer successful login
+  ---
+  duration_ms: 3.693514
+  type: 'test'
+  ...
+# Subtest: only bounded JPEG base64 accepted
+ok 44 - only bounded JPEG base64 accepted
+  ---
+  duration_ms: 2.048273
+  type: 'test'
+  ...
+# Subtest: cover checks route identifier and renders category fallback
+ok 45 - cover checks route identifier and renders category fallback
+  ---
+  duration_ms: 0.838034
+  type: 'test'
+  ...
+# Subtest: recovery request uses HTTPS origin only
+ok 46 - recovery request uses HTTPS origin only
+  ---
+  duration_ms: 3.880066
+  type: 'test'
+  ...
+# Subtest: recovery token remains memory only, verified before password change, cleared after
+ok 47 - recovery token remains memory only, verified before password change, cleared after
+  ---
+  duration_ms: 1.869818
+  type: 'test'
+  ...
+# Subtest: signup fragment cannot act as recovery token
+ok 48 - signup fragment cannot act as recovery token
+  ---
+  duration_ms: 1.442355
+  type: 'test'
+  ...
+# Subtest: password change reports incomplete revocation separately
+ok 49 - password change reports incomplete revocation separately
+  ---
+  duration_ms: 1.289634
+  type: 'test'
+  ...
+# Subtest: photo permissions and moderation are enforced in migration
+ok 50 - photo permissions and moderation are enforced in migration
+  ---
+  duration_ms: 0.65003
+  type: 'test'
+  ...
+# Subtest: photo routes linked on activity, post and admin
+ok 51 - photo routes linked on activity, post and admin
+  ---
+  duration_ms: 0.661453
+  type: 'test'
+  ...
+# Subtest: late sign-in cannot restore a logged-out session
+ok 52 - late sign-in cannot restore a logged-out session
+  ---
+  duration_ms: 2.896778
+  type: 'test'
+  ...
+# Subtest: late unauthorized lookup cannot clear a newer login
+ok 53 - late unauthorized lookup cannot clear a newer login
+  ---
+  duration_ms: 5.191004
+  type: 'test'
+  ...
+# Subtest: late user lookup cannot return prior user after logout
+ok 54 - late user lookup cannot return prior user after logout
+  ---
+  duration_ms: 5.95036
+  type: 'test'
+  ...
+# Subtest: image policy permits local blob decoding without opening script policy
+ok 55 - image policy permits local blob decoding without opening script policy
+  ---
+  duration_ms: 0.571162
+  type: 'test'
+  ...
+# Subtest: demo category search remains in category and filters offers
+ok 56 - demo category search remains in category and filters offers
+  ---
+  duration_ms: 0.470455
+  type: 'test'
+  ...
+# Subtest: draft saved locally, resumed after login and cleared after confirmed save
+ok 57 - draft saved locally, resumed after login and cleared after confirmed save
+  ---
+  duration_ms: 0.624992
+  type: 'test'
+  ...
+# Subtest: photo moderation compares expected state
+ok 58 - photo moderation compares expected state
+  ---
+  duration_ms: 0.485221
+  type: 'test'
+  ...
+# Subtest: service worker shell version updated
+ok 59 - service worker shell version updated
+  ---
+  duration_ms: 0.269066
+  type: 'test'
+  ...
+# Subtest: confirmation always returns to canonical preview
+ok 60 - confirmation always returns to canonical preview
+  ---
+  duration_ms: 3.50318
+  type: 'test'
+  ...
+# Subtest: resend signup confirmation uses canonical URL
+ok 61 - resend signup confirmation uses canonical URL
+  ---
+  duration_ms: 1.554469
+  type: 'test'
+  ...
+# Subtest: all status uses actual row rather than all
+ok 62 - all status uses actual row rather than all
+  ---
+  duration_ms: 1.219383
+  type: 'test'
+  ...
+# Subtest: photo approve and replace guard on reviewed revision
+ok 63 - photo approve and replace guard on reviewed revision
+  ---
+  duration_ms: 0.258512
+  type: 'test'
+  ...
+# Subtest: legacy admin routes use centralized reviewer
+ok 64 - legacy admin routes use centralized reviewer
+  ---
+  duration_ms: 0.283903
+  type: 'test'
+  ...
+# Subtest: revision trigger exists for ten tables without direct write grant
+ok 65 - revision trigger exists for ten tables without direct write grant
+  ---
+  duration_ms: 0.216441
+  type: 'test'
+  ...
+# Subtest: guest mutation is denied before fetch, but guest GET remains allowed
+ok 66 - guest mutation is denied before fetch, but guest GET remains allowed
+  ---
+  duration_ms: 8.05312
+  type: 'test'
+  ...
+# Subtest: write scheduled immediately before logout never sends previous token
+ok 67 - write scheduled immediately before logout never sends previous token
+  ---
+  duration_ms: 2.833004
+  type: 'test'
+  ...
+# Subtest: old in-flight refresh does not block new expired account refresh
+ok 68 - old in-flight refresh does not block new expired account refresh
+  ---
+  duration_ms: 1.822803
+  type: 'test'
+  ...
+# Subtest: fresh token from changed session is not used by earlier user lookup
+ok 69 - fresh token from changed session is not used by earlier user lookup
+  ---
+  duration_ms: 1.293546
+  type: 'test'
+  ...
+# Subtest: post expires precisely at the deadline and displays renewal
+ok 70 - post expires precisely at the deadline and displays renewal
+  ---
+  duration_ms: 0.53454
+  type: 'test'
+  ...
+# Subtest: suspended posts cannot renew or edit even after expiry
+ok 71 - suspended posts cannot renew or edit even after expiry
+  ---
+  duration_ms: 0.171426
+  type: 'test'
+  ...
+# Subtest: approved lifetimes match both UI and pending migration
+ok 72 - approved lifetimes match both UI and pending migration
+  ---
+  duration_ms: 0.407116
+  type: 'test'
+  ...
+# Subtest: login redirect only accepts allowlisted internal paths
+ok 73 - login redirect only accepts allowlisted internal paths
+  ---
+  duration_ms: 0.40642
+  type: 'test'
+  ...
+# Subtest: weekly schedule handles overnight, closed days and escaped data
+ok 74 - weekly schedule handles overnight, closed days and escaped data
+  ---
+  duration_ms: 0.505774
+  type: 'test'
+  ...
+# Subtest: moderation rejection requires bounded reason; approval clears it
+ok 75 - moderation rejection requires bounded reason; approval clears it
+  ---
+  duration_ms: 0.460336
+  type: 'test'
+  ...
+# Subtest: PWA shell references all declared scripts and static files
+ok 76 - PWA shell references all declared scripts and static files
+  ---
+  duration_ms: 0.434101
+  type: 'test'
+  ...
+1..76
+# tests 76
+# suites 0
+# pass 76
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 317.061589

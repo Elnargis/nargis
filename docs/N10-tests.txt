@@ -1,0 +1,238 @@
+TAP version 13
+# Subtest: guest can read businesses without access token
+ok 1 - guest can read businesses without access token
+  ---
+  duration_ms: 3.167439
+  type: 'test'
+  ...
+# Subtest: sign-in stores session and attaches bearer
+ok 2 - sign-in stores session and attaches bearer
+  ---
+  duration_ms: 0.900579
+  type: 'test'
+  ...
+# Subtest: signup without session waits for confirmation
+ok 3 - signup without session waits for confirmation
+  ---
+  duration_ms: 1.740185
+  type: 'test'
+  ...
+# Subtest: refresh expired session before request
+ok 4 - refresh expired session before request
+  ---
+  duration_ms: 0.632702
+  type: 'test'
+  ...
+# Subtest: logout revokes session and clears local store
+ok 5 - logout revokes session and clears local store
+  ---
+  duration_ms: 0.999229
+  type: 'test'
+  ...
+# Subtest: unauthorized user lookup clears session
+ok 6 - unauthorized user lookup clears session
+  ---
+  duration_ms: 1.208586
+  type: 'test'
+  ...
+# Subtest: 26 distinct sample businesses, eight business categories
+ok 7 - 26 distinct sample businesses, eight business categories
+  ---
+  duration_ms: 0.779324
+  type: 'test'
+  ...
+# Subtest: both regions covered and filtered
+ok 8 - both regions covered and filtered
+  ---
+  duration_ms: 0.32204
+  type: 'test'
+  ...
+# Subtest: search finds provider
+ok 9 - search finds provider
+  ---
+  duration_ms: 0.189538
+  type: 'test'
+  ...
+# Subtest: detail sample has no tel or Whatsapp links
+ok 10 - detail sample has no tel or Whatsapp links
+  ---
+  duration_ms: 0.622926
+  type: 'test'
+  ...
+# Subtest: sample contacts absent from dataset
+ok 11 - sample contacts absent from dataset
+  ---
+  duration_ms: 1.199943
+  type: 'test'
+  ...
+# Subtest: own preview wired into live business form
+ok 12 - own preview wired into live business form
+  ---
+  duration_ms: 0.202328
+  type: 'test'
+  ...
+# Subtest: admin invitation uses confirmed email and single claim, not frontend email
+ok 13 - admin invitation uses confirmed email and single claim, not frontend email
+  ---
+  duration_ms: 0.253906
+  type: 'test'
+  ...
+# Subtest: auth return never treats credentials as a route and requires login
+ok 14 - auth return never treats credentials as a route and requires login
+  ---
+  duration_ms: 1.030826
+  type: 'test'
+  ...
+# Subtest: auth callback error identified without exposing its message
+ok 15 - auth callback error identified without exposing its message
+  ---
+  duration_ms: 0.214356
+  type: 'test'
+  ...
+# Subtest: normal hash routes unaffected
+ok 16 - normal hash routes unaffected
+  ---
+  duration_ms: 0.100283
+  type: 'test'
+  ...
+# Subtest: admin moderation approved and suspended filters and pagination
+ok 17 - admin moderation approved and suspended filters and pagination
+  ---
+  duration_ms: 0.23021
+  type: 'test'
+  ...
+# Subtest: admin verification uses business primary key
+ok 18 - admin verification uses business primary key
+  ---
+  duration_ms: 0.16491
+  type: 'test'
+  ...
+# Subtest: invalid table, state and page denied
+ok 19 - invalid table, state and page denied
+  ---
+  duration_ms: 0.230199
+  type: 'test'
+  ...
+# Subtest: new job and initiative feeds scoped to approved open posts
+ok 20 - new job and initiative feeds scoped to approved open posts
+  ---
+  duration_ms: 0.237581
+  type: 'test'
+  ...
+# Subtest: signup targets same HTTPS preview URL without route fragment
+ok 21 - signup targets same HTTPS preview URL without route fragment
+  ---
+  duration_ms: 1.247206
+  type: 'test'
+  ...
+# Subtest: stale refresh cannot overwrite a newer successful login
+ok 22 - stale refresh cannot overwrite a newer successful login
+  ---
+  duration_ms: 1.399827
+  type: 'test'
+  ...
+# Subtest: only bounded JPEG base64 accepted
+ok 23 - only bounded JPEG base64 accepted
+  ---
+  duration_ms: 0.91447
+  type: 'test'
+  ...
+# Subtest: cover checks route identifier and renders category fallback
+ok 24 - cover checks route identifier and renders category fallback
+  ---
+  duration_ms: 0.326776
+  type: 'test'
+  ...
+# Subtest: recovery request uses HTTPS origin only
+ok 25 - recovery request uses HTTPS origin only
+  ---
+  duration_ms: 2.170319
+  type: 'test'
+  ...
+# Subtest: recovery token remains memory only, verified before password change, cleared after
+ok 26 - recovery token remains memory only, verified before password change, cleared after
+  ---
+  duration_ms: 1.145721
+  type: 'test'
+  ...
+# Subtest: signup fragment cannot act as recovery token
+ok 27 - signup fragment cannot act as recovery token
+  ---
+  duration_ms: 0.636998
+  type: 'test'
+  ...
+# Subtest: password change reports incomplete revocation separately
+ok 28 - password change reports incomplete revocation separately
+  ---
+  duration_ms: 0.74338
+  type: 'test'
+  ...
+# Subtest: photo permissions and moderation are enforced in migration
+ok 29 - photo permissions and moderation are enforced in migration
+  ---
+  duration_ms: 0.351965
+  type: 'test'
+  ...
+# Subtest: photo routes linked on activity, post and admin
+ok 30 - photo routes linked on activity, post and admin
+  ---
+  duration_ms: 0.273275
+  type: 'test'
+  ...
+# Subtest: late sign-in cannot restore a logged-out session
+ok 31 - late sign-in cannot restore a logged-out session
+  ---
+  duration_ms: 3.877683
+  type: 'test'
+  ...
+# Subtest: late unauthorized lookup cannot clear a newer login
+ok 32 - late unauthorized lookup cannot clear a newer login
+  ---
+  duration_ms: 6.290339
+  type: 'test'
+  ...
+# Subtest: late user lookup cannot return prior user after logout
+ok 33 - late user lookup cannot return prior user after logout
+  ---
+  duration_ms: 1.58597
+  type: 'test'
+  ...
+# Subtest: image policy permits local blob decoding without opening script policy
+ok 34 - image policy permits local blob decoding without opening script policy
+  ---
+  duration_ms: 0.498387
+  type: 'test'
+  ...
+# Subtest: demo category search remains in category and filters offers
+ok 35 - demo category search remains in category and filters offers
+  ---
+  duration_ms: 0.369942
+  type: 'test'
+  ...
+# Subtest: draft saved locally, resumed after login and cleared after confirmed save
+ok 36 - draft saved locally, resumed after login and cleared after confirmed save
+  ---
+  duration_ms: 0.483235
+  type: 'test'
+  ...
+# Subtest: photo moderation compares expected state
+ok 37 - photo moderation compares expected state
+  ---
+  duration_ms: 0.227666
+  type: 'test'
+  ...
+# Subtest: service worker shell version updated
+ok 38 - service worker shell version updated
+  ---
+  duration_ms: 0.818564
+  type: 'test'
+  ...
+1..38
+# tests 38
+# suites 0
+# pass 38
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 130.555941

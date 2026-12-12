@@ -1,0 +1,1427 @@
+{
+  "baseline": "f28de243a15d54fe1b09d69b68d22fa8fcc2ea41",
+  "routes": [
+    {
+      "role": "resident",
+      "route": "home",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "directory-ui",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "offers-ui",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "listing",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "store",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "community",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "post",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "notices",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "account",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "loyalty",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "loyalty-history",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "maintenance-ui",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "resident",
+      "route": "explore",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055416, success: Search entry navigates to populated search route. Fixture, not live database DML."
+    },
+    {
+      "role": "resident",
+      "route": "discover",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351450638 success on repaired candidate; Arabic literal query and approved/nonpaused filters; forward/back pagination; search deep-link prefill; isolated browser only, not live DML"
+    },
+    {
+      "role": "resident",
+      "route": "search",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351450638 success on repaired candidate; Arabic literal query and approved/nonpaused filters; forward/back pagination; search deep-link prefill; isolated browser only, not live DML"
+    },
+    {
+      "role": "resident",
+      "route": "category",
+      "status": "passed-isolated-browser",
+      "evidence": "run 48601441260, job 149348826091, browser step and job successful; approved nonpaused public business filter; enabled specialty/category scope; disabled specialty blocked on reload; directory accessible; pre-repair app baseline; no live DML"
+    },
+    {
+      "role": "resident",
+      "route": "specialty",
+      "status": "passed-isolated-browser",
+      "evidence": "run 48601441260, job 149348826091, browser step and job successful; approved nonpaused public business filter; enabled specialty/category scope; disabled specialty blocked on reload; directory accessible; pre-repair app baseline; no live DML"
+    },
+    {
+      "role": "resident",
+      "route": "directory",
+      "status": "passed-isolated-browser",
+      "evidence": "run 48601441260, job 149348826091, browser step and job successful; approved nonpaused public business filter; enabled specialty/category scope; disabled specialty blocked on reload; directory accessible; pre-repair app baseline; no live DML"
+    },
+    {
+      "role": "resident",
+      "route": "urgent-now",
+      "status": "passed-isolated-browser",
+      "evidence": "48600672301 successful browser step; urgent provider browse: active and approved businesses, service categories, availability expiry and service request link; fixture only"
+    },
+    {
+      "role": "resident",
+      "route": "compare",
+      "status": "passed-isolated-browser",
+      "evidence": "48600672301 successful browser step; price comparison: approved, available, active offers, non-null price, ascending request order, rejected request and retry; fixture only"
+    },
+    {
+      "role": "resident",
+      "route": "favorites",
+      "status": "passed-isolated-browser",
+      "evidence": "48600019142 guest login intent and zero requests; 48600559798 successful signed browser step: save, owner-scoped list, filtered display, rejected removal and retry; separately scoped notice metadata; live DML remains untested"
+    },
+    {
+      "role": "resident",
+      "route": "publish",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351451454 success on repaired candidate; publish entry and request creation; owner and revision-scoped edit; close with exact revision and renew affordance; isolated browser only, not live DML"
+    },
+    {
+      "role": "resident",
+      "route": "new-post",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351451454 success on repaired candidate; publish entry and request creation; owner and revision-scoped edit; close with exact revision and renew affordance; isolated browser only, not live DML"
+    },
+    {
+      "role": "resident",
+      "route": "edit-post",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351451454 success on repaired candidate; publish entry and request creation; owner and revision-scoped edit; close with exact revision and renew affordance; isolated browser only, not live DML"
+    },
+    {
+      "role": "resident",
+      "route": "my-posts",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351451454 success on repaired candidate; publish entry and request creation; owner and revision-scoped edit; close with exact revision and renew affordance; isolated browser only, not live DML"
+    },
+    {
+      "role": "resident",
+      "route": "groups",
+      "status": "passed-isolated-browser",
+      "evidence": "48593200951 targeted group buying fixture; live transaction remains untested"
+    },
+    {
+      "role": "resident",
+      "route": "my-groups",
+      "status": "passed-isolated-browser",
+      "evidence": "48593200951 targeted group buying fixture; live transaction remains untested"
+    },
+    {
+      "role": "resident",
+      "route": "activity",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48604007585, job 149357706135, success: Three owner-scoped reads; merchant-only link hidden. Fixture, not live database DML."
+    },
+    {
+      "role": "resident",
+      "route": "my-reports",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351451354 success on repaired candidate; target and reporter scope; rejected submission and successful retry; read own report; isolated browser only, not live DML"
+    },
+    {
+      "role": "resident",
+      "route": "report",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351451354 success on repaired candidate; target and reporter scope; rejected submission and successful retry; read own report; isolated browser only, not live DML"
+    },
+    {
+      "role": "resident",
+      "route": "photo",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055967, success: Image compression and exact post ownership. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "mine",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "business",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "manage",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "item",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "merchant-inbox",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "rating-feedback",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "growth",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "notices",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "account",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "business",
+      "route": "edit",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055648, success: Business edit exact owner; foreign-owner denied. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "business-life",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055533, success: Pause and resume exact business and revision; hours not independently tested. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "merchant05",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48604007585, job 149357706354, success: Metrics scope, exact card lookup, stamp balance update, revision-scoped program edit. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "catalog-tools",
+      "status": "passed-isolated-browser",
+      "evidence": "run 48601143978, job 149347670968, browser step and job successful; selection excludes suspended catalog item; exact business/item/revision scope; updated availability after accepted RPC; pre-repair app baseline; no live DML"
+    },
+    {
+      "role": "business",
+      "route": "verification-details",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055479, success: Verification submission exact business, method, note, revision. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "loyalty-member-search",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48604007585, job 149357706354, success: Metrics scope, exact card lookup, stamp balance update, revision-scoped program edit. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "program",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48604007585, job 149357706354, success: Metrics scope, exact card lookup, stamp balance update, revision-scoped program edit. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "photo",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055456, success: Image compression, exact parent and foreign-owner refusal. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "preview-business",
+      "status": "redirect-or-local-only",
+      "evidence": "Run 48603533334, job 149356055353, success: Compatibility navigation only; intentional business form or preview path, not full preview interaction. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "decisions",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055584, success: Merchant decision and owner/revision scoped appeal. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "my-appeals",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055584, success: Merchant decision and owner/revision scoped appeal. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "post",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055548, success: Request category and merchant reply path. Fixture, not live database DML."
+    },
+    {
+      "role": "business",
+      "route": "category",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055548, success: Request category and merchant reply path. Fixture, not live database DML."
+    },
+    {
+      "role": "control",
+      "route": "admin-center",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "control",
+      "route": "ads-admin",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "control",
+      "route": "growth-admin",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "control",
+      "route": "broadcast-admin",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "control",
+      "route": "admin-accounts",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "control",
+      "route": "ratings-admin",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "control",
+      "route": "account",
+      "status": "prior-fixture",
+      "evidence": "Prior fixture acceptance, not every button"
+    },
+    {
+      "role": "control",
+      "route": "moderate",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356054782, success: Dismiss report with revision and reason; audit read; nonmember denied. Fixture, not live database DML."
+    },
+    {
+      "role": "control",
+      "route": "photo-review",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48604007585, job 149357705346, success: Entity and listing photo decision revision; corrected button target. Fixture, not live database DML."
+    },
+    {
+      "role": "control",
+      "route": "listing-photo-review",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48604007585, job 149357705346, success: Entity and listing photo decision revision; corrected button target. Fixture, not live database DML."
+    },
+    {
+      "role": "control",
+      "route": "request-admin",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055566, success: Admin scoped account request decision. Fixture, not live database DML."
+    },
+    {
+      "role": "control",
+      "route": "account-history",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351451445 success on repaired candidate; account history scoped RPC; taxonomy edit and disabled state; nonmember denied without another history RPC; isolated browser only, not live DML"
+    },
+    {
+      "role": "control",
+      "route": "audit-log",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356054782, success: Dismiss report with revision and reason; audit read; nonmember denied. Fixture, not live database DML."
+    },
+    {
+      "role": "control",
+      "route": "taxonomy",
+      "status": "passed-isolated-browser",
+      "evidence": "48602198554 job 149351451445 success on repaired candidate; account history scoped RPC; taxonomy edit and disabled state; nonmember denied without another history RPC; isolated browser only, not live DML"
+    },
+    {
+      "role": "control",
+      "route": "exact-review",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055577, success: Reject approval without evidence, then approve with verification details. Fixture, not live database DML."
+    },
+    {
+      "role": "shared",
+      "route": "account-requests",
+      "status": "passed-isolated-browser",
+      "evidence": "48602359887 job 149351999187 success on repaired candidate: closure request and cancellation owner scopes, actual fixture JSON download, ten scoped tables, no token fields, no automatic install interruption. Resident role fixture; other roles and real data exports not independently verified."
+    },
+    {
+      "role": "shared",
+      "route": "account-export",
+      "status": "passed-isolated-browser",
+      "evidence": "48602359887 job 149351999187 success on repaired candidate: closure request and cancellation owner scopes, actual fixture JSON download, ten scoped tables, no token fields, no automatic install interruption. Resident role fixture; other roles and real data exports not independently verified."
+    },
+    {
+      "role": "shared",
+      "route": "decisions",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055570, success: Resident decision list and owner/revision scoped appeal. Fixture, not live database DML."
+    },
+    {
+      "role": "shared",
+      "route": "my-appeals",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055570, success: Resident decision list and owner/revision scoped appeal. Fixture, not live database DML."
+    },
+    {
+      "role": "shared",
+      "route": "notices",
+      "status": "passed-isolated-browser",
+      "evidence": "Run 48603533334, job 149356055529, success: Resident inbox recipient-scoped mark read; closed-app push not tested. Fixture, not live database DML."
+    },
+    {
+      "role": "compatibility",
+      "route": "admin",
+      "status": "redirect-or-local-only",
+      "evidence": "Resident denial of legacy admin aliases or redirect of more asserted before teardown failure in 48600850057. Not proof of authorized admin alias functionality."
+    },
+    {
+      "role": "compatibility",
+      "route": "review-items",
+      "status": "redirect-or-local-only",
+      "evidence": "Resident denial of legacy admin aliases or redirect of more asserted before teardown failure in 48600850057. Not proof of authorized admin alias functionality."
+    },
+    {
+      "role": "compatibility",
+      "route": "review-community",
+      "status": "redirect-or-local-only",
+      "evidence": "Resident denial of legacy admin aliases or redirect of more asserted before teardown failure in 48600850057. Not proof of authorized admin alias functionality."
+    },
+    {
+      "role": "compatibility",
+      "route": "review05",
+      "status": "redirect-or-local-only",
+      "evidence": "Resident denial of legacy admin aliases or redirect of more asserted before teardown failure in 48600850057. Not proof of authorized admin alias functionality."
+    },
+    {
+      "role": "compatibility",
+      "route": "recover",
+      "status": "redirect-or-local-only",
+      "evidence": "Retired auth redirect asserted on resident (48600850057 before teardown failure), business/control (48601301441 successful browser step); remains compatibility only, not live OAuth validation."
+    },
+    {
+      "role": "compatibility",
+      "route": "reset-password",
+      "status": "redirect-or-local-only",
+      "evidence": "Retired auth redirect asserted on resident (48600850057 before teardown failure), business/control (48601301441 successful browser step); remains compatibility only, not live OAuth validation."
+    },
+    {
+      "role": "compatibility",
+      "route": "auth-return",
+      "status": "redirect-or-local-only",
+      "evidence": "Retired auth redirect asserted on resident (48600850057 before teardown failure), business/control (48601301441 successful browser step); remains compatibility only, not live OAuth validation."
+    },
+    {
+      "role": "compatibility",
+      "route": "more",
+      "status": "redirect-or-local-only",
+      "evidence": "Resident denial of legacy admin aliases or redirect of more asserted before teardown failure in 48600850057. Not proof of authorized admin alias functionality."
+    }
+  ],
+  "rpc": [
+    {
+      "name": "accept_ad_quote_v1",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "account_control_history",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "ad_admin_summary_v1",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "ad_delivery_load_v2",
+      "anon": true,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "admin_accounts",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "admin_queue_counts",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "broadcast_stats_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "business_rating_feedback",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "business_rating_summaries",
+      "anon": true,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "business_rating_summary",
+      "anon": true,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "catalog_bulk_availability",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "change_post_lifecycle",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "claim_first_admin",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "convert_ad_request_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "merchant_ad_campaigns_v1",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "merchant_demand_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "merchant_metrics",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "merchant_search_interest_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "my_account_control",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "notice_permission_set_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "notice_permissions_read_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "open_smart_notice_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "push_public_key_v1",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "push_register_v1",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "push_worker_claim_v1",
+      "anon": false,
+      "authenticated": false,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "push_worker_config_v1",
+      "anon": false,
+      "authenticated": false,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "push_worker_finish_v1",
+      "anon": false,
+      "authenticated": false,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "record_search_interest_v2",
+      "anon": true,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "record_smart_ad_v1",
+      "anon": true,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "reserve_notice_image_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "save_notice_preferences_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "save_smart_ad_v1",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "set_account_control",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "set_business_pause",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "smart_broadcast_v1",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "smart_broadcast_v2",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "submit_business_rating",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "submit_verification",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "v5_admin_access_list",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "v5_admin_access_status",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "v5_decide_admin",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    },
+    {
+      "name": "v5_request_admin",
+      "anon": false,
+      "authenticated": true,
+      "service_role": true,
+      "status": "Catalog grants verified; individual runtime acceptance not inferred"
+    }
+  ],
+  "newAcceptance": [
+    {
+      "feature": "Store loyalty enrollment",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-store-loyalty-browser.cjs",
+      "run": 48588695439,
+      "acceptedSource": "14e81e50bc3af2c8452e10363ff2f4ce6f4d5b8a",
+      "cases": [
+        "signed-out redirect with zero writes",
+        "rejected write and retry",
+        "persisted membership and card link"
+      ]
+    },
+    {
+      "feature": "Group buying and personal participation",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-groups-browser.cjs",
+      "run": 48593200951,
+      "acceptedSource": "cc874ef5afa51d76cf114e59232b1a7b38ea8314",
+      "cases": [
+        "public browsing and validated post-login return intent, zero anonymous writes",
+        "join campaign, inspect membership, leave campaign, return to offers"
+      ],
+      "databaseEvidence": "Actual Staging policies and column grants inspected; zero campaigns and memberships; no actual live DML tested"
+    },
+    {
+      "feature": "Resident favorites",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-favorites-browser.cjs",
+      "run": 48600559798,
+      "guestRun": 48600019142,
+      "acceptedSource": "cc874ef5afa51d76cf114e59232b1a7b38ea8314",
+      "testSource": "6f716d767aa80214363d5a01d604e3ca3a9ad12e",
+      "cases": [
+        "guest login intent and zero favorite requests",
+        "save and owner-scoped public visibility list",
+        "rejected deletion and successful retry",
+        "separate owner-scoped bounded background notice metadata"
+      ],
+      "databaseEvidence": "Browser fixture only; live database writes remain untested"
+    },
+    {
+      "feature": "Price comparison and urgent provider discovery",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-discovery-browser.cjs",
+      "run": 48600672301,
+      "acceptedSource": "cc874ef5afa51d76cf114e59232b1a7b38ea8314",
+      "testSource": "3934ff7221156d14a6942c70966af826f74d959a",
+      "cases": [
+        "comparison query filters and fixture price order",
+        "failed comparison request and successful retry",
+        "urgent provider expiry, public visibility and safe request navigation"
+      ],
+      "databaseEvidence": "Browser fixture only; actual live query results and transactions not validated"
+    },
+    {
+      "feature": "Merchant bulk availability",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-individual-browser.cjs",
+      "run": 48601143978,
+      "job": 149347670968,
+      "acceptedSource": "cc874ef5afa51d76cf114e59232b1a7b38ea8314",
+      "testSource": "222cb3f09cacc979f77084840a69aa6d110042ba",
+      "cases": [
+        "selection excludes suspended catalog item",
+        "exact business/item/revision scope",
+        "updated availability after accepted RPC"
+      ],
+      "databaseEvidence": "Browser fixture only; live DML not performed"
+    },
+    {
+      "feature": "Directory and specialty",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-directory-privacy-browser.cjs",
+      "run": 48601441260,
+      "job": 149348826091,
+      "acceptedSource": "cc874ef5afa51d76cf114e59232b1a7b38ea8314",
+      "testSource": "96d769e56e44fc75d0c1debfe5103a2f927c9395",
+      "cases": [
+        "approved nonpaused public business filter",
+        "enabled specialty/category scope",
+        "disabled specialty blocked on reload",
+        "directory accessible"
+      ],
+      "databaseEvidence": "Browser fixture only; live DML not performed"
+    },
+    {
+      "feature": "Account requests and data export",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-privacy-retry-browser.cjs",
+      "run": 48602359887,
+      "job": 149351999187,
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "testSource": "983cff9faa69ee7259713c7d28bdc4750626e8b1",
+      "cases": [
+        "create and cancel owner-scoped closure request",
+        "actual JSON download from ten owner-scoped fixture tables; excludes session tokens",
+        "automatic install offer did not interrupt task"
+      ],
+      "databaseEvidence": "Resident browser fixture only; no actual closure, live export or database writes"
+    },
+    {
+      "feature": "Advanced discovery and search",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-individual-retry-browser.cjs",
+      "run": 48602198554,
+      "job": 149351450638,
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "testSource": "7a541a88423f4cb443edaa34e963940b204d3a14",
+      "cases": [
+        "Arabic literal query and approved/nonpaused filters",
+        "forward/back pagination",
+        "search deep-link prefill"
+      ],
+      "databaseEvidence": "Browser fixture only; live database operations not tested"
+    },
+    {
+      "feature": "Reports and personal report list",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-individual-retry-browser.cjs",
+      "run": 48602198554,
+      "job": 149351451354,
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "testSource": "7a541a88423f4cb443edaa34e963940b204d3a14",
+      "cases": [
+        "target and reporter scope",
+        "rejected submission and successful retry",
+        "read own report"
+      ],
+      "databaseEvidence": "Browser fixture only; live database operations not tested"
+    },
+    {
+      "feature": "Admin history and taxonomy",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-individual-retry-browser.cjs",
+      "run": 48602198554,
+      "job": 149351451445,
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "testSource": "7a541a88423f4cb443edaa34e963940b204d3a14",
+      "cases": [
+        "account history scoped RPC",
+        "taxonomy edit and disabled state",
+        "nonmember denied without another history RPC"
+      ],
+      "databaseEvidence": "Browser fixture only; live database operations not tested"
+    },
+    {
+      "feature": "Community post creation and lifecycle",
+      "status": "passed-isolated-browser",
+      "test": "scripts/v10-individual-retry-browser.cjs",
+      "run": 48602198554,
+      "job": 149351451454,
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "testSource": "7a541a88423f4cb443edaa34e963940b204d3a14",
+      "cases": [
+        "publish entry and request creation",
+        "owner and revision-scoped edit",
+        "close with exact revision and renew affordance"
+      ],
+      "databaseEvidence": "Browser fixture only; live database operations not tested"
+    },
+    {
+      "feature": "moderate, audit-log",
+      "role": "control",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356054782,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Dismiss report with revision and reason; audit read; nonmember denied"
+      ]
+    },
+    {
+      "feature": "preview-business",
+      "role": "business",
+      "status": "redirect-or-local-only",
+      "run": 48603533334,
+      "job": 149356055353,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Compatibility navigation only; intentional business form or preview path, not full preview interaction"
+      ]
+    },
+    {
+      "feature": "explore",
+      "role": "resident",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055416,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Search entry navigates to populated search route"
+      ]
+    },
+    {
+      "feature": "photo",
+      "role": "business",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055456,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Image compression, exact parent and foreign-owner refusal"
+      ]
+    },
+    {
+      "feature": "verification-details",
+      "role": "business",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055479,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Verification submission exact business, method, note, revision"
+      ]
+    },
+    {
+      "feature": "notices",
+      "role": "shared",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055529,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Resident inbox recipient-scoped mark read; closed-app push not tested"
+      ]
+    },
+    {
+      "feature": "business-life",
+      "role": "business",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055533,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Pause and resume exact business and revision; hours not independently tested"
+      ]
+    },
+    {
+      "feature": "post, category",
+      "role": "business",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055548,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Request category and merchant reply path"
+      ]
+    },
+    {
+      "feature": "request-admin",
+      "role": "control",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055566,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Admin scoped account request decision"
+      ]
+    },
+    {
+      "feature": "decisions, my-appeals",
+      "role": "shared",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055570,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Resident decision list and owner/revision scoped appeal"
+      ]
+    },
+    {
+      "feature": "exact-review",
+      "role": "control",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055577,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Reject approval without evidence, then approve with verification details"
+      ]
+    },
+    {
+      "feature": "decisions, my-appeals",
+      "role": "business",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055584,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Merchant decision and owner/revision scoped appeal"
+      ]
+    },
+    {
+      "feature": "edit",
+      "role": "business",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055648,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Business edit exact owner; foreign-owner denied"
+      ]
+    },
+    {
+      "feature": "photo",
+      "role": "resident",
+      "status": "passed-isolated-browser",
+      "run": 48603533334,
+      "job": 149356055967,
+      "test": "scripts/v10-final-routes-browser.cjs",
+      "acceptedSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+      "cases": [
+        "Image compression and exact post ownership"
+      ]
+    },
+    {
+      "feature": "photo-review, listing-photo-review",
+      "role": "control",
+      "status": "passed-isolated-browser",
+      "run": 48604007585,
+      "job": 149357705346,
+      "test": "scripts/v10-final-routes-retry-browser.cjs",
+      "acceptedSource": "21946194cddb98f68e9475f61e4488f52527f4e2",
+      "cases": [
+        "Entity and listing photo decision revision; corrected button target"
+      ]
+    },
+    {
+      "feature": "activity",
+      "role": "resident",
+      "status": "passed-isolated-browser",
+      "run": 48604007585,
+      "job": 149357706135,
+      "test": "scripts/v10-final-routes-retry-browser.cjs",
+      "acceptedSource": "21946194cddb98f68e9475f61e4488f52527f4e2",
+      "cases": [
+        "Three owner-scoped reads; merchant-only link hidden"
+      ]
+    },
+    {
+      "feature": "merchant05, loyalty-member-search, program",
+      "role": "business",
+      "status": "passed-isolated-browser",
+      "run": 48604007585,
+      "job": 149357706354,
+      "test": "scripts/v10-final-routes-retry-browser.cjs",
+      "acceptedSource": "21946194cddb98f68e9475f61e4488f52527f4e2",
+      "cases": [
+        "Metrics scope, exact card lookup, stamp balance update, revision-scoped program edit"
+      ]
+    }
+  ],
+  "previousEvidence": {
+    "unitAndBrowser": 48521542916,
+    "liveAssets": 48522179790
+  },
+  "manualGates": [
+    "Real registered device and closed-app notification/sound acceptance",
+    "Real Google merchant workflow acceptance"
+  ],
+  "inventory": {
+    "run": 48588695439,
+    "staticLinks": 253,
+    "actionOccurrences": 271,
+    "literalRpcReferences": 42,
+    "unmatchedRpcReferences": [],
+    "note": "Static occurrences, not distinct tested controls"
+  },
+  "publishedBaseline": {
+    "sha": "14e81e50bc3af2c8452e10363ff2f4ce6f4d5b8a",
+    "liveRun": 48589890573,
+    "deployments": {
+      "resident": "5378204a-1683-41f4-9467-c7d538621741",
+      "business": "73ba51c3-5310-4e7b-9797-cce898757c27",
+      "control": "8007eb55-bbc4-44e1-ab1c-cba77608c76f"
+    }
+  },
+  "pendingAcceptanceRuns": [],
+  "compatibilityEvidence": {
+    "resident": {
+      "run": 48600850057,
+      "job": 149346469669,
+      "status": "assertions-passed-teardown-failed",
+      "routes": [
+        "recover",
+        "reset-password",
+        "auth-return",
+        "admin",
+        "review-items",
+        "review-community",
+        "review05",
+        "more"
+      ],
+      "note": "Only resident role asserted; do not infer admin alias functionality on control or live deployment behavior."
+    },
+    "remaining": {
+      "run": 48601301441,
+      "source": "d29694ed4faf46c0899f8eb6d2b5898f744ce864",
+      "roles": [
+        "business",
+        "control"
+      ],
+      "status": "browser-step-passed",
+      "scope": "retired auth routes for the other two roles; legacy admin alias functionality not asserted on control",
+      "job": 149348272654,
+      "evidence": "Both business and control PASS lines; three retired auth redirects each, no fixture writes or live requests. Admin alias content on control not exercised."
+    }
+  },
+  "candidateRepairs": {
+    "applicationSource": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+    "publishedSourceUnchanged": "cc874ef5afa51d76cf114e59232b1a7b38ea8314",
+    "changes": [
+      {
+        "sha": "a16964311b781f7e78e3aa9b81fb47ea4a5ba2a9",
+        "file": "src/main.jsx",
+        "reason": "Automatic install modal intercepted clicks on search, posts, reports, privacy; restrict auto-open to role home, preserve manual entry and design."
+      },
+      {
+        "sha": "ae5c0ee22aac78c194d395e2ebd0296200085a04",
+        "file": "src/commerce-v4.css",
+        "reason": "Fixed bottom navigation intercepted click targets; reserve scroll padding without visual redesign."
+      }
+    ],
+    "testCorrection": "Admin denial markup uses .empty strong, not heading; test now matches actual semantic markup and verifies no additional history RPC. Center genuine clicks instead of forced clicks.",
+    "status": "all targeted browser cases and new disposable database integration passed; release package verified; final real-account/device gates and deployment pending",
+    "localFallback": "Release artifact 16427067883 SHA-256 d3527632eda8bdea366046284122980caca4c4a8c11c53210e3c2e6703571eba verified; local Chromium navigation blocked by administrator before application load; no acceptance counted.",
+    "privacyRegression": {
+      "run": 48602359887,
+      "job": 149351999187,
+      "status": "passed-isolated-browser"
+    },
+    "individualRegression": {
+      "run": 48602198554,
+      "status": "success",
+      "jobs": [
+        149351450638,
+        149351451354,
+        149351451445,
+        149351451454
+      ]
+    },
+    "listingPhotoRepair": {
+      "source": "21946194cddb98f68e9475f61e4488f52527f4e2",
+      "run": 48604007585,
+      "job": 149357705346,
+      "status": "passed-isolated-browser"
+    }
+  },
+  "stagingSecurityObservation": {
+    "project": "tvjghotcgsdzafnkeudn",
+    "publicTables": 39,
+    "rlsEnabled": 39,
+    "withPolicies": 39,
+    "privateTables": 20,
+    "privateClientTableAndColumnAccess": 0,
+    "checkedSensitiveRpcAnonDenied": 11,
+    "warning": "auth_leaked_password_protection (not enabled; no paid feature or auth change)",
+    "scope": "Live staging metadata checks, not transactions"
+  },
+  "finalIntegration": {
+    "status": "passed",
+    "run": 48605597306,
+    "job": 149363511261,
+    "source": "57d5b92dbdd1ce9f5c35b517676921386169cd71",
+    "script": "supabase/v5/007_v10_remaining_integration.sql",
+    "scope": "Disposable PostgreSQL 17; replayed migration history through V5 candidates; simulated auth identities, transactional loyalty, verification revision, appeal decision, unauthorized self-stamp denial with unchanged balance, outsider privacy; rolled back; not live staging transactions",
+    "failedInitial": {
+      "run": 48605441830,
+      "job": 149362943102,
+      "reason": "Existing guard denied unauthorized stamp using exact 'invalid loyalty membership' instead of insufficient_privilege; corrected expected error and asserted unchanged balance."
+    }
+  },
+  "finalCandidatePackage": {
+    "status": "built-and-isolated-not-deployed",
+    "run": 48605533940,
+    "job": 149363279766,
+    "source": "21946194cddb98f68e9475f61e4488f52527f4e2",
+    "artifact": 16433012493,
+    "digest": "sha256:92330048a21df9991b881505b50971ab59e83b38082241c7a47339ba723e347a",
+    "bytes": 1696559,
+    "payloadBranch": "staging-payload-cleanup-21946194cddb",
+    "payloadCommit": "bbb18d2490f153d69187f6f28a79e7701cbcff62",
+    "checks": "exact source, staging backend only, syntax, build size, split and role guards; all succeeded"
+  },
+  "releaseDecision": "Published accepted opt-in and previous fixes to the three dedicated Nargis Pages projects after package checks; canonical Cloudflare deployment verified; physical notification delivery and merchant field acceptance remain open.",
+  "liveAcceptance": {
+    "observedAtUtc": "2026-12-10T17:43:00Z",
+    "project": "tvjghotcgsdzafnkeudn",
+    "package": {
+      "artifact": 16433012493,
+      "expired": false,
+      "buildRun": 48605533940,
+      "buildSuccess": true,
+      "sha256": "92330048a21df9991b881505b50971ab59e83b38082241c7a47339ba723e347a",
+      "acceptedSource": "21946194cddb98f68e9475f61e4488f52527f4e2"
+    },
+    "auth": {
+      "googleIdentities": 2,
+      "googleUsersWithSessions": 2,
+      "status": "real Google authentication evidenced in database; fresh OAuth and role-specific UI not independently observed"
+    },
+    "push": {
+      "configured": true,
+      "subscriptions": 0,
+      "residentSubscriptions": 0,
+      "businessSubscriptions": 0,
+      "jobs": 0,
+      "sendPermissionCount": 1,
+      "adminCount": 1,
+      "cronActive": true,
+      "schedule": "* * * * *",
+      "lastSchedulerSuccess": "2026-12-10T17:43:00.079123Z",
+      "failuresLastHour": 0,
+      "status": "blocked: no registered device; scheduler success is not delivery or sound evidence"
+    },
+    "merchant": {
+      "googleOwnedBusinesses": 0,
+      "googleOwnedApprovedBusinesses": 0,
+      "status": "blocked: no real Google-owned business available to exercise merchant workflow"
+    },
+    "currentPublished": {
+      "source": "cc874ef5afa51d76cf114e59232b1a7b38ea8314",
+      "resident": {
+        "host": "elnargis.pages.dev",
+        "deployment": "0bdbc221-576c-4b3f-b924-d1709272b948",
+        "stage": "success"
+      },
+      "business": {
+        "host": "nargis-business.pages.dev",
+        "deployment": "f6b00bfd-cdbc-4e45-8fa4-6dd9d3bbfef3",
+        "stage": "success"
+      },
+      "control": {
+        "host": "nargis-admin.pages.dev",
+        "deployment": "dbb1160d-4107-45bd-a934-4638b9608f3e",
+        "stage": "success"
+      }
+    },
+    "promotion": "blocked by physical-device and real merchant acceptance; no deployment, no test data inserted, no notifications sent; read-only observations."
+  },
+  "pushOfferAcceptance": {
+    "status": "passed-isolated-browser-and-bridge; packaged and published to three dedicated Pages projects; live asset check step passed",
+    "source": "2db7dec3ff01f88420635b00b7c00820e0f0adb7",
+    "ui": {
+      "originalRun": 48608177195,
+      "passed": [
+        149372841056,
+        149372841378,
+        149372841462,
+        149372844052
+      ],
+      "failed": [
+        149372841502,
+        149372841769,
+        149372841812
+      ],
+      "failureCause": "Headless browser default notification permission denied while eligibility fixture indicated undecided. Test fixture corrected without modifying the application permission guard.",
+      "retryRun": 48608469487,
+      "retryPassed": [
+        149373904482,
+        149373905286,
+        149373905542
+      ],
+      "acceptedCases": 7
+    },
+    "bridge": {
+      "run": 48608676375,
+      "passed": [
+        149374665676,
+        149374666442,
+        149374666573,
+        149374666949
+      ],
+      "acceptedCases": 4,
+      "scope": "Actual application eligibility and enable bridge, explicit native-permission invocation, role-scoped authenticated RPC request, guest and denied exclusion; simulated browser permission/subscription and API responses only."
+    },
+    "deferDays": 7,
+    "roles": [
+      "resident",
+      "business"
+    ],
+    "deployment": {
+      "source": "2db7dec3ff01f88420635b00b7c00820e0f0adb7",
+      "package": {
+        "run": 48609073508,
+        "artifact": 16435001643,
+        "sha256": "091b808b6c728f1401613b6d0f5c453da2ec4b4cbccb64e427a696328112dbf6",
+        "verifiedLocally": true,
+        "files": 69
+      },
+      "transfer": {
+        "run": 48609295957,
+        "branch": "staging-payload-push-2db7dec3ff01",
+        "assets": 61,
+        "manifestPathsPerRole": 68
+      },
+      "deployments": {
+        "resident": {
+          "id": "db846a85-9583-497f-a8e1-0feef15b0722",
+          "host": "elnargis.pages.dev",
+          "stage": "success",
+          "canonical": true
+        },
+        "business": {
+          "id": "2b4abb37-ad21-4fb7-8e89-f8eb8270bbbc",
+          "host": "nargis-business.pages.dev",
+          "stage": "success",
+          "canonical": true
+        },
+        "control": {
+          "id": "3cbc40d9-3fc8-4947-8829-121efdf6228f",
+          "host": "nargis-admin.pages.dev",
+          "stage": "success",
+          "canonical": true
+        }
+      },
+      "liveAssetVerification": {
+        "run": 48610222241,
+        "job": 149380228992,
+        "step": "success",
+        "scope": "six published origins; matched role HTML, runtime, JS/CSS chunks, service worker, headers and isolated backend; whole job still in progress when observed"
+      },
+      "oldProduction": "not touched",
+      "physicalPushDelivery": "not verified"
+    }
+  }
+}

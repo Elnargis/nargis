@@ -1,0 +1,41 @@
+name: Nargis phone staging build isolation
+on:
+  push:
+    branches: [work/nargis-phone-auth-v1]
+    paths: ['.github/workflows/nargis-phone-staging-guard.yml']
+permissions:
+  contents: read
+jobs:
+  isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Fail closed for unsafe backend configuration
+        run: |
+          set -euo pipefail
+          export NARGIS_PHONE_STAGING=1
+          export NARGIS_PHONE_STAGING_KEY=sb_publishable_fixture_only_000000
+          export NARGIS_PHONE_STAGING_URL=https://bgvexegmjzzwjnovikqx.supabase.co
+          if npm run build >/tmp/blocked.log 2>&1; then echo 'Shared backend accepted'; exit 1; fi
+          grep -q 'shared backend forbidden' /tmp/blocked.log
+          export NARGIS_PHONE_STAGING_URL=https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+          NARGIS_PHONE_STAGING_KEY=sb_secret_fixture_only_000000 npm run build >/tmp/blocked-key.log 2>&1 && exit 1
+          grep -q 'secret keys are forbidden' /tmp/blocked-key.log
+          npm run build
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const old='bgvexegmjzzwjnovikqx.supabase.co',next='aaaaaaaaaaaaaaaaaaaa.supabase.co';
+          for(const file of ['dist/backend.js','dist/legacy-runtime.js','dist/_headers']){
+            const s=fs.readFileSync(file,'utf8');
+            assert.ok(s.includes(next),file);assert.ok(!s.includes(old),file);
+          }
+          console.log('PASS isolated staging configuration and CSP; fixture only, no remote requests');
+          NODE

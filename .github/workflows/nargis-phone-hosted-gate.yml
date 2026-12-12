@@ -1,0 +1,62 @@
+name: Nargis dedicated staging release gate
+on:
+  push:
+    branches: [work/nargis-phone-auth-v1]
+    paths: ['.github/workflows/nargis-phone-hosted-gate.yml']
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_1MDK1fz0-JC3Zf0gwVlL6A_PfVTH2Q4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Verify dedicated project and edge recovery public rejection
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const base=process.env.NARGIS_PHONE_STAGING_URL,key=process.env.NARGIS_PHONE_STAGING_KEY;
+          assert.equal(base,'https://tvjghotcgsdzafnkeudn.supabase.co');
+          const r=await fetch(base+'/auth/v1/settings',{headers:{apikey:key}});
+          assert.equal(r.status,200);
+          const j=await r.json();
+          console.log('AUTH_CONFIGURATION '+JSON.stringify({phone:j.external?.phone,email:j.external?.email,disable_signup:j.disable_signup,mailer_autoconfirm:j.mailer_autoconfirm,phone_autoconfirm:j.phone_autoconfirm}));
+          const edge=await fetch(base+'/functions/v1/nargis-phone-recovery',{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({code:'0'.repeat(64),password:'NeverValidFixture-123'})});
+          assert.equal(edge.status,400,'invalid recovery must be rejected');
+          const body=await edge.json();assert.equal(body.ok,false);
+          console.log('PASS actual hosted recovery rejects invalid capability');
+          const list=await fetch(base+'/rest/v1/areas?select=id',{headers:{apikey:key}});
+          assert.equal(list.status,200);assert.equal((await list.json()).length,2);
+          console.log('PASS isolated hosted public API');
+          assert.equal(j.external?.phone,true,'BLOCKED: phone provider disabled on dedicated hosted project');
+          assert.notEqual(j.disable_signup,true);
+          assert.notEqual(j.mailer_autoconfirm,true,'admin email confirmation must stay enabled');
+          console.log('PASS hosted provider prerequisites; OTP-free real signup still required');
+          NODE
+      - name: Build dedicated candidate
+        run: |
+          npm ci
+          npm run build
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          for(const f of ['dist/backend.js','dist/legacy-runtime.js','dist/_headers']){
+            const s=fs.readFileSync(f,'utf8');
+            assert.ok(s.includes(process.env.NARGIS_PHONE_STAGING_URL));assert.ok(!s.includes('bgvexegmjzzwjnovikqx.supabase.co'));
+          }
+          console.log('PASS dedicated staging bundle configuration');
+          NODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-phone-staging-candidate
+          path: dist
+          retention-days: 1

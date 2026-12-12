@@ -1,0 +1,140 @@
+{
+  "scope": "Read-only observations and reference data; NOT a full database backup; restoration unverified",
+  "project_ref": "bgvexegmjzzwjnovikqx",
+  "counts": {
+    "public.admin_members": 0,
+    "public.business_events": 0,
+    "public.business_verifications": 0,
+    "public.businesses": 0,
+    "public.catalog_items": 0,
+    "public.community_posts": 0,
+    "public.entity_photos": 0,
+    "public.favorites": 0,
+    "public.group_campaigns": 0,
+    "public.group_members": 0,
+    "public.loyalty_events": 0,
+    "public.loyalty_members": 0,
+    "public.loyalty_programs": 0,
+    "public.moderation_audit": 0,
+    "public.offers": 0,
+    "public.profiles": 0,
+    "public.reports": 0,
+    "public.request_replies": 0,
+    "nargis_private.daily_write_limits": 0,
+    "auth.users": 0,
+    "storage.objects": 0,
+    "public.areas": 2,
+    "public.categories": 15,
+    "nargis_private.owner_invitation": 1
+  },
+  "areas": [
+    {
+      "id": "n1",
+      "name": "النرجس 1",
+      "feddans": 645
+    },
+    {
+      "id": "n2",
+      "name": "النرجس 2",
+      "feddans": 309
+    }
+  ],
+  "categories": [
+    {
+      "id": "community",
+      "name": "مبادرات الجيران",
+      "business_enabled": false
+    },
+    {
+      "id": "delivery",
+      "name": "التوصيل",
+      "business_enabled": true
+    },
+    {
+      "id": "education",
+      "name": "التعليم",
+      "business_enabled": true
+    },
+    {
+      "id": "food",
+      "name": "أكل بيتي",
+      "business_enabled": true
+    },
+    {
+      "id": "health",
+      "name": "الأطباء",
+      "business_enabled": true
+    },
+    {
+      "id": "homebiz",
+      "name": "مشروعات منزلية",
+      "business_enabled": true
+    },
+    {
+      "id": "jobs",
+      "name": "الوظائف",
+      "business_enabled": false
+    },
+    {
+      "id": "lost",
+      "name": "المفقودات",
+      "business_enabled": false
+    },
+    {
+      "id": "news",
+      "name": "أخبار المنطقة",
+      "business_enabled": false
+    },
+    {
+      "id": "offers",
+      "name": "العروض",
+      "business_enabled": false
+    },
+    {
+      "id": "property",
+      "name": "العقارات",
+      "business_enabled": true
+    },
+    {
+      "id": "requests",
+      "name": "مين عنده؟",
+      "business_enabled": false
+    },
+    {
+      "id": "services",
+      "name": "الصنايعية",
+      "business_enabled": true
+    },
+    {
+      "id": "shops",
+      "name": "المحلات",
+      "business_enabled": true
+    },
+    {
+      "id": "used",
+      "name": "سوق المستعمل",
+      "business_enabled": false
+    }
+  ],
+  "matching_pending_owner_invitation": 1,
+  "historical_migrations": [
+    "20261203104203_nargis_n02_identity_business_foundation.sql",
+    "20261203105200_nargis_n03_catalog_offers.sql",
+    "20261203123930_nargis_n04_community_requests.sql",
+    "20261203124818_nargis_n05_admin_trust_loyalty_groups.sql",
+    "20261203130153_nargis_n06_audit_privacy_limits.sql",
+    "20261203131708_nargis_n07_jobs_and_initiatives.sql",
+    "20261203132220_nargis_n08_verified_owner_invitation.sql",
+    "20261203133007_nargis_n09_moderated_cover_photos.sql",
+    "20261203161659_nargis_n11_review_revision.sql"
+  ],
+  "security_advisor": {
+    "warning": 0,
+    "error": 0,
+    "info": 2,
+    "notes": [
+      "nargis_private.daily_write_limits: RLS enabled without policy, deliberately inaccessible",
+      "nargis_private.owner_invitation: RLS enabled without policy, deliberately inaccessible"
+    ]
+  }
+}

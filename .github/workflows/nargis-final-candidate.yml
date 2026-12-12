@@ -1,0 +1,179 @@
+name: Nargis final release candidate acceptance
+on:
+  push:
+    branches: [work/nargis-oauth-return-recovery, work/nargis-v5-smart-commerce, work/nargis-v5-1-discovery-feedback, work/nargis-v5-2-relevant-notices, work/nargis-v5-3-stability, work/nargis-v5-4-functional-security, work/nargis-v5-4-splash-restore, work/nargis-v5-4-ui-polish]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_fixture_only_000000
+      NARGIS_FIXTURE_API: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: Audit production dependency vulnerabilities
+        if: github.ref == 'refs/heads/work/nargis-v5-4-functional-security' || github.ref == 'refs/heads/work/nargis-v5-4-splash-restore' || github.ref == 'refs/heads/work/nargis-v5-4-ui-polish'
+        run: npm audit --omit=dev --audit-level=high
+      - name: Verify real public oil product and shop without writes
+        if: github.ref == 'refs/heads/work/nargis-v5-1-discovery-feedback' || github.ref == 'refs/heads/work/nargis-v5-2-relevant-notices' || github.ref == 'refs/heads/work/nargis-v5-3-stability' || github.ref == 'refs/heads/work/nargis-v5-4-functional-security' || github.ref == 'refs/heads/work/nargis-v5-4-splash-restore' || github.ref == 'refs/heads/work/nargis-v5-4-ui-polish'
+        env:
+          NARGIS_LIVE_SEARCH_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+          NARGIS_LIVE_SEARCH_KEY: sb_publishable_1MDK1fz0-JC3Zf0gwVlL6A_PfVTH2Q4
+        run: node scripts/v51-live-search.cjs
+      - name: Reject unsafe builds without isolated configuration
+        run: |
+          set -euo pipefail
+          if env -u NARGIS_PHONE_STAGING -u NARGIS_PHONE_STAGING_URL -u NARGIS_PHONE_STAGING_KEY npm run build > /tmp/nargis-unsafe-build.log 2>&1; then
+            echo 'Unsafe build unexpectedly succeeded'
+            exit 1
+          fi
+          grep -q 'Build requires explicit isolated staging configuration' /tmp/nargis-unsafe-build.log
+          echo 'PASS build refuses implicit legacy backend'
+      - name: Check syntax of source runtime files
+        run: |
+          set -euo pipefail
+          for f in backend.js app.js n02.js n03.js n04.js n05.js n06.js n07.js demo.js n09.js n12.js n13.js n14.js n15.js n16.js reference-ui.js notices-v52.js video-ui05.js scripts/n29-roles.js startup.js boot-mode.js sw.js; do
+            node --check "$f"
+          done
+          echo 'PASS standalone source runtime syntax'
+      - run: npm run build && node --check dist/legacy-runtime.js && node --check dist/sw.js
+      - name: Measure eliminated duplicate precache bytes
+        if: github.ref == 'refs/heads/work/nargis-v5-3-stability'
+        run: |
+          node -e 'const fs=require("fs");const files=["backend.js","app.js","n02.js","n03.js","n04.js","n05.js","n06.js","n07.js","demo.js","n09.js","n12.js","n13.js","n14.js","n15.js","n16.js","reference-ui.js","n29-roles.js","video-ui05.js"];const total=files.reduce((n,p)=>n+fs.statSync("dist/"+p).size,0);console.log("PERF V5.3 eliminated duplicate precache files="+files.length+" raw bytes="+total)'
+      - name: Verify isolated build
+        run: |
+          set -euo pipefail
+          for f in dist/backend.js dist/legacy-runtime.js dist/_headers; do
+            grep -q 'aaaaaaaaaaaaaaaaaaaa.supabase.co' "$f"
+            ! grep -q 'bgvexegmjzzwjnovikqx.supabase.co' "$f"
+          done
+          for entry in index business control; do test -s "dist/$entry.html"; done
+      - name: Isolated mobile and OAuth browser acceptance
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-browser --no-save playwright@1.56.1
+          export NODE_PATH=/tmp/nargis-browser/node_modules
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort >/tmp/nargis-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          node scripts/pwa-upgrade.cjs
+          if test "$GITHUB_REF" = refs/heads/work/nargis-v5-3-stability; then
+            node scripts/v53-static-load.cjs
+            export NARGIS_LOW_END=1
+          fi
+          node scripts/visual-lock-03.cjs
+
+
+      - name: Preserve mobile visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-premium-visual-evidence
+          path: inner-evidence/
+          retention-days: 1
+          if-no-files-found: warn
+
+  staging:
+    if: ${{ always() && needs.acceptance.result == 'success' && (((github.ref == 'refs/heads/work/nargis-oauth-return-recovery' || github.ref == 'refs/heads/work/nargis-v5-1-discovery-feedback' || github.ref == 'refs/heads/work/nargis-v5-2-relevant-notices' || github.ref == 'refs/heads/work/nargis-v5-3-stability' || github.ref == 'refs/heads/work/nargis-v5-4-functional-security' || github.ref == 'refs/heads/work/nargis-v5-4-splash-restore' || github.ref == 'refs/heads/work/nargis-v5-4-ui-polish') && needs.backend-v5.result == 'skipped') || (github.ref == 'refs/heads/work/nargis-v5-smart-commerce' && needs.backend-v5.result == 'success')) }}
+    permissions:
+      contents: write
+    needs: [acceptance, backend-v5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_1MDK1fz0-JC3Zf0gwVlL6A_PfVTH2Q4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build strictly for approved staging backend
+        run: |
+          set -euo pipefail
+          npm run build
+          node --check dist/legacy-runtime.js
+          for f in dist/backend.js dist/legacy-runtime.js dist/_headers; do
+            grep -q 'tvjghotcgsdzafnkeudn.supabase.co' "$f"
+            ! grep -Eq 'bgvexegmjzzwjnovikqx.supabase.co|aaaaaaaaaaaaaaaaaaaa.supabase.co' "$f"
+          done
+          for entry in index business control; do test -s "dist/$entry.html"; done
+      - name: Preserve staging-only build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-final-staging-dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Prepare public static assets for scoped Pages direct upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = abdelrahmanalaaegy/nargis
+          case "$GITHUB_REF" in refs/heads/work/nargis-oauth-return-recovery|refs/heads/work/nargis-v5-smart-commerce|refs/heads/work/nargis-v5-1-discovery-feedback|refs/heads/work/nargis-v5-2-relevant-notices|refs/heads/work/nargis-v5-3-stability|refs/heads/work/nargis-v5-4-functional-security|refs/heads/work/nargis-v5-4-splash-restore|refs/heads/work/nargis-v5-4-ui-polish) ;; *) exit 1 ;; esac
+          npm install --prefix /tmp/nargis-upload --no-save @noble/hashes@1.8.0
+          export NODE_PATH=/tmp/nargis-upload/node_modules
+          payload=$(mktemp -d)
+          node scripts/pages-preview-payload.cjs dist "$payload" "$GITHUB_SHA"
+          node -e 'const p=require(process.argv[1]);const expected={resident:["elnargis","/index.html"],business:["nargis-business","/business.html"],control:["nargis-admin","/control.html"]};for(const [role,[project,entry]] of Object.entries(expected)){const n=p.named[role];if(n.project!==project||n.branch!=="main"||n.manifest["/index.html"]!==p.manifest[entry])process.exit(1)}' "$payload/index.json"
+          branch="staging-payload-final-${GITHUB_SHA:0:12}"
+          git -C "$payload" init -b "$branch"
+          git -C "$payload" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$payload" config user.name "github-actions[bot]"
+          git -C "$payload" add .
+          git -C "$payload" commit -qm "Static preview transfer for $GITHUB_SHA"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -C "$payload" -c "http.extraHeader=Authorization: Basic $auth" push "https://github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          echo "PREVIEW_PAYLOAD_BRANCH=$branch"
+
+  backend-v5:
+    if: github.ref == 'refs/heads/work/nargis-v5-smart-commerce'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: nargis_v5
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_v5"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Isolated V5 database authorization
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/work/nargis-v5-smart-commerce
+          docker cp supabase/v5 "$PG_CONTAINER:/tmp/nargis-v5"
+          docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_v5 -f /tmp/nargis-v5/002_admin_access_acceptance.sql
+          docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_v5 -f /tmp/nargis-v5/004_publication_acceptance.sql
+          docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_v5 -f /tmp/nargis-v5/006_full_schema_integration.sql

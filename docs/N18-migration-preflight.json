@@ -1,0 +1,49 @@
+{
+  "status": "STATIC ONLY - N21 nullability correction staged; PostgreSQL execution pending",
+  "applied_files": 9,
+  "pending_order": [
+    {
+      "name": "N12_business_operations.sql",
+      "sha256": "89ea0c8b45146a78238212dd5d30a418754b6ae2472c243b1c7e43600aa60792",
+      "bytes": 3665,
+      "explicit_transaction": true
+    },
+    {
+      "name": "N12_safe_resubmission.sql",
+      "sha256": "ea2593db839aa4da4df54509b5ff45060060420ab898c20e7eabe2d9947a9e82",
+      "bytes": 3212,
+      "explicit_transaction": true
+    },
+    {
+      "name": "N13_inbox_taxonomy_catalog.sql",
+      "sha256": "37ca07109f2575cca0436ca4b842afb8de12ee2aa8a7ad13388d0ecb90dcb92a",
+      "bytes": 9801,
+      "explicit_transaction": true
+    },
+    {
+      "name": "N14_lifecycle_moderation.sql",
+      "sha256": "b0f27143ed93056509adf9812d63863f0b49210665dd7d7fb1bea7756942bb83",
+      "bytes": 15891,
+      "explicit_transaction": true
+    },
+    {
+      "name": "N15_account_controls_verification.sql",
+      "sha256": "ba307e54f1356e0674909040406994c9b4445d649f0c4bde674fe284de43e253",
+      "bytes": 15580,
+      "explicit_transaction": true
+    },
+    {
+      "name": "N16_post_lifecycle.sql",
+      "sha256": "349edb8aaaefc911bbcb0b4f7cbfb4b4db1c6f9e1ed53a38ec4ee1792d664e5c",
+      "bytes": 10241,
+      "explicit_transaction": true
+    },
+    {
+      "name": "N17_release_privacy.sql",
+      "sha256": "9b5aac66435b80884668bd2e9fef84089b12e30deaa770ce275f77310a72af22",
+      "bytes": 3759,
+      "explicit_transaction": true
+    }
+  ],
+  "lexical_reference_issues": []
+}
