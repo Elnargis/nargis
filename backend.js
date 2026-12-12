@@ -256,11 +256,22 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 if(typeof window!=='undefined'){
  window.nargisIdentityKey=()=>api.identityKey();
  const validRatingId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+ const ratingSummaryCache=new Map(),ratingSummaryInflight=new Map(),ratingSummaryTtlMs=60000;
  window.nargisRatingSummaries=async ids=>{
-  const list=[...new Set(ids.filter(validRatingId))].slice(0,30);
+  const list=[...new Set(ids.filter(validRatingId))].sort().slice(0,30);
   if(!list.length)return {};
-  const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:2500,noRetry:true});
-  return Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
+  const key=list.join(','),cached=ratingSummaryCache.get(key);
+  if(cached&&Date.now()-cached.at<ratingSummaryTtlMs)return cached.value;
+  if(ratingSummaryInflight.has(key))return ratingSummaryInflight.get(key);
+  const task=(async()=>{
+   const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:2500,noRetry:true});
+   const value=Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
+   ratingSummaryCache.set(key,{at:Date.now(),value});
+   while(ratingSummaryCache.size>30)ratingSummaryCache.delete(ratingSummaryCache.keys().next().value);
+   return value;
+  })();
+  ratingSummaryInflight.set(key,task);
+  try{return await task;}finally{if(ratingSummaryInflight.get(key)===task)ratingSummaryInflight.delete(key);}
  };
  window.nargisSubmitRating=async (id,stars,reason)=>{
   if(!validRatingId(id)||!Number.isInteger(stars)||stars<1||stars>5||typeof reason!=='string'||reason.trim().length>500)throw Error('أكمل التقييم وسبب التقييم.');
