@@ -5,7 +5,7 @@ export const packageCopy={reach:'ظهور في الرئيسية لسكان ال�
 export const mediaTypes=['image/jpeg','image/png','image/webp','image/gif','video/mp4'];
 export const fmt=n=>n==null?'السعر بعد المراجعة':new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(n))+' ج.م';
 export const day=x=>new Date(x).toLocaleString('ar-EG');
-export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=5600){
+export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=8000){
  const readCache=()=>cacheKey&&typeof window!=='undefined'?window.nargisAdminReadCacheGet?.(cacheKey)||null:null;
  const [data,set]=useState(()=>readCache()||{state:'loading'});
  useEffect(()=>{
