@@ -2,7 +2,6 @@ import {useEffect,useState} from 'react';
 
 const roleHomeCache = new Map();
 let roleHomeCacheEpoch = 0;
-const ROLE_HOME_CACHE_TTL_MS = 30000;
 const ROLE_HOME_TIMEOUT_MS = 2800;
 const ADMIN_REVIEW_TIMEOUT_MS = 8000;
 const roleHomeKey = role => {
