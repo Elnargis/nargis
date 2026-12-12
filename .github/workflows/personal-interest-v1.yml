@@ -1,0 +1,70 @@
+name: NARGIS personal-interest notices isolated acceptance
+on:
+  push:
+    branches: [feature/nargis-personal-interest-notices-v1]
+    paths:
+      - '.github/workflows/personal-interest-v1.yml'
+      - 'n03.js'
+      - 'notices-v52.js'
+      - 'supabase/migrations/20261212193000_nargis_personal_interest_notifications_v1.sql'
+      - 'tests/personal-interest-v1*'
+      - 'package.json'
+      - 'package-lock.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'n03.js'
+      - 'notices-v52.js'
+      - 'supabase/migrations/20261212193000_nargis_personal_interest_notifications_v1.sql'
+      - 'tests/personal-interest-v1*'
+      - 'package.json'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  isolated-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nargis_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: nargis_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_isolated_build_placeholder_0000000000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run complete Node test suite
+        run: npm test
+      - name: Build production assets
+        run: npm run build
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create isolated schema fixture
+        run: psql -v ON_ERROR_STOP=1 -f tests/personal-interest-v1.setup.sql
+      - name: Apply candidate migration only to disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212193000_nargis_personal_interest_notifications_v1.sql
+      - name: Verify privacy, matching, deduplication and daily cap
+        run: psql -v ON_ERROR_STOP=1 -f tests/personal-interest-v1.integration.sql
