@@ -279,3 +279,37 @@ body[data-app-role=control] #ref-header .v51-bell[aria-expanded=true]{background
 
 /* Keep automatic focus/scroll targets out of the approved fixed bottom navigation. */
 html { scroll-padding-top: 88px; scroll-padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+
+
+/* Quality & feedback surfaces */
+.rating-feedback-page{display:grid;gap:14px;padding:16px 16px 120px;max-width:760px;margin:0 auto}
+.rating-feedback-heading h1{margin:0 0 5px;color:#54125f;font-size:24px}
+.rating-feedback-heading p,.quality-note{color:#746778;line-height:1.7;margin:0}
+.quality-dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.quality-metric{background:#fff;border:1px solid #eee5ef;border-radius:15px;padding:12px;display:grid;gap:6px;min-width:0}
+.quality-metric small{color:#746778;font-size:12px;line-height:1.5}
+.quality-metric strong{font-size:23px;color:#760080}
+.quality-business-list{display:grid;gap:8px}
+.quality-business-list h2,.quality-section-title{font-size:17px;color:#54125f;margin:4px 0}
+.quality-business-list a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;background:#fff;border:1px solid #eee5ef;border-radius:13px;color:#321b38;text-decoration:none}
+.quality-business-list a span{font-size:12px;color:#746778;text-align:end}
+.rating-feedback-card{display:grid;gap:10px;background:#fff;border:1px solid #eee5ef;border-radius:17px;padding:14px;box-shadow:0 4px 16px #35203c0d}
+.rating-feedback-card>h2{margin:0;font-size:16px;color:#54125f}
+.quality-review-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.quality-review-reason{margin:0;white-space:pre-wrap;line-height:1.8;color:#34243a;overflow-wrap:anywhere}
+.quality-status{margin:0;color:#746778;font-size:12px}
+.quality-owner-reply,.public-owner-reply{padding:10px 12px;background:#f7eff9;border-radius:12px;color:#54125f}
+.quality-owner-reply p,.public-owner-reply p{margin:5px 0 0;line-height:1.7}
+.quality-reply-form{display:grid;gap:8px}
+.quality-reply-form label{display:grid;gap:7px;font-size:13px;font-weight:700;color:#54125f}
+.quality-reply-form textarea{min-height:82px;border:1px solid #e5d8e9;border-radius:12px;padding:10px;font:inherit;resize:vertical}
+.quality-moderation-actions{display:flex;gap:8px;flex-wrap:wrap}
+.quality-moderation-actions .btn,.quality-reply-form .btn{min-height:42px;padding:9px 15px;font-size:13px}
+.quality-note{padding:10px 12px;background:#f7eff9;border-radius:12px}
+.public-rating-comments{display:grid;gap:9px;margin-top:12px}
+.public-rating-comments h3{margin:0;color:#54125f;font-size:16px}
+.public-rating-comments article{display:grid;gap:7px;padding:12px;border:1px solid #eee5ef;border-radius:13px;background:#fff}
+.public-rating-comments article>p{margin:0;line-height:1.8;white-space:pre-wrap}
+.public-rating-status{color:#746778;font-size:12px}
+.owned-business-quality{grid-column:2;justify-self:start;color:#760080;font-size:12px;font-weight:800;text-decoration:none;background:#f7eaf8;border-radius:99px;padding:7px 11px}
+@media(min-width:600px){.quality-dashboard{grid-template-columns:repeat(4,minmax(0,1fr))}.rating-feedback-card{padding:18px}}

@@ -19,7 +19,7 @@ const controlLinks=[['#moderate/businesses/pending/0','الأنشطة','shop',['
       {routeHash==='#ads-admin'&&<LazyRoute key={routeHash}><AdminAds ready={legacyReady}/></LazyRoute>}
       {routeHash==='#growth-admin'&&<LazyRoute key={routeHash}><GrowthAdmin ready={legacyReady}/></LazyRoute>}
       {routeHash==='#broadcast-admin'&&<LazyRoute key={routeHash}><BroadcastAdmin ready={legacyReady}/></LazyRoute>}
-      {routeHash==='#ratings-admin'&&<LazyRoute key={routeHash}><RatingFeedback key={routeHash} role="control" ready={legacyReady} routeHash={routeHash}/></LazyRoute>}
+      {routeHash.startsWith('#ratings-admin')&&<LazyRoute key={routeHash}><RatingFeedback key={routeHash} role="control" ready={legacyReady} routeHash={routeHash}/></LazyRoute>}
       {routeHash==='#admin-center'&&<LazyRoute key={routeHash}><ControlHome active ready={legacyReady}/></LazyRoute>}
     </>;
   };
