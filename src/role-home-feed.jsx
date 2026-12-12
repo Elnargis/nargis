@@ -37,7 +37,6 @@ function useRoleHomeFeed(role,active,ready) {
     if(typeof window.nargisRoleHomeFeed!=='function'){setFeed({state:'error'});return;}
     if(isAdminReview&&cached){
       setFeed(cached.value);
-      if(Date.now()-cached.at<ROLE_HOME_CACHE_TTL_MS)return;
     }else setFeed({state:'loading'});
     let cancelled=false,timer;const epoch=roleHomeCacheEpoch;
     const timeoutMs=isAdminReview?ADMIN_REVIEW_TIMEOUT_MS:ROLE_HOME_TIMEOUT_MS;
