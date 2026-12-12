@@ -21,6 +21,8 @@ test('business activity card and actions use real grid layout at narrow widths',
  assert.match(css,/\.owned-business\{display:grid;direction:rtl/);
  assert.match(css,/\.owned-business-copy\{display:grid;min-width:0/);
  assert.match(css,/\.role-home-shortcuts\{display:grid/);
+ assert.match(css,/\.role-home-section-title\{display:flex;align-items:center/);
+ assert.match(css,/\.role-home-section-title>a\{display:inline-flex/);
  assert.match(home,/<a href="#business\/new">إضافة نشاط<\/a>/);
  assert.doesNotMatch(home,/role-home-hero[\s\S]{0,500}إضافة نشاط/);
 });
