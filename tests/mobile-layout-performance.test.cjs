@@ -29,7 +29,10 @@ test('resident rating summary slot is reserved before the asynchronous response'
  const ratings=read('src/ratings.jsx'),cards=read('src/resident-catalog-shared.jsx'),css=read('src/resident-home.css');
  assert.match(ratings,/RatingStars\(\{rating,reserve=false\}\)/);
  assert.match(ratings,/rating-summary-placeholder/);
+ assert.match(ratings,/error:enabled&&result.key===ids&&result.error/);
+ assert.match(ratings,/onClick=\{ratingFeed.retry\}/);
  assert.match(cards,/<RatingStars rating=\{rating\} reserve\/>/);
+ assert.match(read('backend.js'),/business_rating_summaries[\s\S]{0,180}timeoutMs:2500,maxRetries:0/);
  assert.match(css,/\.rating-summary-placeholder\{display:inline-flex;visibility:hidden;min-width:78px;min-height:18px/);
 });
 
