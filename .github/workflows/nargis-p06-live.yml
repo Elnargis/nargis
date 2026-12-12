@@ -1,0 +1,29 @@
+name: Nargis P06 live published acceptance
+on:
+  push:
+    branches: [work/nargis-p06-release]
+    paths: ['.github/workflows/nargis-p06-live.yml','scripts/p06-live-acceptance.cjs']
+permissions:
+  contents: read
+jobs:
+  live-read-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: staging-payload-p06-5753417d341a
+          path: payload
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Compare public URLs with accepted asset hashes (read-only)
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-hash --no-save @noble/hashes@1.8.0
+          export NODE_PATH=/tmp/nargis-hash/node_modules
+          node scripts/p06-live-acceptance.cjs

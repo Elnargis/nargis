@@ -1,0 +1,91 @@
+name: Nargis V2 React build and role-entry checks
+on:
+  push:
+    branches: [work/nargis-reference-ui]
+    paths:
+      - '.github/workflows/n29-roles.yml'
+      - 'src/**'
+      - 'assets/brand/**'
+      - 'assets/visual-lock/**'
+      - 'index.html'
+      - 'business.html'
+      - 'control.html'
+      - 'backend.js'
+      - 'app.js'
+      - 'n02.js'
+      - 'n03.js'
+      - 'n04.js'
+      - 'n05.js'
+      - 'n06.js'
+      - 'n07.js'
+      - 'n09.js'
+      - 'n12.js'
+      - 'n13.js'
+      - 'n14.js'
+      - 'n15.js'
+      - 'n16.js'
+      - 'reference-ui.js'
+      - '*.css'
+      - 'scripts/n29-roles.js'
+      - 'sw.js'
+      - 'vite.config.js'
+      - 'scripts/build-n29-apps.py'
+      - 'scripts/n21-rehearse.sh'
+      - 'supabase/migrations/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-check:
+    if: github.repository == 'abdelrahmanalaaegy/nargis' && github.ref == 'refs/heads/work/nargis-reference-ui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts=false
+      - run: npm run build
+      - run: npm test
+      - name: Verify three role entries and static safety
+        run: |
+          node --check dist/backend.js
+          node --check dist/n29-roles.js
+          node --check dist/sw.js
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import fs from 'node:fs';
+          const root='dist';
+          for(const [file,role,label,route,manifest] of [
+            ['index.html','resident','النرجس','home','manifest.webmanifest'],
+            ['business.html','business','النرجس بيزنس','mine','business.webmanifest'],
+            ['control.html','control','إدارة النرجس','admin-center','control.webmanifest']
+          ]){
+            const html=fs.readFileSync(`${root}/${file}`,'utf8');
+            assert.match(html,new RegExp(`data-app-role="${role}"`));
+            assert.match(html,/type="module"/);
+            const data=JSON.parse(fs.readFileSync(`${root}/${manifest}`,'utf8'));
+            assert.equal(data.name,label);
+            assert.equal(data.start_url,`./${file}#${route}`);
+            assert.ok(fs.existsSync(`${root}/assets/brand/${role}-maskable.svg`));
+            assert.ok(data.icons.some(icon=>icon.sizes==='192x192'&&icon.purpose==='any'));
+            assert.ok(data.icons.some(icon=>icon.sizes==='512x512'&&icon.purpose.includes('maskable')));
+            for(const icon of data.icons)assert.ok(fs.existsSync(`${root}/${icon.src}`),icon.src);
+          }
+          const all=fs.readdirSync(root,{recursive:true}).filter(x=>typeof x==='string').join('\n');
+          assert.doesNotMatch(all,/النرجس أعمال|النرجس إدارة/);
+          const sw=fs.readFileSync(`${root}/sw.js`,'utf8');
+          assert.match(sw,/business\.html/);assert.match(sw,/control\.html/);assert.match(sw,/navigationResponse/);
+          const shellFiles=fs.readdirSync(root,{recursive:true}).map(String).filter(file=>file!=='sw.js'&&fs.statSync(`${root}/${file}`).isFile()).sort();
+          const digest=createHash('sha256');for(const file of shellFiles)digest.update(file).update('\0').update(fs.readFileSync(`${root}/${file}`));
+          assert.ok(sw.includes(`nargis-shell-react-v2-${digest.digest('hex').slice(0,10)}`),'service worker cache key must change with any shell file');
+          console.log('PASS React/Vite build, three role entries, new app labels/manifests, role icons, and reload shell.');
+          NODE

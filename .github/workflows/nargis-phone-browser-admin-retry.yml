@@ -1,0 +1,175 @@
+name: Nargis phone admin browser recovery retry
+on:
+  push:
+    branches: [work/nargis-phone-auth-v1]
+    paths: ['.github/workflows/nargis-phone-browser-admin-retry.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Start isolated Supabase with native phone password auth
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-sb --no-save supabase@2.39.2
+          CLI=/tmp/nargis-sb/node_modules/.bin/supabase
+          test ! -f supabase/config.toml
+          "$CLI" init
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('supabase/config.toml')
+          s=p.read_text()
+          def setflag(section,key,value):
+            global s
+            match=re.search(r'(?m)^\['+re.escape(section)+r'\]\s*\n',s)
+            assert match,section
+            end=re.search(r'(?m)^\[',s[match.end():])
+            stop=match.end()+end.start() if end else len(s)
+            body=s[match.end():stop]
+            pattern=r'(?m)^'+key+r'\s*=.*$'
+            if re.search(pattern,body): body=re.sub(pattern,key+' = '+value,body)
+            else: body=key+' = '+value+'\n'+body
+            s=s[:match.end()]+body+s[stop:]
+          setflag('auth.sms','enable_signup','true')
+          setflag('auth.sms','enable_confirmations','false')
+          # Local-only dummy provider: CLI otherwise disables phone auth.
+          setflag('auth.sms.twilio','enabled','true')
+          setflag('auth.sms.twilio','account_sid','"test_account_sid"')
+          setflag('auth.sms.twilio','message_service_sid','"test_message_service_sid"')
+          setflag('auth.sms.twilio','auth_token','"local_dummy_not_a_real_secret"')
+          setflag('auth.email','enable_confirmations','true')
+          s += '\n[functions.nargis-phone-recovery]\nverify_jwt = false\n'
+          p.write_text(s)
+          PY
+          "$CLI" migration new phone_auth_v1
+          candidate=$(find supabase/migrations -name '*_phone_auth_v1.sql')
+          test -f "$candidate"
+          cat supabase/phone-auth-v1/guard.sql supabase/phone-auth-v1/recovery.sql > "$candidate"
+          "$CLI" start -x studio,imgproxy,logflare,vector,supavisor,storage-api,realtime,postgres-meta
+          "$CLI" status -o env > /tmp/nargis-phone-local.env
+          chmod 600 /tmp/nargis-phone-local.env
+          DB=$(docker ps --filter 'name=supabase_db_' --format '{{.Names}}')
+          test -n "$DB"
+          docker exec -i "$DB" psql -U postgres -v ON_ERROR_STOP=1 -c "insert into nargis_private.owner_invitation(email) values('owner@example.invalid');"
+
+      - name: Build against the disposable local API and exercise browser forms
+        run: |
+          set -euo pipefail
+          set -a
+          source /tmp/nargis-phone-local.env
+          set +a
+          python - <<'PY'
+          from pathlib import Path
+          import os,re
+          from urllib.parse import urlparse
+          p=Path('backend.js')
+          url=os.environ['API_URL']
+          assert urlparse(url).hostname in ('localhost','127.0.0.1')
+          key=os.environ['ANON_KEY']
+          assert key and key!=os.environ['SERVICE_ROLE_KEY']
+          s,n=re.subn(r"const url='https://[^']+',key='[^']+'",lambda _: "const url='"+url+"',key='"+key+"'",p.read_text())
+          assert n==1
+          p.write_text(s)
+          PY
+          npm ci
+          npm run build
+          npm install --prefix /tmp/nargis-browser --no-save --ignore-scripts playwright@1.56.1
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/nargis-preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
+          NODE_PATH=/tmp/nargis-browser/node_modules node <<'NODE'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+          const base=process.env.API_URL,anon=process.env.ANON_KEY,service=process.env.SERVICE_ROLE_KEY;
+          const site='http://127.0.0.1:4173',ownerEmail='owner@example.invalid',ownerPassword='Fixture-'+randomUUID(),oldPassword='Fixture-'+randomUUID(),newPassword='Fixture-'+randomUUID();
+          async function call(path,body,key=service,token=key){
+            const r=await fetch(base+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+            assert.ok(r.ok,path+' status '+r.status);return r.json();
+          }
+          (async()=>{
+            const owner=await call('/auth/v1/admin/users',{email:ownerEmail,password:ownerPassword,email_confirm:true});
+            assert.ok(owner.id);
+            const browser=await chromium.launch();
+            const contexts=[];
+            async function context(){
+              const c=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+              contexts.push(c);
+              await c.route('**/*',route=>{
+                const u=new URL(route.request().url());
+                if(['127.0.0.1','localhost'].includes(u.hostname)||u.protocol==='data:'||u.protocol==='blob:')return route.continue();
+                return route.abort();
+              });
+              return c;
+            }
+            async function account(page,path){
+              await page.goto(site+path+'#account');
+              await page.locator('#auth-form').waitFor({timeout:30000});
+            }
+            async function signedIn(page){
+              await page.locator('#profile-form').waitFor({timeout:30000});
+              await page.waitForFunction(()=>!!localStorage.getItem('nargis-session-v2'));
+            }
+            try{
+              await call('/auth/v1/signup',{phone:'+201012345678',password:oldPassword},anon);
+              console.log('PASS isolated recovery test fixture');
+              const admin=await (await context()).newPage();
+              await account(admin,'/control.html');
+              assert.equal(await admin.locator('#auth-form input[name=phone]').count(),0);
+              assert.equal(await admin.locator('#auth-form button[value=signup]').count(),1);
+              await admin.locator('#auth-form input[name=email]').fill(ownerEmail);
+              await admin.locator('#auth-form input[name=password]').fill(ownerPassword);
+              await admin.locator('#auth-form button[value=signin]').click();
+              await signedIn(admin);
+              const claimResponse=admin.waitForResponse(r=>r.url().includes('/rpc/claim_first_admin')&&r.request().method()==='POST');
+              await admin.locator('#owner-invite29 button').click();
+              const claim=await claimResponse;
+              const claimData=await claim.json();
+              console.log('CLAIM result status='+claim.status()+' success='+(claimData===true));
+              assert.equal(claim.status(),200);assert.equal(claimData,true);
+              await admin.waitForFunction(()=>location.hash.includes('admin-center'),{},{timeout:30000});
+              console.log('PASS administrator activation navigation');
+              await admin.goto(site+'/control.html#account');
+              await admin.locator('#phone-recovery-admin').waitFor({state:'visible',timeout:30000});
+              await admin.locator('#phone-recovery-admin input[name=phone]').fill('01012345678');
+              await admin.locator('#phone-recovery-admin input[name=reviewed]').check();
+              const issueResponse=admin.waitForResponse(r=>r.url().includes('/rpc/issue_phone_recovery_v1')&&r.request().method()==='POST');
+              await admin.locator('#phone-recovery-admin button').click();
+              const issue=await issueResponse;
+              console.log('ISSUE status='+issue.status());
+              assert.equal(issue.status(),200);
+              await admin.waitForFunction(()=>document.querySelector('#phone-recovery-admin output')?.textContent?.length===64);
+              const code=await admin.locator('#phone-recovery-admin output').textContent();
+              console.log('PASS administrator browser invitation and recovery issuance');
+              const user=await (await context()).newPage();
+              await user.goto(site+'/#recover');
+              const form=user.locator('#phone-recovery-form');await form.waitFor({timeout:30000});
+              await form.locator('input[name=code]').fill(code);
+              await form.locator('input[name=password]').fill(newPassword);
+              await form.locator('input[name=confirm]').fill(newPassword);
+              const responsePromise=user.waitForResponse(r=>r.url().includes('/functions/v1/nargis-phone-recovery')&&r.request().method()==='POST');
+              await form.locator('button').click();
+              const response=await responsePromise;assert.equal(response.status(),200,'Edge runtime rejected recovery');
+              await user.getByRole('heading',{name:'تم تغيير كلمة المرور'}).waitFor({timeout:30000});
+              await account(user,'/');
+              await user.locator('#auth-form input[name=phone]').fill('01012345678');
+              await user.locator('#auth-form input[name=password]').fill(newPassword);
+              await user.locator('#auth-form button[value=signin]').click();
+              await signedIn(user);
+              console.log('PASS actual Edge Function recovery and browser login with new password');
+            }finally{for(const c of contexts)await c.close();await browser.close();}
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          NODE
+      - name: Dispose local-only stack
+        if: always()
+        run: |
+          CLI=/tmp/nargis-sb/node_modules/.bin/supabase
+          if [ -x "$CLI" ]; then "$CLI" stop --no-backup || true; fi
+          rm -f /tmp/nargis-phone-local.env

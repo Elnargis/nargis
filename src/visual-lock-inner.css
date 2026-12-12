@@ -1,0 +1,45 @@
+/* Visual Lock 03: shared, role-scoped internal surfaces; no changes to data or authorization. */
+body{--lock-accent:#7900d5;--lock-soft:#f5eaff;--lock-outline:#e8d7ff}
+body[data-app-role=business]{--lock-accent:#b74400;--lock-soft:#fff1e2;--lock-outline:#f6d9ba}
+body[data-app-role=control]{--lock-accent:#0051bf;--lock-soft:#e9f7ff;--lock-outline:#cee6ff}
+#main[data-ui05] .panel .panel{background:var(--lock-soft);border:1px solid var(--lock-outline);border-radius:16px}
+#main[data-ui05] .account-menu16 h2,#main[data-ui05] .ui05-form-section,#main[data-ui05] .back{color:var(--lock-accent)}
+#main[data-ui05] .ui05-link-icon,#main[data-ui05] .ui05-metrics>div{background:var(--lock-soft);color:var(--lock-accent);border-radius:15px}
+#main[data-ui05] .ui05-account-profile{border-top:3px solid var(--lock-accent)}
+#main[data-ui05] .chip[aria-current=page],#main[data-ui05] .chip[aria-current=true],#main[data-ui05] .chip[aria-pressed=true]{background:var(--lock-accent);color:white;border-color:var(--lock-accent)}
+#main[data-ui05] .admin-summary14{background:linear-gradient(115deg,#0051bf,#0074dd);color:#fff;border:0}
+#main[data-ui05] .admin-summary14 span{color:white}
+#main[data-ui05] .queue14 strong{color:var(--lock-accent)}
+#main[data-ui05] .empty{background:var(--lock-soft);border-color:var(--lock-outline)}
+#main[data-ui05] .field input:focus-visible,#main[data-ui05] .field select:focus-visible,#main[data-ui05] .field textarea:focus-visible{outline:3px solid var(--lock-outline);outline-offset:1px;border-color:var(--lock-accent)}
+#main[data-ui05] .consent input[type=checkbox],.business-consent input{accent-color:var(--lock-accent)}
+#main[data-ui05] .notice{background:#fff4e5;border-inline-start-color:#a85b00;color:#694100}
+#main[data-ui05] .btn:not(.secondary):not([disabled]){background:var(--lock-accent);border-color:var(--lock-accent);color:white}
+#main[data-ui05] .btn.secondary{color:var(--lock-accent);border-color:var(--lock-outline);background:white}
+#main[data-ui05] .account-links16>a:focus-visible,.control-queue:focus-visible,.role-home-shortcuts>a:focus-visible,.managed-item-side a:focus-visible{outline:2px solid var(--lock-accent);outline-offset:3px}
+#main[data-ui05] .panel,.business-form-card,.managed-item,.resident-store-item{overflow-wrap:anywhere}
+.lock-form-section{display:flex;align-items:center;gap:10px;margin:24px 0 16px;padding:12px 14px;background:var(--lock-soft);border-radius:15px;color:var(--lock-accent)}
+.lock-form-section:first-child{margin-top:0}
+.lock-form-section h2{margin:0;font-size:16px;font-weight:900}
+.lock-form-section svg{flex:none}
+.business-form-card .field input,.business-form-card .field select{min-height:46px;font-size:16px}
+.business-form-card .field textarea{min-height:104px;font-size:16px}
+.business-form-card .business-submit,.business-manage-actions .btn,.owned-business-action,.directory-pagination .btn,.resident-store-actions .btn{min-height:44px}
+body[data-app-role=business] .business-form-page .btn:not(.secondary),body[data-app-role=business] .business-manage-page .btn:not(.secondary),body[data-app-role=business] .owned-business-action{background:#b74400;border-color:#b74400;color:#fff}
+.resident-store .form-back{color:#7900d5}
+.resident-store-hero{border:1px solid #e9d8ff;background:linear-gradient(140deg,#f8f0ff,#fff 68%);box-shadow:0 8px 24px #7900d50d}
+.resident-store-photo-fallback{background:linear-gradient(135deg,#e8d0ff,#fff0f9);color:#7900d5}
+.resident-store-item-icon,.managed-item-icon{width:52px;height:52px;overflow:hidden;padding:0;border-radius:14px}
+.resident-store-item-icon .lock-category-image,.managed-item-icon .lock-category-image{width:100%;height:100%;object-fit:cover}
+.resident-business-photo-fallback .lock-category-image{width:100%;height:100%;max-height:none;object-fit:cover}
+.resident-store .offer-card{padding:14px}
+.resident-store .offer-card h3{font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.resident-store .offer-card .offer-report{min-height:44px;display:inline-flex;align-items:center}
+.control-queue,.owned-business,.managed-item{min-width:0}
+.control-queue>small,.owned-business-copy,.managed-item>div{min-width:0;overflow-wrap:anywhere}
+.control-queue>span{flex:none}
+.control-queue-grid a{color:#171321}
+@media(max-width:520px){.lock-form-section{padding:10px 12px;margin:20px 0 12px}.lock-form-section h2{font-size:15px}.resident-store-item-icon,.managed-item-icon{width:46px;height:46px}.resident-store .offers-grid{grid-template-columns:1fr}.resident-store .offer-card{padding:13px}}
+
+/* Restore existing merchant actions in the new React surface, without duplicating legacy logic. */
+.lock-tools{margin:0 0 20px}.lock-tools h2{font-size:19px;margin:0 0 12px}.lock-tools-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.lock-tools-grid>a{display:flex;align-items:center;gap:10px;min-height:64px;padding:12px;border:1px solid var(--lock-outline);border-radius:16px;background:var(--lock-soft);color:var(--lock-accent);font-size:13px;font-weight:800;overflow-wrap:anywhere}.lock-tools-grid>a svg{flex:none}.lock-tools-grid>a:focus-visible{outline:2px solid var(--lock-accent);outline-offset:2px}.resident-store-meta .lock-availability{background:#eaffd7;color:#345500;font-weight:800}.lock-tools-grid>a:nth-child(2n){background:#fff7d9;color:#8a5100}.lock-tools-grid>a:nth-child(3n){background:#e6f9ff;color:#00557b}@media(max-width:600px){.lock-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.lock-tools-grid>a{padding:10px;min-height:58px;font-size:12px}}

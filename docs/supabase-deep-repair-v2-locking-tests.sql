@@ -1,0 +1,27 @@
+begin;
+do $test$ declare a uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); m uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); x uuid:=gen_random_uuid();
+begin
+insert into auth.users(id,email,email_confirmed_at) values(a,a||'@example.invalid',now()),(r,r||'@example.invalid',now()),(m,m||'@example.invalid',now());
+insert into public.admin_members(user_id) values(a);
+insert into public.businesses(id,owner_id,name,description,category_id,area_id,public_phone,contact_consent,status) values(b,m,'نشاط اختبار','وصف اختبار معزول','shops','n1','01012345678',true,'approved');
+insert into public.community_posts(id,author_id,kind,area_id,title,description,status) values(t,r,'request','n1','طلب اختبار','طلب اختبار معزول','approved');
+insert into public.request_replies(id,post_id,business_id,message) values(x,t,b,'رد اختبار معزول');
+perform set_config('request.jwt.claim.sub',m::text,true);
+if not public.set_business_pause(b,true,1) then raise exception 'pause setup failed';end if;
+perform set_config('request.jwt.claim.sub',a::text,true);
+begin update public.request_replies set status='approved' where id=x;raise exception 'paused approval allowed';exception when check_violation then if sqlerrm<>'business no longer active' then raise;end if;end;
+if (select status from public.request_replies where id=x)<>'pending' then raise exception 'reply changed';end if;
+perform set_config('request.jwt.claim.sub',r::text,true);
+begin perform public.submit_business_rating(b,5,'تقييم اختبار صالح');raise exception 'paused rating allowed';exception when insufficient_privilege then null;end;
+perform set_config('request.jwt.claim.sub',m::text,true);
+if not public.set_business_pause(b,false,2) then raise exception 'unpause failed';end if;
+perform set_config('request.jwt.claim.sub',a::text,true);
+update public.request_replies set status='approved' where id=x;
+if (select status from public.request_replies where id=x)<>'approved' then raise exception 'active reply failed';end if;
+if not exists(select 1 from public.account_notices where recipient_id=r and entity_id=t and entity_type='reply_received') then raise exception 'notice missing';end if;
+perform set_config('request.jwt.claim.sub',r::text,true);
+if not public.submit_business_rating(b,5,'تقييم اختبار صالح') then raise exception 'active rating failed';end if;
+if not exists(select 1 from public.business_rating_summaries(array[b]) where business_id=b and rating_count=1 and average_stars=5) then raise exception 'rating batch wrong';end if;
+end $test$;
+rollback;
+select 'V2 paused-business regression and rating batch passed' result;

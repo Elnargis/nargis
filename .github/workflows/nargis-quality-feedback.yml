@@ -1,0 +1,72 @@
+name: Nargis quality feedback isolated acceptance
+on:
+  push:
+    branches: [integration/nargis-quality-v1]
+    paths: ['.github/workflows/nargis-quality-feedback.yml','supabase/v5/008_quality_feedback.sql','scripts/v10-quality-feedback-integration.sql','backend.js','src/ratings.jsx','src/rating-feedback.jsx','src/main.jsx','src/business-home-workspace.jsx','src/control-routes.jsx','src/commerce-v4.css','tests/private-ratings.test.cjs']
+permissions:
+  contents: read
+  actions: read
+env:
+  NARGIS_PHONE_STAGING: '1'
+  NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+  NARGIS_PHONE_STAGING_KEY: sb_publishable_CI_ONLY_NOT_A_REAL_KEY_000000
+jobs:
+  quality-feedback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: nargis_v5
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_v5"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install dependencies and run rating UI/runtime regression tests
+        run: npm ci && node --test tests/private-ratings.test.cjs
+      - name: Build and validate all three Nargis application entries
+        run: |
+          set -euo pipefail
+          npm run build
+          for entry in index business control; do test -s "dist/$entry.html"; done
+          node --check dist/legacy-runtime.js
+          node --check dist/legacy-business.js
+          node --check dist/legacy-control.js
+          node --check dist/sw.js
+      - name: Prepare static transfer payload for the three isolated Pages projects
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-upload --no-save @noble/hashes@1.8.0
+          export NODE_PATH=/tmp/nargis-upload/node_modules
+          mkdir -p "$RUNNER_TEMP/nargis-pages-payload"
+          node scripts/pages-preview-payload.cjs dist "$RUNNER_TEMP/nargis-pages-payload" "$GITHUB_SHA"
+      - name: Save validated application build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-quality-feedback-dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Save static Pages transfer payload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-quality-feedback-pages-payload
+          path: ${{ runner.temp }}/nargis-pages-payload/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Replay and test quality feedback in disposable PostgreSQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker cp . "$PG_CONTAINER:/tmp/nargis"
+          docker exec "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_v5 -f /tmp/nargis/scripts/v10-quality-feedback-integration.sql

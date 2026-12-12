@@ -1,0 +1,172 @@
+TAP version 13
+# Subtest: guest can read businesses without access token
+ok 1 - guest can read businesses without access token
+  ---
+  duration_ms: 8.502773
+  type: 'test'
+  ...
+# Subtest: sign-in stores session and attaches bearer
+ok 2 - sign-in stores session and attaches bearer
+  ---
+  duration_ms: 1.004004
+  type: 'test'
+  ...
+# Subtest: signup without session waits for confirmation
+ok 3 - signup without session waits for confirmation
+  ---
+  duration_ms: 4.22126
+  type: 'test'
+  ...
+# Subtest: refresh expired session before request
+ok 4 - refresh expired session before request
+  ---
+  duration_ms: 5.503539
+  type: 'test'
+  ...
+# Subtest: logout revokes session and clears local store
+ok 5 - logout revokes session and clears local store
+  ---
+  duration_ms: 1.733862
+  type: 'test'
+  ...
+# Subtest: unauthorized user lookup clears session
+ok 6 - unauthorized user lookup clears session
+  ---
+  duration_ms: 1.807119
+  type: 'test'
+  ...
+# Subtest: request feed is public approved and open only
+ok 7 - request feed is public approved and open only
+  ---
+  duration_ms: 6.011076
+  type: 'test'
+  ...
+# Subtest: lost and found use one feed
+ok 8 - lost and found use one feed
+  ---
+  duration_ms: 0.349943
+  type: 'test'
+  ...
+# Subtest: urgent has dedicated filter
+ok 9 - urgent has dedicated filter
+  ---
+  duration_ms: 0.097299
+  type: 'test'
+  ...
+# Subtest: community pagination stable
+ok 10 - community pagination stable
+  ---
+  duration_ms: 1.562145
+  type: 'test'
+  ...
+# Subtest: invalid group rejected
+ok 11 - invalid group rejected
+  ---
+  duration_ms: 0.286497
+  type: 'test'
+  ...
+# Subtest: aggregates preserve exact counts over previous 1000 limit
+ok 12 - aggregates preserve exact counts over previous 1000 limit
+  ---
+  duration_ms: 1.120136
+  type: 'test'
+  ...
+# Subtest: aggregate ignores invalid counts and unknown event types
+ok 13 - aggregate ignores invalid counts and unknown event types
+  ---
+  duration_ms: 0.24221
+  type: 'test'
+  ...
+# Subtest: metrics RPC sends authenticated POST with business only
+ok 14 - metrics RPC sends authenticated POST with business only
+  ---
+  duration_ms: 3.137202
+  type: 'test'
+  ...
+# Subtest: invalid RPC names are rejected without network calls
+ok 15 - invalid RPC names are rejected without network calls
+  ---
+  duration_ms: 2.014456
+  type: 'test'
+  ...
+# Subtest: logout clears persisted session even if remote request fails
+ok 16 - logout clears persisted session even if remote request fails
+  ---
+  duration_ms: 0.936425
+  type: 'test'
+  ...
+# Subtest: daily limit returns actionable Arabic message
+ok 17 - daily limit returns actionable Arabic message
+  ---
+  duration_ms: 1.15923
+  type: 'test'
+  ...
+# Subtest: initial render runs only after all route layers are registered
+ok 18 - initial render runs only after all route layers are registered
+  ---
+  duration_ms: 1.558135
+  type: 'test'
+  ...
+# Subtest: auth return never treats credentials as a route and requires login
+ok 19 - auth return never treats credentials as a route and requires login
+  ---
+  duration_ms: 0.807111
+  type: 'test'
+  ...
+# Subtest: auth callback error identified without exposing its message
+ok 20 - auth callback error identified without exposing its message
+  ---
+  duration_ms: 0.276672
+  type: 'test'
+  ...
+# Subtest: normal hash routes unaffected
+ok 21 - normal hash routes unaffected
+  ---
+  duration_ms: 0.103543
+  type: 'test'
+  ...
+# Subtest: admin moderation approved and suspended filters and pagination
+ok 22 - admin moderation approved and suspended filters and pagination
+  ---
+  duration_ms: 0.310385
+  type: 'test'
+  ...
+# Subtest: admin verification uses business primary key
+ok 23 - admin verification uses business primary key
+  ---
+  duration_ms: 0.186088
+  type: 'test'
+  ...
+# Subtest: invalid table, state and page denied
+ok 24 - invalid table, state and page denied
+  ---
+  duration_ms: 0.227105
+  type: 'test'
+  ...
+# Subtest: new job and initiative feeds scoped to approved open posts
+ok 25 - new job and initiative feeds scoped to approved open posts
+  ---
+  duration_ms: 0.223033
+  type: 'test'
+  ...
+# Subtest: signup targets same HTTPS preview URL without route fragment
+ok 26 - signup targets same HTTPS preview URL without route fragment
+  ---
+  duration_ms: 1.283954
+  type: 'test'
+  ...
+# Subtest: stale refresh cannot overwrite a newer successful login
+ok 27 - stale refresh cannot overwrite a newer successful login
+  ---
+  duration_ms: 1.904981
+  type: 'test'
+  ...
+1..27
+# tests 27
+# suites 0
+# pass 27
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 249.441207

@@ -1,0 +1,109 @@
+name: Nargis V2 recovery acceptance
+on:
+  push:
+    branches: [work/nargis-v2-recovery]
+permissions:
+  contents: read
+jobs:
+  recovery:
+    if: github.repository == 'abdelrahmanalaaegy/nargis'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Check browser startup and role isolation
+        run: |
+          npm install --prefix /tmp/nargis-browser --no-save --ignore-scripts playwright@1.56.1
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/nargis-vite.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
+          NODE_PATH=/tmp/nargis-browser/node_modules node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const roles=[['/','resident'],['/business.html','business'],['/control.html','control']];
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              for(const [path,role] of roles){
+                const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+                const page=await context.newPage();
+                const failures=[];
+                page.on('pageerror',error=>failures.push(error.message));
+                page.on('response',res=>{if(res.url().startsWith('http://127.0.0.1:4173/')&&res.status()>=400)failures.push(res.status()+' '+res.url());});
+                for(let i=0;i<2;i++){
+                  const response=i===0?await page.goto('http://127.0.0.1:4173'+path):await page.reload();
+                  assert.equal(response.status(),200);
+                  await page.waitForFunction(()=>!document.body.hasAttribute('data-booting'),{},{timeout:25000});
+                  assert.equal(await page.locator('body').getAttribute('data-app-role'),role);
+                  assert.ok((await page.locator('body').innerText()).trim().length>30,role+' empty shell');
+                  assert.deepEqual(failures,[],role+' runtime errors');
+                }
+                console.log('PASS local role startup and reload: '+role);
+                await context.close();
+              }
+            }finally{await browser.close()}
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          NODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: nargis-recovery-verified-dist
+          path: dist/
+          retention-days: 1
+  deployed-read-only:
+    if: github.repository == 'abdelrahmanalaaegy/nargis'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Check existing public preview over HTTPS in Chromium
+        run: |
+          npm install --prefix /tmp/nargis-browser --no-save --ignore-scripts playwright@1.56.1
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          NODE_PATH=/tmp/nargis-browser/node_modules node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const previews=[
+            ['https://b4849284.nargis-dev-preview.pages.dev/','resident'],
+            ['https://b3c685c6.nargis-dev-preview.pages.dev/business','business'],
+            ['https://ae96af71.nargis-dev-preview.pages.dev/control','control'],
+            ['https://8d90b722.nargis-dev-preview.pages.dev/','resident'],
+            ['https://8d90b722.nargis-dev-preview.pages.dev/business','business'],
+            ['https://8d90b722.nargis-dev-preview.pages.dev/control','control']
+          ];
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            let failed=0;
+            try{
+              for(const [url,role] of previews){
+                const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+                const page=await context.newPage();
+                const errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                page.on('response',r=>{if(new URL(r.url()).origin===new URL(url).origin&&r.status()>=400)errors.push(r.status()+' '+r.url())});
+                try{
+                  const response=await page.goto(url,{timeout:20000});
+                  assert.equal(response.status(),200);
+                  await page.waitForFunction(()=>!document.body.hasAttribute('data-booting'),{},{timeout:20000});
+                  assert.equal(await page.locator('body').getAttribute('data-app-role'),role);
+                  assert.ok((await page.locator('body').innerText()).trim().length>30);
+                  assert.deepEqual(errors,[]);
+                  console.log('PASS '+url);
+                }catch(e){failed++;console.error('FAIL '+url+': '+e.message,errors)}
+                finally{await context.close()}
+              }
+            }finally{await browser.close()}
+            if(failed)process.exitCode=1;
+          })().catch(error=>{console.error(error);process.exitCode=1});
+          NODE

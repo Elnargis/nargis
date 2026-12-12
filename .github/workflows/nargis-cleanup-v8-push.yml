@@ -1,0 +1,33 @@
+name: Nargis Cleanup V8 isolated push completion SQL
+on:
+  push:
+    branches: [work/nargis-cleanup-v8-push]
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: nargis_push_v8
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_push_v8"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run actual function definitions and stale lease completion
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in scripts/cleanup-v8-push-fixture.sql scripts/cleanup-v8-push-candidate.sql scripts/cleanup-v8-push-acceptance.sql; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d nargis_push_v8 < "$file"
+          done

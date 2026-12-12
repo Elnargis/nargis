@@ -1,0 +1,49 @@
+name: Preview artifact transfer
+on:
+  push:
+    branches: [work/nargis-reference-ui]
+    paths: ['.github/workflows/preview-artifact-transfer.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  transfer:
+    if: github.repository == 'abdelrahmanalaaegy/nargis'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3, 4]
+    steps:
+      - name: Verify and emit public static assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16031135807/zip" > tested.zip
+          python3 - <<'PY'
+          import zipfile, hashlib, json, base64, mimetypes, os
+          from pathlib import PurePosixPath
+          raw=open('tested.zip','rb').read()
+          assert hashlib.sha256(raw).hexdigest()=='4e4d8342b068aeac0b507069aa2a14f25161c9f7dcb07a09274ce67bf4636d0d'
+          groups=[[]]
+          size=0
+          with zipfile.ZipFile('tested.zip') as z:
+            for name in sorted(n for n in z.namelist() if not n.endswith('/')):
+              assert not name.startswith('/') and '..' not in PurePosixPath(name).parts
+              data=z.read(name)
+              encoded=base64.b64encode(data).decode()
+              if size+len(encoded)>400000 and groups[-1]:
+                groups.append([])
+                size=0
+              groups[-1].append((name,data,encoded))
+              size+=len(encoded)
+            assert len(groups)==5
+            for name,data,encoded in groups[int(os.environ['GROUP'])]:
+              typ=mimetypes.guess_type(name)[0] or 'application/octet-stream'
+              if name.endswith('.js'): typ='application/javascript'
+              print('NARGIS_META '+json.dumps(dict(path=name,sha256=hashlib.sha256(data).hexdigest(),mime=typ,length=len(encoded))))
+              for i in range(0,len(encoded),8000): print('NARGIS_CHUNK '+encoded[i:i+8000])
+              print('NARGIS_END '+name)
+          PY

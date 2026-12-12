@@ -1,0 +1,2 @@
+alter table public.community_posts drop constraint community_posts_kind_check, add constraint community_posts_kind_check check(kind in ('request','urgent_service','news','lost','found','used','job','initiative'));
+alter table public.community_posts drop constraint community_posts_check1, add constraint community_posts_check1 check(contact_phone ~ '^01[0125][0-9]{8}$' and kind in ('lost','found','used','job','initiative'));

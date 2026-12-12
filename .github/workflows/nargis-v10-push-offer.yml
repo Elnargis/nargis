@@ -1,0 +1,48 @@
+name: Nargis V10 push opt-in popup acceptance
+on:
+  push:
+    branches: [work/nargis-v10-favorites]
+    paths: ['.github/workflows/nargis-v10-push-offer.yml','scripts/v10-push-offer-browser.cjs']
+permissions:
+  contents: read
+jobs:
+  individual:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [resident, business, defer, failure, enabled, guest, control]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_fixture_only_000000
+      NARGIS_FIXTURE_API: https://aaaaaaaaaaaaaaaaaaaa.supabase.co
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Build isolated fixture only
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+          for f in dist/legacy-runtime.js dist/_headers; do
+            grep -q 'aaaaaaaaaaaaaaaaaaaa.supabase.co' "$f"
+            ! grep -Eq 'tvjghotcgsdzafnkeudn.supabase.co|bgvexegmjzzwjnovikqx.supabase.co' "$f"
+          done
+      - name: Browser remaining route acceptance
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-browser --no-save playwright@1.56.1
+          export NODE_PATH=/tmp/nargis-browser/node_modules
+          /tmp/nargis-browser/node_modules/.bin/playwright install chromium
+          node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort >/tmp/nargis-preview.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          export NARGIS_LOW_END=1
+          node scripts/v10-push-offer-browser.cjs "${{ matrix.case }}"

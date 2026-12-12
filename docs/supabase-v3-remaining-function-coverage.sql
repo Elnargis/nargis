@@ -1,0 +1,22 @@
+begin;
+set local track_functions='all';
+do $test$ declare a uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); m uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); 
+begin
+insert into auth.users(id,email,email_confirmed_at) values(a,a||'@example.invalid',now()),(r,r||'@example.invalid',now()),(m,m||'@example.invalid',now());
+insert into public.admin_members(user_id) values(a);
+insert into public.businesses(id,owner_id,name,description,category_id,area_id,public_phone,contact_consent,status) values(b,m,'نشاط اختبار','وصف اختبار معزول','shops','n1','01012345678',true,'approved');
+perform set_config('request.jwt.claim.sub',r::text,true);
+if not public.submit_business_rating(b,4,'خدمة جيدة جدا') then raise exception 'rating setup failed';end if;
+begin perform public.admin_accounts('',0);raise exception 'resident admin list allowed';exception when insufficient_privilege then null;end;
+begin perform public.business_rating_feedback(b,0);raise exception 'resident feedback allowed';exception when insufficient_privilege then null;end;
+perform set_config('request.jwt.claim.sub',m::text,true);
+if not exists(select 1 from public.business_rating_feedback(b,0) where business_id=b and stars=4 and reason='خدمة جيدة جدا') then raise exception 'owner feedback missing';end if;
+if not public.submit_verification(b,'public_contact','بيانات توثيق اختبار معزول',0) then raise exception 'verification setup failed';end if;
+perform set_config('request.jwt.claim.sub',a::text,true);
+if not exists(select 1 from public.admin_accounts(r::text,0) where user_id=r and confirmed) then raise exception 'admin lookup failed';end if;
+if not exists(select 1 from public.business_rating_feedback(b,0) where business_id=b and stars=4) then raise exception 'admin feedback missing';end if;
+update public.business_verifications set status='approved' where business_id=b;
+if (select status from public.business_verifications where business_id=b)<>'approved' then raise exception 'valid verification not approved';end if;
+end $test$;
+select schemaname||'.'||funcname as name,calls from pg_stat_xact_user_functions where calls>0 and schemaname in ('public','nargis_private','nargis_rating_internal') order by name;
+rollback;

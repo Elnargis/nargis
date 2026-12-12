@@ -1,0 +1,87 @@
+name: Nargis named domains deployed smoke
+on:
+  push:
+    branches: [work/nargis-product-stability-v1]
+    paths: ['.github/workflows/nargis-named-domain-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      STAGING_API: https://tvjghotcgsdzafnkeudn.supabase.co
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Check exact domains and role isolation
+        run: |
+          set -euo pipefail
+          for pair in 'resident elnargis' 'business nargis-business' 'control nargis-admin'; do
+            read -r role host <<< "$pair"
+            base="https://$host.pages.dev"
+            for entry in '' index.html business.html control.html; do
+              curl -fsSL --retry 2 --max-time 30 "$base/$entry" -o /tmp/nargis-entry.html
+              grep -q "data-app-role=\"$role\"" /tmp/nargis-entry.html
+              echo "PASS $base/$entry role=$role"
+            done
+            for asset in backend.js legacy-runtime.js; do
+              curl -fsSL "$base/$asset" -o /tmp/nargis-asset.js
+              grep -q 'tvjghotcgsdzafnkeudn.supabase.co' /tmp/nargis-asset.js
+              ! grep -Eq 'bgvexegmjzzwjnovikqx.supabase.co|aaaaaaaaaaaaaaaaaaaa.supabase.co|sb_secret_' /tmp/nargis-asset.js
+            done
+            echo "PASS $base backend isolation"
+          done
+      - name: Actual mobile browser smoke with real rejected sign-in
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-smoke --no-save playwright@1.56.1
+          export NODE_PATH=/tmp/nargis-smoke/node_modules
+          /tmp/nargis-smoke/node_modules/.bin/playwright install chromium
+          node <<'NODE'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          const origins={resident:'https://elnargis.pages.dev',business:'https://nargis-business.pages.dev',control:'https://nargis-admin.pages.dev'};
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              for(const [role,base] of Object.entries(origins)){
+                const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+                const page=await context.newPage(),errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                // Real public reads and a single negative password-grant request only.
+                // No signup, emails, DB mutations, or production credentials.
+                await context.route('**/*',route=>{
+                  const req=route.request(),u=new URL(req.url()),m=req.method();
+                  const safeRead=['GET','HEAD','OPTIONS'].includes(m)&&(u.origin===base||u.origin===process.env.STAGING_API);
+                  const safeLogin=m==='POST'&&u.origin===process.env.STAGING_API&&u.pathname==='/auth/v1/token'&&u.searchParams.get('grant_type')==='password'&&req.postDataJSON()?.email==='qa-nargis-nonexistent@example.invalid';
+                  return safeRead||safeLogin?route.continue():route.abort();
+                });
+                const response=await page.goto(base+'/',{waitUntil:'domcontentloaded'});
+                assert.ok(response?.ok(),role);
+                await page.locator('#boot-splash').waitFor({state:'detached',timeout:30000});
+                assert.equal(await page.locator('body').getAttribute('data-app-role'),role);
+                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'overflow '+role);
+                await page.goto(base+'/#account');
+                await page.locator('#auth-form input[name=email]').waitFor({timeout:20000});
+                assert.equal(await page.locator('#auth-form input[name=phone]').count(),0);
+                await page.locator('#auth-form input[name=email]').fill('qa-nargis-nonexistent@example.invalid');
+                await page.locator('#auth-form input[name=password]').fill('InvalidFixturePassword123!');
+                const authResponse=page.waitForResponse(r=>r.url().startsWith(process.env.STAGING_API+'/auth/v1/token')&&r.request().method()==='POST');
+                await page.locator('#auth-form button[value=signin]').click();
+                const r=await authResponse;
+                assert.ok([400,401].includes(r.status()),'unexpected auth response '+r.status());
+                const body=await r.json();
+                assert.ok(['invalid_credentials','email_not_confirmed'].includes(body.error_code||body.code)||/invalid login credentials/i.test(body.msg||body.message||''),'unexpected rejection');
+                await page.waitForFunction(()=>document.querySelector('#auth-status')?.textContent.includes('البريد'));
+                await page.locator('a[href="#recover"]').click();
+                await page.locator('#recover-form input[name=email]').waitFor();
+                assert.equal(await page.locator('#phone-recovery-form').count(),0);
+                assert.deepEqual(errors,[],'page errors '+role);
+                console.log('PASS '+role+' actual root, email form, real negative password grant '+r.status()+', email recovery form');
+                await context.close();
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          NODE

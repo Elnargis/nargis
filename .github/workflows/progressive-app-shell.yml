@@ -1,0 +1,65 @@
+name: NARGIS Progressive App Shell
+on:
+  push:
+    branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2, work/nargis-resident-hardening-v1, integration/nargis-quality-v1]
+    paths:
+      - '.github/workflows/progressive-app-shell.yml'
+      - 'src/**'
+      - 'index.html'
+      - 'business.html'
+      - 'control.html'
+      - 'startup.js'
+      - 'backend.js'
+      - 'reference-ui.js'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+  pull_request:
+    branches: [work/nargis-performance-repair-v1, work/nargis-performance-fix-v2, main]
+    paths:
+      - '.github/workflows/progressive-app-shell.yml'
+      - 'src/**'
+      - 'index.html'
+      - 'business.html'
+      - 'control.html'
+      - 'startup.js'
+      - 'backend.js'
+      - 'reference-ui.js'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+permissions:
+  contents: read
+jobs:
+  build-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build against isolated staging-shaped configuration (no credentials)
+        env:
+          NARGIS_PHONE_STAGING: '1'
+          NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+          NARGIS_PHONE_STAGING_KEY: sb_publishable_CI_ONLY_NOT_A_REAL_KEY_000000
+        run: npm run build
+      - run: npm test
+      - name: Install isolated browser test runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install chromium
+      - name: Measure shell and legacy readiness in Chromium for all roles
+        run: node tests/browser/progressive-app-shell.browser.cjs
+      - name: Verify resident data recovery and business startup in Chromium
+        run: node tests/browser/data-loading.browser.cjs
+      - name: Profile role CSS usage and admin data startup in Chromium
+        run: node tests/browser/role-performance.browser.cjs

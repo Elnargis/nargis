@@ -1,0 +1,25 @@
+name: Nargis V10 push published acceptance
+on:
+  push:
+    branches: [work/nargis-v10-favorites]
+    paths: ['.github/workflows/nargis-v10-push-live.yml','scripts/v10-push-live-acceptance.cjs']
+permissions:
+  contents: read
+jobs:
+  live-read-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: staging-payload-push-2db7dec3ff01
+          path: payload
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm install --prefix /tmp/nargis-hash --no-save @noble/hashes@1.8.0
+      - run: NODE_PATH=/tmp/nargis-hash/node_modules node scripts/v10-push-live-acceptance.cjs

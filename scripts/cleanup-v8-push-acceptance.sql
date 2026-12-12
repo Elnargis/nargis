@@ -1,0 +1,20 @@
+do $test$ declare s uuid; t uuid; j record; begin
+ select id into strict s from nargis_growth_private.push_subscriptions_v1 where endpoint='https://fcm.googleapis.com/isolated-1';
+ insert into nargis_growth_private.push_jobs_v1(subscription_id,source_key) values(s,'old-send');
+ select * into strict j from public.push_worker_claim_v1(1);
+ if j.endpoint<>'https://fcm.googleapis.com/isolated-1' then raise exception 'wrong fixture';end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+ perform pg_sleep(0.01);
+ perform nargis_growth_private.push_register_v1('resident',j.endpoint,repeat('c',87),repeat('d',22),true);
+ if not public.push_worker_finish_v1(j.job_id,j.lease_token,410) then raise exception 'completion not acknowledged';end if;
+ if not exists(select 1 from nargis_growth_private.push_subscriptions_v1 where id=s and p256dh=repeat('c',87)) then raise exception 'stale response deleted refreshed subscription';end if;
+ if not exists(select 1 from nargis_growth_private.push_jobs_v1 where id=j.job_id and state='dead') then raise exception 'old job not retired';end if;
+ if public.push_worker_finish_v1(j.job_id,j.lease_token,410) then raise exception 'duplicate finish accepted';end if;
+ select id into strict t from nargis_growth_private.push_subscriptions_v1 where endpoint='https://fcm.googleapis.com/isolated-2';
+ insert into nargis_growth_private.push_jobs_v1(subscription_id,source_key) values(t,'unchanged-send');
+ select * into strict j from public.push_worker_claim_v1(1);
+ if public.push_worker_finish_v1(j.job_id,gen_random_uuid(),410) then raise exception 'wrong lease accepted';end if;
+ if not public.push_worker_finish_v1(j.job_id,j.lease_token,410) then raise exception 'valid finish rejected';end if;
+ if exists(select 1 from nargis_growth_private.push_subscriptions_v1 where id=t) then raise exception 'expired unchanged endpoint not deleted';end if;
+end $test$;
+select 'PASS V8 stale 410 preserves refreshed subscription, unchanged endpoint removed, duplicate/wrong lease rejected' as result;

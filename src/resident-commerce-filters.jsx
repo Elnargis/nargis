@@ -1,0 +1,19 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+export function ResidentCommerceFilters({Icon,CommerceCategoryArt,homeCategories,cat,sort,filters,specialties,taxonomyState,retry,onApply}){
+ const dialog=useRef(null),trigger=useRef(null);
+ const [open,setOpen]=useState(false),[draft,setDraft]=useState(cat),[order,setOrder]=useState(sort),[more,setMore]=useState(false),[query,setQuery]=useState('');
+ const primary=homeCategories.map(([id,label,art])=>({id,name:label,art})).filter(x=>filters.some(([id])=>id===x.id));
+ const norm=x=>String(x||'').normalize('NFKD').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').toLowerCase().trim();
+ const chosen=specialties.find(x=>x.id===cat)?.name||filters.find(x=>x[0]===cat)?.[1]||'';
+ const extras=[...filters.filter(([id])=>!primary.some(x=>x.id===id)).map(([id,name])=>({id,name})),...specialties].filter(x=>!query||norm(x.name).includes(norm(query)));
+ const close=()=>setOpen(false);
+ useEffect(()=>{const d=dialog.current;if(!d)return;if(open&&!d.open)d.showModal();else if(!open&&d.open){d.close();trigger.current?.focus()}},[open]);
+ return <div className="commerce-filter"><button ref={trigger} type="button" className="ux-specialty-trigger commerce-filter-trigger" aria-label="تصفية النتائج" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setDraft(cat);setOrder(sort);setMore(false);setQuery('');setOpen(true)}}><span><Icon name="filter" size={19}/> تصفية{chosen?' · '+chosen:''}</span><span aria-hidden="true">⌄</span></button>
+ <dialog ref={dialog} className="ux-specialty-sheet commerce-filter-sheet" aria-label="تصفية النتائج" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}><div className="commerce-filter-body">
+ <div className="commerce-sheet-handle" aria-hidden="true"/><header className="ux-specialty-head"><div><h2>تصفية النتائج</h2><p>اختار اللي يناسبك</p></div><button type="button" className="ux-sheet-close" aria-label="إغلاق" onClick={close}>×</button></header>
+ <h3>التصنيف</h3><div className="commerce-filter-grid"><button type="button" aria-pressed={!draft} onClick={()=>setDraft('')}><span className="commerce-filter-art"><Icon name="check" size={25}/></span>الكل</button>{primary.map((x,i)=><button key={x.id} type="button" className={'commerce-tone-'+i} aria-pressed={draft===x.id} onClick={()=>setDraft(x.id)}><CommerceCategoryArt id={x.id}/><span>{x.name}</span></button>)}<button type="button" onClick={()=>setMore(x=>!x)} aria-expanded={more}><Icon name="list" size={25}/> تخصص آخر</button></div>
+ {more&&<div className="commerce-more"><label className="ux-specialty-search"><Icon name="search" size={20}/><input type="search" aria-label="بحث التخصصات" placeholder="ابحث عن تخصص" maxLength={80} value={query} onChange={e=>setQuery(e.target.value)}/></label>{taxonomyState==='error'&&<button type="button" onClick={retry}>إعادة تحميل التخصصات</button>}<div className="ux-specialty-options">{extras.map(x=><button type="button" key={x.id} aria-pressed={draft===x.id} onClick={()=>{setDraft(x.id);setMore(false)}}>{x.name}</button>)}{!extras.length&&<p role="status">مفيش تخصص مطابق، جرّب كلمة تانية.</p>}</div></div>}
+ <h3>الترتيب</h3><div className="commerce-sort" role="radiogroup" aria-label="ترتيب النتائج">{[['auto','الترتيب التلقائي'],['latest','الأحدث']].map(([id,label])=><label key={id}><input type="radio" name="commerce-order" checked={order===id} onChange={()=>setOrder(id)}/><span>{label}</span></label>)}</div>
+ <div className="commerce-filter-actions"><button type="button" className="btn" onClick={()=>{onApply(draft,order);close()}}>تطبيق الفلاتر</button><button type="button" className="commerce-reset" onClick={()=>{setDraft('');setOrder('auto');setMore(false);setQuery('')}}>إعادة تعيين</button></div></div></dialog></div>;
+}

@@ -1,0 +1,24 @@
+begin;
+do $test$ declare a uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); m uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); s uuid; i integer;
+begin
+insert into auth.users(id,email,email_confirmed_at) values(a,a||'@example.invalid',now()),(r,r||'@example.invalid',now()),(m,m||'@example.invalid',now());
+begin insert into auth.users(id,phone) values(gen_random_uuid(),'201000000000');raise exception 'phone identity allowed';exception when check_violation then if sqlerrm<>'Email identity required; phone Auth is disabled' then raise;end if;end;
+insert into public.admin_members(user_id) values(a);
+select id into s from public.business_subcategories where category_id<>'shops' and enabled limit 1;
+if s is null then raise exception 'no specialty fixture';end if;
+begin insert into public.businesses(id,owner_id,name,description,category_id,area_id,public_phone,contact_consent,subcategory_id) values(b,m,'نشاط اختبار','وصف اختبار معزول','shops','n1','01012345678',true,s);raise exception 'foreign specialty allowed';exception when check_violation then if sqlerrm<>'inactive specialty' then raise;end if;end;
+insert into public.businesses(id,owner_id,name,description,category_id,area_id,public_phone,contact_consent,status) values(b,m,'نشاط اختبار','وصف اختبار معزول','shops','n1','01012345678',true,'approved');
+insert into public.business_verifications(business_id) values(b);
+perform set_config('request.jwt.claim.sub',a::text,true);
+begin update public.business_verifications set status='approved' where business_id=b;raise exception 'verification without evidence allowed';exception when check_violation then if sqlerrm<>'verification details required' then raise;end if;end;
+insert into public.community_posts(id,author_id,kind,area_id,title,description) values(t,r,'request','n1','طلب اختبار','وصف طلب اختبار');
+update public.community_posts set expires_at=now()-interval '1 second' where id=t;
+begin update public.community_posts set status='approved' where id=t;raise exception 'expired post approved';exception when check_violation then if sqlerrm<>'post must be renewed before approval' then raise;end if;end;
+perform set_config('request.jwt.claim.sub',r::text,true);
+begin insert into public.community_posts(author_id,kind,area_id,title,description,contact_phone,contact_consent) values(r,'lost','n1','مفقود اختبار','وصف اختبار معزول','01012345678',false);raise exception 'phone without consent accepted';exception when check_violation then if sqlerrm<>'public phone consent required' then raise;end if;end;
+for i in 1..12 loop insert into public.community_posts(author_id,kind,area_id,title,description) values(r,'request','n1','طلب اختبار '||i,'وصف اختبار معزول');end loop;
+begin insert into public.community_posts(author_id,kind,area_id,title,description) values(r,'request','n1','طلب زائد','وصف اختبار معزول');raise exception 'quota exceeded without rejection';exception when check_violation then if sqlerrm<>'daily write limit exceeded' then raise;end if;end;
+if (select used from nargis_private.daily_write_limits where user_id=r and scope='community_posts' and day=(now() at time zone 'Africa/Cairo')::date)<>12 then raise exception 'quota counter wrong';end if;
+end $test$;
+rollback;
+select 'V2 trigger safeguards passed; rollback completed' result;

@@ -1,0 +1,73 @@
+name: Nargis V10 release package
+on:
+  push:
+    branches: [work/nargis-v10]
+    paths: ['.github/workflows/nargis-v10-package.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    env:
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
+      NARGIS_PHONE_STAGING_KEY: sb_publishable_1MDK1fz0-JC3Zf0gwVlL6A_PfVTH2Q4
+      ACCEPTED_SHA: 14e81e50bc3af2c8452e10363ff2f4ce6f4d5b8a
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 14e81e50bc3af2c8452e10363ff2f4ce6f4d5b8a
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Build exactly the accepted source and check backend isolation
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$ACCEPTED_SHA"
+          test "$GITHUB_REPOSITORY" = abdelrahmanalaaegy/nargis
+          test ! -e supabase/functions/nargis-phone-recovery/handler.mjs
+          if git grep -n -E 'recoveryHandler|nargis-phone-recovery/handler\.mjs' -- src backend.js supabase/functions; then exit 1; fi
+          npm ci
+          npm run build
+          node --check dist/legacy-runtime.js
+          node --check dist/sw.js
+          for f in dist/legacy-runtime.js dist/_headers; do
+            grep -q 'tvjghotcgsdzafnkeudn.supabase.co' "$f"
+            ! grep -Eq 'bgvexegmjzzwjnovikqx.supabase.co|aaaaaaaaaaaaaaaaaaaa.supabase.co|sb_secret_' "$f"
+          done
+          for entry in index business control; do test -s "dist/$entry.html"; done
+          node scripts/cleanup-v4-build-size.cjs
+          node scripts/cleanup-v5-runtime-guard.cjs
+          node scripts/cleanup-v6-split-guard.cjs
+          node scripts/cleanup-v7-role-guard.cjs
+          node --check dist/legacy-business.js && node --check dist/legacy-control.js
+      - name: Save isolated build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nargis-v10-dist
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Prepare scoped static transfer only (no deployment)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/nargis-upload --no-save @noble/hashes@1.8.0
+          export NODE_PATH=/tmp/nargis-upload/node_modules
+          payload=$(mktemp -d)
+          node scripts/pages-preview-payload.cjs dist "$payload" "$ACCEPTED_SHA"
+          branch="staging-payload-cleanup-${ACCEPTED_SHA:0:12}"
+          git -C "$payload" init -b "$branch"
+          git -C "$payload" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$payload" config user.name "github-actions[bot]"
+          git -C "$payload" add .
+          git -C "$payload" commit -qm "V10 public static transfer for $ACCEPTED_SHA"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -C "$payload" -c "http.extraHeader=Authorization: Basic $auth" push "https://github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          echo "PAYLOAD_BRANCH=$branch"

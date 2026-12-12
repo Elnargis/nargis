@@ -1,0 +1,13 @@
+drop index if exists nargis_ads_private.ad_event_rate_v2_campaign_id_fk_v2_idx;
+drop index if exists nargis_ads_private.ad_event_rate_v2_placement_id_fk_v2_idx;
+drop index if exists nargis_ads_private.event_receipts_v1_campaign_id_fk_v2_idx;
+drop index if exists nargis_ads_private.event_receipts_v1_placement_id_fk_v2_idx;
+drop index if exists nargis_growth_private.notice_images_v2_owner_id_fk_v2_idx;
+drop index if exists nargis_growth_private.push_jobs_v1_notice_id_fk_v2_idx;
+drop index if exists nargis_private.admin_access_requests_v5_decided_by_fk_v2_idx;
+drop index if exists public.ad_daily_stats_v1_placement_id_fk_v2_idx;
+drop index if exists public.ad_requests_v1_business_id_fk_v2_idx;
+drop index if exists public.ad_requests_v1_package_id_fk_v2_idx;
+drop index if exists public.smart_broadcasts_v1_category_id_fk_v2_idx;
+drop index if exists public.smart_broadcasts_v1_created_by_fk_v2_idx;
+drop index if exists public.smart_notice_inbox_v1_category_id_fk_v2_idx;

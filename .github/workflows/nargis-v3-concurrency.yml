@@ -1,0 +1,112 @@
+name: Nargis V3 independent database concurrency
+on:
+  push:
+    branches: [work/nargis-oauth-return-recovery]
+    paths: ['.github/workflows/nargis-v3-concurrency.yml','docs/supabase-v3-live-function-snapshot.sql']
+permissions:
+  contents: read
+jobs:
+  concurrent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+          POSTGRES_DB: nargis_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_fixture"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: local_fixture_only
+      PGDATABASE: nargis_fixture
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build minimal isolated fixture schema (never connects to Supabase)
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = 127.0.0.1
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create schema auth;
+          create schema nargis_private;
+          create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+          create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+          create table public.admin_members(user_id uuid primary key);
+          create table nargis_private.owner_invitation(email text);
+          create table nargis_private.account_controls(user_id uuid primary key,suspended boolean not null,reason text,revision bigint,changed_at timestamptz default now());
+          create table nargis_private.account_control_audit(user_id uuid,actor_id uuid,suspended boolean,reason text);
+          create table public.businesses(id uuid primary key,owner_id uuid,status text,paused boolean not null default false);
+          create table nargis_private.business_ratings(business_id uuid,reviewer_id uuid,stars smallint,reason text,updated_at timestamptz default now(),primary key(business_id,reviewer_id));
+          create table public.community_posts(id uuid primary key,author_id uuid,status text,review_revision bigint default 1,closed boolean default false,expires_at timestamptz,kind text);
+          create table public.request_replies(id uuid primary key,post_id uuid,business_id uuid,status text default 'pending',message text,price numeric);
+          create table public.loyalty_programs(id uuid primary key,business_id uuid,status text,target integer);
+          create table public.loyalty_members(id uuid primary key,program_id uuid,balance integer check(balance>=0));
+          create table public.loyalty_events(id uuid primary key default gen_random_uuid(),member_id uuid,action text check(action in ('stamp','redeem')),delta integer);
+          create table public.group_campaigns(id uuid primary key,business_id uuid,status text,ends_at timestamptz,joined_count integer default 0 check(joined_count>=0));
+          create table public.group_members(campaign_id uuid,resident_id uuid,primary key(campaign_id,resident_id));
+          create function public.fixture_bump_revision() returns trigger language plpgsql as $$begin new.review_revision:=old.review_revision+1; return new; end$$;
+          create trigger fixture_revision before update on public.community_posts for each row execute function public.fixture_bump_revision();
+          SQL
+          psql -v ON_ERROR_STOP=1 -f docs/supabase-v3-live-function-snapshot.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create trigger reply_guard before insert or update on public.request_replies for each row execute function nargis_private.guard_reply_window();
+          create trigger loyalty_apply before insert on public.loyalty_events for each row execute function nargis_private.apply_loyalty_event();
+          create trigger group_sync after insert or delete on public.group_members for each row execute function nargis_private.sync_group_count();
+          SQL
+      - name: Prove overlapping transactions using pg_blocking_pids
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, time, uuid
+          def id(): return str(uuid.uuid4())
+          def sql(q):
+              return subprocess.check_output(['psql','-X','-qAt','-v','ON_ERROR_STOP=1','-c',q],text=True).strip()
+          admin,owner,resident,other,biz,post,prog,member,campaign,reply= [id() for _ in range(10)]
+          sql(f"insert into auth.users select x,x||'@example.invalid',now() from unnest(array['{admin}','{owner}','{resident}','{other}']) x;".replace("select x,x||","select x::uuid,x||"))
+          sql(f"insert into public.admin_members values('{admin}');insert into public.businesses values('{biz}','{owner}','approved',false);insert into public.community_posts values('{post}','{resident}','approved',1,false,now()+interval '1 hour','request');insert into public.loyalty_programs values('{prog}','{biz}','approved',2);insert into public.loyalty_members values('{member}','{prog}',2);insert into public.group_campaigns values('{campaign}','{biz}','approved',now()+interval '1 hour',0);")
+          def launch(name,actor,body,hold=False):
+              cmd=f"begin;set local statement_timeout='15s';set local request.jwt.claim.sub='{actor}';{body};"+("select pg_sleep(4);" if hold else "")+"commit;"
+              return subprocess.Popen(['psql','-X','-qAt','-v','ON_ERROR_STOP=1','-c',cmd],env={**os.environ,'PGAPPNAME':name},stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+          def wait_for(q):
+              end=time.monotonic()+8
+              while time.monotonic()<end:
+                  if sql(q)=='t': return
+                  time.sleep(.08)
+              raise AssertionError('No observed overlap: '+q)
+          def race(label,actor1,q1,actor2,q2,expected_error=None):
+              first=launch('v3_first',actor1,q1,True); second=None
+              try:
+                  wait_for("select exists(select 1 from pg_stat_activity where application_name='v3_first' and wait_event='PgSleep')")
+                  second=launch('v3_second',actor2,q2)
+                  wait_for("select exists(select 1 from pg_stat_activity s join pg_stat_activity f on f.application_name='v3_first' where s.application_name='v3_second' and f.pid=any(pg_blocking_pids(s.pid)))")
+                  a,ae=first.communicate(timeout=20); b,be=second.communicate(timeout=20)
+                  assert first.returncode==0,(label,ae)
+                  if expected_error: assert second.returncode!=0 and expected_error in be,(label,b,be)
+                  else: assert second.returncode==0,(label,be)
+                  print('PASS observed concurrent lock wait:',label,flush=True)
+                  return a.strip(),b.strip()
+              finally:
+                  for proc in (first,second):
+                      if proc is not None and proc.poll() is None: proc.kill();proc.communicate()
+          a,b=race('account optimistic revision',admin,f"select nargis_private.set_account_control('{resident}',true,'fixture reason',0)",admin,f"select nargis_private.set_account_control('{resident}',true,'fixture reason',0)")
+          assert a=='t' and b=='f',(a,b)
+          assert sql(f"select revision||':'||suspended::text from nargis_private.account_controls where user_id='{resident}'")=='1:true'
+          assert sql(f"select count(*) from nargis_private.account_control_audit where user_id='{resident}'")=='1'
+          sql(f"delete from nargis_private.account_controls where user_id='{resident}'")
+          race('loyalty double redemption',owner,f"insert into public.loyalty_events(member_id,action) values('{member}','redeem')",owner,f"insert into public.loyalty_events(member_id,action) values('{member}','redeem')",'insufficient stamps')
+          assert sql(f"select balance from public.loyalty_members where id='{member}'")=='0'
+          assert sql('select count(*) from public.loyalty_events')=='1'
+          race('group counter concurrent distinct joins',resident,f"insert into public.group_members values('{campaign}','{resident}')",other,f"insert into public.group_members values('{campaign}','{other}')")
+          assert sql(f"select joined_count from public.group_campaigns where id='{campaign}'")=='2'
+          race('post close versus reply',resident,f"select nargis_private.change_post_lifecycle('{post}','close',1)",owner,f"insert into public.request_replies values('{reply}','{post}','{biz}','pending','test',null)",'request no longer active')
+          assert sql('select count(*) from public.request_replies')=='0'
+          race('account suspension versus rating',admin,f"select nargis_private.set_account_control('{other}',true,'fixture reason',0)",other,f"select nargis_private.submit_business_rating('{biz}',5,'great service')",'account actions suspended')
+          assert sql('select count(*) from nargis_private.business_ratings')=='0'
+          print('PASS 5/5 independent connection races; exact staging function definitions, reduced local fixture schema')
+          PY

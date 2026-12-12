@@ -1,0 +1,26 @@
+{
+  "name": "النرجس بيزنس",
+  "short_name": "بيزنس",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./business.html",
+  "start_url": "./business.html#mine",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FF6B00",
+  "icons": [
+    {
+      "src": "assets/brand/business-install-v2-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/brand/business-install-v2-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

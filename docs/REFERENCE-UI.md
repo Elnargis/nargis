@@ -1,0 +1,9 @@
+# Reference UI adaptation — Nargis
+
+Source: Elnarges-main.zip/narges-app; Phase 1 and Phase 2 are earlier scaffolds, same brand tokens. Phase 0 describes an independent React/Supabase schema, not the current Nargis database.
+
+Reference tokens: Tajawal 400/500/700/900, brand #2e7461 / #275e50 / #f2f8f6, neutral-50 #fafafa, neutral-900 #171717, max-width 672px, white sticky header and fixed five-link bottom navigation, 16px cards, 12px buttons, 44px touch controls. Source Header, BottomNav, Home, Directory, More, Button, Card, PageContainer inspected.
+
+Adaptation: keep existing backend, authorization, migrations and actions. Header text, icons and layout; search first; five reference quick links; compact directory and category filter chips, two-column mobile grid; reference More list; shared form/button/card styles and PWA shell. The Q&A label leads to the existing resident requests (not a new admin-only FAQ). Emergency leads to existing urgent requests, not a new verified emergency phone directory. Existing region selector, demo labels, merchant preview and additional V1 sections remain intentional differences. Existing account/auth flows, merchant/admin functional markup and schema remain; do not adopt the reference OAuth, business-only-admin writes, ratings or storage architecture. Font loading uses narrow allowlisted Google Fonts domains with offline system fallback. No production deployment or DB changes.
+
+Verification: 15 isolated JS checks passed (navigation, route mappings, demo pagination without remote request, real directory filter/offset wiring, original shell IDs and cache entries), JS and service worker syntax checked. No browser screenshot comparison, font loading verification, real DB integration or pixel-perfect claim. Hosted backup restore still unverified; seven migrations not applied remotely. Further detailed profile, account, merchant/admin screen matching and mobile visual acceptance required.
