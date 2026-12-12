@@ -21,6 +21,13 @@ function useRoleHomeFeed(role,active,ready) {
   });
   const [reload,setReload]=useState(0);
   useEffect(()=>{
+    const key=roleHomeKey(role);
+    const invalidate=()=>{roleHomeCache.delete(key);setReload(x=>x+1)};
+    window.addEventListener('nargis-data-cache-invalidated',invalidate);
+    window.addEventListener('nargis-auth-changed',invalidate);
+    return()=>{window.removeEventListener('nargis-data-cache-invalidated',invalidate);window.removeEventListener('nargis-auth-changed',invalidate)};
+  },[role]);
+  useEffect(()=>{
     if(!active||!ready)return;
     const key=roleHomeKey(role),cached=roleHomeCache.get(key);
     if(typeof window.nargisRoleHomeFeed!=='function'){setFeed({state:'error'});return;}
