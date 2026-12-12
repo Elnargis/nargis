@@ -228,7 +228,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  if(token)await request('/auth/v1/logout?scope=local',{method:'POST',token});
 }
  async function scopedResponse(path,options){const epoch=identityEpoch;try{const result=await request(path,options);if(epoch!==identityEpoch)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');return result}catch(error){if(epoch!==identityEpoch)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');throw error}}
- const publicReadTables=new Set(['app_sections','businesses','areas','categories','business_subcategories','catalog_items','offers','entity_photos']);
+ const publicReadTables=new Set(['app_sections','businesses','areas','categories','business_subcategories','catalog_items','offers','entity_photos','rpc/business_rating_summaries']);
  async function rest(table,params={},options={}){if(!/^(?:rpc\/)?[a-z_][a-z0-9_]*$/.test(table))throw Error('مسار بيانات غير صالح.');const method=options.method||'GET';if(['POST','PATCH','PUT'].includes(method))nargisValidatePublicWrite(table,options.body);const q=new URLSearchParams(params),path='/rest/v1/'+table+'?'+q;if(options.public===true){if(method!=='GET'||!publicReadTables.has(table))throw Error('القراءة العامة غير مسموحة لهذا المسار.');const {public:publicMode,forceRefresh,...requestOptions}=options;return request(path,{...requestOptions,method,skipCache:forceRefresh===true});}const {forceRefresh,...requestOptions}=options;const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,method!=='GET');return scopedResponse(path,{...requestOptions,method,token,skipCache:forceRefresh===true});}
  async function rpc(name,body,options={}){
   if(!/^[a-z_][a-z0-9_]*$/.test(name))throw Error('invalid rpc');
