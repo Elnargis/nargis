@@ -65,7 +65,7 @@ test('critical business and admin feeds avoid auth and membership waterfalls and
  assert.match(hook,/ROLE_HOME_TIMEOUT_MS = 8000/);
  assert.match(hook,/setFeed\(\{state:'error'\}\)/);
  assert.match(backend,/\[NARGIS_REQUEST\]/);
- assert.match(backend,/async function sessionUser\(\{timeoutMs=2600\}=\{\}\)/);
+ assert.match(backend,/async function sessionUser\(\{timeoutMs=2600,diagnosticScope\}=\{\}\)/);
  assert.match(backend,/timeoutMs,noRetry/);
 });
 
