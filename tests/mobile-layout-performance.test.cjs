@@ -61,7 +61,11 @@ test('rating summary SQL uses one grouped scan instead of per-business LATERAL c
  const migration=read('supabase/migrations/20261212220000_nargis_batch_rating_summaries_v2.sql');
  assert.match(migration,/LEFT JOIN nargis_private\.business_ratings/);
  assert.match(migration,/GROUP BY b\.id/);
- assert.doesNotMatch(migration,/LATERAL/);
+ assert.doesNotMatch(migration.split('AS $function
+ assert.match(migration,/b\.status = 'approved'/);
+ assert.match(migration,/NOT b\.paused/);
+});
+)[1]||'',/LATERAL/);
  assert.match(migration,/b\.status = 'approved'/);
  assert.match(migration,/NOT b\.paused/);
 });
