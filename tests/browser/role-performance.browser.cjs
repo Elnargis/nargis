@@ -191,6 +191,7 @@ async function inspectRole(browser, role, path) {
        for(let visit=0;visit<20;visit++){
          const started=Date.now();
          await page.evaluate(()=>{location.hash='#account'});
+         await page.waitForSelector('.control-live-total',{state:'detached',timeout:1000});
          await sleep(60);
          await page.evaluate(()=>{location.hash='#admin-center'});
          await page.waitForSelector('.control-live-total',{timeout:1500});
