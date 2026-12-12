@@ -2,7 +2,7 @@ name: Nargis quality feedback isolated acceptance
 on:
   push:
     branches: [integration/nargis-quality-v1]
-    paths: ['.github/workflows/nargis-quality-feedback.yml','supabase/v5/008_quality_feedback.sql','scripts/v10-quality-feedback-integration.sql','backend.js','src/ratings.jsx','src/rating-feedback.jsx','src/main.jsx','src/commerce-v4.css','tests/private-ratings.test.cjs']
+    paths: ['.github/workflows/nargis-quality-feedback.yml','supabase/v5/008_quality_feedback.sql','scripts/v10-quality-feedback-integration.sql','backend.js','src/ratings.jsx','src/rating-feedback.jsx','src/main.jsx','src/business-home-workspace.jsx','src/control-routes.jsx','src/commerce-v4.css','tests/private-ratings.test.cjs']
 permissions:
   contents: read
   actions: read

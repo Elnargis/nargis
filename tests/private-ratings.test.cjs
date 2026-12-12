@@ -29,6 +29,8 @@ test('rating UI collects reason but displays aggregate only in public cards',()=
  assert.match(ratings,/PublicRatingComments/);
  assert.match(ratings,/window.nargisSubmitRating\(business.id,stars,reason.trim\(\)\)/);
  assert.match(feedback,/window.nargisRatingFeedback\(id,page\*25\)/);
+ assert.match(feedback,/result\.rows\.length===25/);
+ assert.match(sql,/limit 25 offset/);
  assert.match(ratings,/RatingStars rating=/);
  const publicPanel=ratings.slice(ratings.indexOf('export function RatingPanel'));
  assert.doesNotMatch(publicPanel,/row\.reason/);
