@@ -11,6 +11,10 @@ test('every network attempt records timing, status and the server error message'
   assert.match(source, /errorMessage:data\?\.message/);
   assert.match(source, /errorMessage:error\?\.message/);
   assert.match(source, /__NARGIS_REQUEST_DIAGNOSTICS__/);
+  assert.match(source, /scope:diagnosticScope\|\|null/);
+  assert.match(read('reference-ui.js'), /diagnosticScope:'admin-review'/);
+  assert.match(read('reference-ui.js'), /diagnosticScope:'notification-center'/);
+  assert.match(read('reference-ui.js'), /diagnosticScope:'smart-ads-center'/);
 });
 
 test('read-only admin RPCs are retryable, bounded and memoized', () => {
