@@ -51,6 +51,7 @@ declare
  v_day date:=timezone('Africa/Cairo',now())::date;
  v_topic text;
  v_added integer;
+ v_recorded boolean:=false;
 begin
  if v_user is null or p_source_id is null or p_source_kind is null or p_source_kind not in ('business','catalog_item','offer')
   or p_topics is null or cardinality(p_topics) not between 1 and 3
@@ -87,6 +88,7 @@ begin
   values(v_user,v_day,v_topic,p_source_kind,p_source_id) on conflict do nothing;
   get diagnostics v_added=row_count;
   if v_added=1 then
+   v_recorded:=true;
    insert into nargis_growth_private.personal_search_signals_v1(user_id,area_id,topic,source_kind,source_id,last_interacted_at,interactions)
    values(v_user,v_area,v_topic,p_source_kind,p_source_id,now(),1)
    on conflict(user_id,topic,source_kind,source_id) do update
@@ -102,8 +104,8 @@ begin
   select id from nargis_growth_private.personal_search_signals_v1
   where user_id=v_user order by last_interacted_at desc,id desc offset 60
  );
- return true;
-end $$;
+ return v_recorded;
+end $;
 revoke all on function nargis_growth_private.record_personal_search_interest_v1(text[],text,uuid) from public,anon,authenticated;
 
 create function public.record_personal_search_interest_v1(p_topics text[],p_source_kind text,p_source_id uuid)
