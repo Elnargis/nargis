@@ -47,7 +47,7 @@ async function makeBrowser() {
 }
 
 async function residentRecovery(browser) {
-  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
   await context.addInitScript(() => {
     localStorage.setItem('nargis-demo', 'false');
     localStorage.setItem('nargis-session-v2', JSON.stringify({
@@ -58,6 +58,9 @@ async function residentRecovery(browser) {
     }));
   });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
   const scenario = { failSections: 0, failBusinesses: 0 };
   const pageErrors = [];
   const browserLogs = [];
@@ -151,6 +154,8 @@ async function residentRecovery(browser) {
     // refreshing the expired session while public catalog reads continue independently.
     const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false));
     await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    const residentContentMs = await page.evaluate(() => Number(performance.now().toFixed(1)));
+    assert.ok(residentContentMs < 3000, 'resident primary business cards must render within 3 seconds on simulated 4G: ' + residentContentMs);
     await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { state: 'attached', timeout: 10000 });
     const ratingCardHeightBefore = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
     try {
@@ -163,7 +168,7 @@ async function residentRecovery(browser) {
     const ratingCardHeightAfter = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
     assert.ok(Math.abs(ratingCardHeightAfter - ratingCardHeightBefore) <= 1, 'resident card height must not shift when delayed rating summaries appear: ' + ratingCardHeightBefore + ' -> ' + ratingCardHeightAfter);
     assert.ok(observed.ratingRequestFinishedAt >= observed.ratingRequestStartedAt && observed.ratingRequestStartedAt > 0, 'rating summary request must be delayed and measured');
-    process.stdout.write('RATING LAYOUT ' + JSON.stringify({ before: ratingCardHeightBefore, after: ratingCardHeightAfter, delta: ratingCardHeightAfter - ratingCardHeightBefore, requestMs: observed.ratingRequestFinishedAt - observed.ratingRequestStartedAt }) + '\\n');
+    process.stdout.write('RATING LAYOUT ' + JSON.stringify({ residentContentMs, before: ratingCardHeightBefore, after: ratingCardHeightAfter, delta: ratingCardHeightAfter - ratingCardHeightBefore, requestMs: observed.ratingRequestFinishedAt - observed.ratingRequestStartedAt }) + '\\n');
     await page.waitForFunction(() => document.querySelectorAll('.resident-category-grid button').length > 0, null, { timeout: 10000 });
 
     assert.ok(observed.publicReads.some(x => x.table === 'app_sections'), 'public sections GET should succeed with expired session');
