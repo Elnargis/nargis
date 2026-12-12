@@ -60,13 +60,14 @@ insert into public.notice_preferences_v2(user_id,app_role,marketing_enabled,cate
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
 insert into public.businesses(name,description,category_id,area_id,public_phone,contact_consent)
  values('نشاط اختبار الإشعارات','نشاط منشور لاختبار وجهة الإشعار','shops','n1','01012345678',true);
-update public.businesses set status='approved' where owner_id='10000000-0000-4000-8000-000000000002';
+update public.businesses set status='approved',paused=false where owner_id='10000000-0000-4000-8000-000000000002';
 insert into public.catalog_items(business_id,kind,name,description,price)
  select id,'product','منتج اختبار الوجهة','وصف منتج اختبار الوجهة',10 from public.businesses where owner_id='10000000-0000-4000-8000-000000000002';
-update public.catalog_items set status='approved' where business_id in (select id from public.businesses where owner_id='10000000-0000-4000-8000-000000000002');
+update public.catalog_items set status='approved',available=true where business_id in (select id from public.businesses where owner_id='10000000-0000-4000-8000-000000000002');
 insert into public.offers(business_id,title,description,price,old_price,starts_at,ends_at)
  select id,'عرض اختبار الوجهة','وصف عرض اختبار الوجهة',5,10,now()-interval '1 minute',now()+interval '2 days' from public.businesses where owner_id='10000000-0000-4000-8000-000000000002';
-update public.offers set status='approved' where business_id in (select id from public.businesses where owner_id='10000000-0000-4000-8000-000000000002');
+update public.offers set status='approved',starts_at=now()-interval '1 day',ends_at=now()+interval '30 days' where business_id in (select id from public.businesses where owner_id='10000000-0000-4000-8000-000000000002');
+do $begin if not exists(select 1 from public.offers o join public.businesses b on b.id=o.business_id where o.status='approved' and b.status='approved' and not b.paused and o.starts_at<=now() and o.ends_at>now()+interval '1 hour') then raise exception 'offer fixture is not currently published';end if;end $;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',false);
 insert into public.community_posts(kind,area_id,title,description)
  values('request','n1','منشور اختبار الوجهة','وصف منشور اختبار الوجهة');
