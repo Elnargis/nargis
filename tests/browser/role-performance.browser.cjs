@@ -47,6 +47,7 @@ async function inspectRole(browser, role, path) {
             return result;
           }
           if (roleName !== 'control') return value(roleName);
+          window.__adminFeedCalls = (window.__adminFeedCalls || 0) + 1;
           window.__adminFeedStartedAt = performance.now();
           await new Promise(resolve => setTimeout(resolve, 350));
           const result = {
@@ -186,6 +187,22 @@ async function inspectRole(browser, role, path) {
       assert.ok(adminData.feedToDataVisibleMs >= 300, 'admin data timing must include the controlled 350ms feed delay');
       assert.ok(adminData.feedToDataVisibleMs < 5000, 'admin data should render promptly');
       assert.ok(adminData.pageLoadToDataVisibleMs < 3000, 'admin primary data must render within 3 seconds on simulated 4G: ' + adminData.pageLoadToDataVisibleMs);
+       const repeatedOpenTimes=[];
+       for(let visit=0;visit<20;visit++){
+         const started=Date.now();
+         await page.evaluate(()=>{location.hash='#account'});
+         await sleep(60);
+         await page.evaluate(()=>{location.hash='#admin-center'});
+         await page.waitForSelector('.control-live-total',{timeout:1500});
+         repeatedOpenTimes.push(Date.now()-started);
+       }
+       const repeatedOpen=await page.evaluate(()=>({feedCalls:window.__adminFeedCalls||0,total:document.querySelector('.control-live-total b')?.textContent||null,queueCards:document.querySelectorAll('.control-queue-grid .control-queue').length}));
+       assert.equal(repeatedOpen.feedCalls,1,'20 admin returns within cache TTL must reuse the same completed feed');
+       assert.equal(repeatedOpen.total,'٤','cached admin summary remains available after every return');
+       assert.equal(repeatedOpen.queueCards,10,'cached moderation queue remains complete after every return');
+       assert.ok(Math.max(...repeatedOpenTimes)<1500,'each cached return must avoid a second data wait: '+JSON.stringify(repeatedOpenTimes));
+       adminData.repeatedOpenMaxMs=Math.max(...repeatedOpenTimes);
+       adminData.repeatedOpenFeedCalls=repeatedOpen.feedCalls;
     }
 
     await sleep(150);
