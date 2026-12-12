@@ -10,7 +10,8 @@ test('resident, business and admin HTML reveal the React root independently of l
   for (const file of ['index.html', 'business.html', 'control.html']) {
     const html = read(file);
     assert.ok(html.includes('body[data-react-shell-ready] #root{visibility:visible!important}'), file);
-    assert.ok(html.includes('html body[data-react-shell-ready][data-booting] #boot-splash:not([data-failed]),html body[data-react-shell-ready][data-booting] #boot-resume:not([data-failed])'), file);
+    assert.ok(html.includes('html[data-launch=intro] body[data-booting] #boot-splash{display:grid}'), file);
+    assert.equal(html.includes('#boot-splash:not([data-failed]){display:none!important}'), false, file+' must not hide the branded splash when React mounts');
     assert.ok(html.includes('body[data-booting] #root,body[data-booting] #main{visibility:hidden!important}'), file);
   }
 });
