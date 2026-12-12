@@ -501,11 +501,14 @@ window.nargisGrowthCreative=async function(id){
 window.nargisBroadcastRead=async function(){
   return nargisAdminReadCachedV1('broadcast-admin',async()=>{
    const user=await api.sessionUser({timeoutMs:2400});if(!user)return {state:'signed-out'};
-   const [permissionResult,categoryResult,historyResult]=await Promise.allSettled([
+   const [membershipResult,permissionResult,categoryResult,historyResult]=await Promise.allSettled([
+    api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400}),
     api.rpc('notice_permissions_read_v2',{},{timeoutMs:2400}),
     api.rest('categories',{select:'id,name',business_enabled:'eq.true',order:'name.asc'},{timeoutMs:2400}),
     api.rest('smart_broadcasts_v1',{select:'id,title,body,audience,area,category_id,sound,destination,send_at,recipient_count,created_at,purpose,image_path',order:'created_at.desc,id.asc',limit:'50'},{timeoutMs:2400})
    ]);
+   if(membershipResult.status==='rejected'){const error=membershipResult.reason;if([401,403].includes(error?.status)||error?.code==='42501')return {state:'unauthorized'};throw error;}
+   if(!membershipResult.value?.length)return {state:'unauthorized'};
    if(permissionResult.status==='rejected'){
     const error=permissionResult.reason;
     if([401,403].includes(error?.status)||error?.code==='42501')return {state:'unauthorized'};
