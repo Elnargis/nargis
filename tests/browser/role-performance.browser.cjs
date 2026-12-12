@@ -171,10 +171,14 @@ async function inspectRole(browser, role, path) {
         feedResolvedAt: window.__adminFeedResolvedAt,
         dataVisibleAt: performance.now(),
         visibleTotal: document.querySelector('.control-live-total b')?.textContent || null,
-        visibleQueueCards: document.querySelectorAll('.control-queue-grid .control-queue').length
+        visibleQueueCards: document.querySelectorAll('.control-queue-grid .control-queue').length,
+        openAction: document.querySelector('.control-queue-open')?.textContent?.trim(),
+        openActionWhiteSpace: getComputedStyle(document.querySelector('.control-queue-open')).whiteSpace
       }));
       assert.equal(adminData.visibleTotal, '٤', 'admin summary should render the returned queue total');
       assert.equal(adminData.visibleQueueCards, 10, 'all counted admin moderation queues should render');
+       assert.equal(adminData.openAction, 'فتح القائمة', 'each queue card must expose its open action');
+       assert.equal(adminData.openActionWhiteSpace, 'nowrap', 'the open action must not wrap on mobile');
       assert.ok(adminData.feedStartedAt > 0 && adminData.feedResolvedAt >= adminData.feedStartedAt, 'admin feed timing should be captured');
       adminData.feedToDataVisibleMs = Number((adminData.dataVisibleAt - adminData.feedStartedAt).toFixed(1));
       adminData.pageLoadToDataVisibleMs = Number(adminData.dataVisibleAt.toFixed(1));
