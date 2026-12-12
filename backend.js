@@ -36,9 +36,24 @@ function nargisValidatePublicWrite(table,body){
   for(const field of ['price','old_price'])if(Object.hasOwn(row,field)&&row[field]!=null){const n=row[field];if(typeof n!=='number'||!Number.isFinite(n)||n<0||n>9999999999){const e=new Error('اكتب سعرًا رقميًا صالحًا.');e.code='NARGIS_INVALID_PRICE';throw e;}}
  }
 }
+function nargisRequestCacheKey(identity,path,mode='auth'){return String(identity||'anon')+'|'+String(mode||'auth')+'|'+String(path);}
+function nargisRequestInflightKey(identity,method,path,mode='auth'){return String(identity||'anon')+'|'+String(method||'GET')+'|'+String(mode||'auth')+'|'+String(path);}
+function nargisRpcInflightKey(identity,name,body){return nargisRequestInflightKey(identity,'POST','/rest/v1/rpc/'+String(name)+'|'+JSON.stringify(body??{}));}
+function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','admin_queue_counts','v5_admin_access_status','my_account_control','ad_delivery_load_v2'].includes(name);}
+function nargisRpcMemoTtl(name){return ['my_account_control','v5_admin_access_status','admin_queue_counts'].includes(name)?30000:0;}
+function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false}={}){
+ const safe=method==='GET'||(method==='POST'&&idempotent===true&&String(path).startsWith('/rest/v1/rpc/'));
+ return safe&&attempt===0&&(network||[500,502,503,504].includes(status));
+}
+function nargisClearRequestMaps(cache,inflight,rpcInflight,rpcMemo){cache.clear();inflight.clear();if(rpcInflight)rpcInflight.clear();if(rpcMemo)rpcMemo.clear();}
+function nargisCanStoreRequestCache(identity,currentIdentity,requestEpoch,currentEpoch){return identity===currentIdentity&&requestEpoch===currentEpoch;}
+function nargisShouldInvalidateRequestCaches(path){const target=String(path||'').split('?')[0];return !['/rest/v1/smart_notice_inbox_v1','/rest/v1/rpc/record_smart_ad_v1','/rest/v1/rpc/record_search_interest_v2'].includes(target);}
+function nargisStoreRequestCache(cache,key,value,maxSize=100){cache.set(key,value);while(cache.size>maxSize)cache.delete(cache.keys().next().value);}
+function nargisInFlightRequest(map,key,factory){if(map.has(key))return map.get(key);const promise=Promise.resolve().then(factory);map.set(key,promise);return promise;}
+function nargisRetryDelay(){const delay=300+Math.floor(Math.random()*301);return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
 const api=(()=>{
  const url='https://bgvexegmjzzwjnovikqx.supabase.co',key='sb_publishable_BSDwTgInsTY6Y4vLm6Cm_g_h4esrJkh',sessionKey='nargis-session-v2';
- let session=null,refreshing=null,sessionEpoch=0,identityEpoch=0,recoveryToken=null,authAttempt=0,userCache=null,userLookup=null;
+ let session=null,refreshing=null,sessionEpoch=0,identityEpoch=0,recoveryToken=null,authAttempt=0,userCache=null,userLookup=null,sessionUserVerified=false;
  const userCacheTtlMs=10000;
  // Recovery credentials are kept only in memory; never adopt them as a login session.
  if(typeof location!=='undefined' && typeof history!=='undefined'){
@@ -58,9 +73,60 @@ const api=(()=>{
   }
  }
 try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
- function save(s){const changed=Boolean(session)!==Boolean(s)||session?.user?.id!==s?.user?.id;sessionEpoch++;userCache=null;userLookup=null;if(changed)identityEpoch++;session=s;try{if(s)localStorage.setItem(sessionKey,JSON.stringify(s));else localStorage.removeItem(sessionKey)}catch{}if(changed&&typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-auth-changed'));}
- async function request(path,{method='GET',body,token,prefer}={}){const headers={apikey:key,Accept:'application/json'};if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';if(prefer)headers.Prefer=prefer;let r,raw;try{r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(15000)}:{})});raw=await r.text();}catch(error){const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');e.code=error?.name==='TimeoutError'?'NARGIS_TIMEOUT':'NARGIS_NETWORK';throw e;}let data=null;try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}if(!r.ok){const e=new Error('تعذر إتمام العملية ('+r.status+')');e.status=r.status;e.code=typeof data?.error_code==='string'?data.error_code:typeof data?.code==='string'?data.code:'';if(data?.message==='daily write limit exceeded')e.message='تم بلوغ الحد اليومي للنشر. حاول مرة أخرى غدًا.';throw e}return data;}
- function accept(s){if(!s?.access_token||!s?.refresh_token)return false;save({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+(s.expires_in||3600),user:s.user});return true}
+ function save(s){sessionUserVerified=false;const changed=Boolean(session)!==Boolean(s)||session?.user?.id!==s?.user?.id;sessionEpoch++;userCache=null;userLookup=null;if(changed)identityEpoch++;session=s;try{if(s)localStorage.setItem(sessionKey,JSON.stringify(s));else localStorage.removeItem(sessionKey)}catch{}if(changed&&typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-auth-changed'));}
+ const requestCache=new Map(),requestInflight=new Map(),rpcInflight=new Map(),rpcMemo=new Map();let requestCacheEpoch=0,rpcMemoEpoch=0;
+ function clearRequestCaches(){nargisClearRequestMaps(requestCache,requestInflight,rpcInflight,rpcMemo);requestCacheEpoch++;rpcMemoEpoch++;}
+ function requestIdentity(){return session?.user?.id||'anon';}
+ function requestCacheTtl(path,method){
+  if(method!=='GET'||!path.startsWith('/rest/v1/'))return 0;
+  const [resource,query='']=path.slice('/rest/v1/'.length).split('?'),params=new URLSearchParams(query);
+  if(resource.startsWith('admin_')||resource.includes('moderation')||resource==='account_notices'||resource==='smart_notice_inbox_v1'||resource==='favorites'||resource==='profiles')return 0;
+  if(resource==='app_sections')return 60000;
+  if(['categories','areas','business_subcategories'].includes(resource))return 600000;
+  if(resource==='home_ad_slots'&&params.get('limit')==='3'&&params.get('enabled')==='eq.true')return 60000;
+  if(resource==='businesses'&&params.get('limit')==='6')return 60000;
+  if(resource==='ad_campaigns_v1'&&params.has('placements')&&params.get('limit')==='1000')return 60000;
+  return 0;
+ }
+ if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('nargis-auth-changed',clearRequestCaches);
+ async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false}={}){
+  const cacheTtl=requestCacheTtl(path,method),identity=requestIdentity(),requestEpoch=requestCacheEpoch,authMode=token?'auth':'public',cacheKey=nargisRequestCacheKey(identity,path,authMode),inflightKey=nargisRequestInflightKey(identity,method,path,authMode);
+  if(cacheTtl&&!skipCache){
+   const cached=requestCache.get(cacheKey);
+   if(cached){
+    if(Date.now()-cached.at>=cacheTtl&&!requestInflight.has(inflightKey))request(path,{method,token,prefer,idempotent,skipCache:true}).catch(()=>{});
+    return cached.value;
+   }
+  }
+  if(method==='GET'&&requestInflight.has(inflightKey))return requestInflight.get(inflightKey);
+  const headers={apikey:key,Accept:'application/json'};if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';if(prefer)headers.Prefer=prefer;
+  const execute=async()=>{
+   let attempt=0;
+   while(true){
+    let r,raw,data=null;
+    try{
+     r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(method==='GET'?8000:15000)}:{})});
+     raw=await r.text();
+    }catch(error){
+     const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
+     if(retry){attempt++;await nargisRetryDelay();continue;}
+     const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
+     e.code=error?.name==='TimeoutError'||error?.name==='AbortError'?'NARGIS_TIMEOUT':'NARGIS_NETWORK';throw e;
+    }
+    try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}
+    if(!r.ok){
+     if(nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status})){attempt++;await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*301)));continue;}
+     const e=new Error('تعذر إتمام العملية ('+r.status+')');e.status=r.status;e.code=typeof data?.error_code==='string'?data.error_code:typeof data?.code==='string'?data.code:'';if(data?.message==='daily write limit exceeded')e.message='تم بلوغ الحد اليومي للنشر. حاول مرة أخرى غدًا.';throw e;
+    }
+    if(cacheTtl&&nargisCanStoreRequestCache(identity,requestIdentity(),requestEpoch,requestCacheEpoch))nargisStoreRequestCache(requestCache,cacheKey,{at:Date.now(),value:data});
+    if(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches(path)){nargisClearRequestMaps(requestCache,requestInflight,rpcInflight,rpcMemo);requestCacheEpoch++;rpcMemoEpoch++;}
+    return data;
+   }
+  };
+  if(method==='GET'){const task=nargisInFlightRequest(requestInflight,inflightKey,execute);try{return await task}finally{if(requestInflight.get(inflightKey)===task)requestInflight.delete(inflightKey);}}
+  return execute();
+ }
+ function accept(s){if(!s?.access_token||!s?.refresh_token)return false;save({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+(s.expires_in||3600),user:s.user});sessionUserVerified=false;return true}
  // Google OAuth uses a single-use PKCE verifier bound to this tab and origin.
  const googleKey=sessionKey+':google-pkce:'+url;
  function googleRedirect(){if(typeof location==='undefined')return null;if(nargisNamedHost(location.hostname)&&location.protocol==='https:')return location.origin+'/';return null;}
@@ -113,18 +179,20 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  async function recoveryUser(){if(!recoveryToken)throw Error('رابط الاستعادة غير متاح');return request('/auth/v1/user',{token:recoveryToken})}
  async function completeRecovery(password){if(!recoveryToken)throw Error('رابط الاستعادة غير متاح');const token=recoveryToken,epoch=sessionEpoch,attempt=authAttempt;await request('/auth/v1/user',{method:'PUT',token,body:{password}});if(recoveryToken===token)recoveryToken=null;if(attempt===authAttempt)++authAttempt;if(epoch===sessionEpoch)save(null);try{await request('/auth/v1/logout?scope=global',{method:'POST',token});return true}catch{return false}}
  function cancelRecovery(){recoveryToken=null}
- async function user(){
+ async function user({verify=false}={}){
   const token=await access();
   if(!token||token!==session?.access_token)return null;
+  // The authenticated session already carries its verified user; avoid a network lookup for UI reads.
+  if(!verify&&sessionUserVerified&&session?.user?.id)return session.user;
   const epoch=sessionEpoch,now=Date.now();
-  if(userCache&&userCache.token===token&&userCache.epoch===epoch&&now-userCache.at<userCacheTtlMs)return userCache.value;
+  if(!verify&&userCache&&userCache.token===token&&userCache.epoch===epoch&&now-userCache.at<userCacheTtlMs)return userCache.value;
   if(userLookup&&userLookup.token===token&&userLookup.epoch===epoch)return userLookup.promise;
   const lookup={token,epoch,promise:null};
   lookup.promise=(async()=>{
    try{
     const u=await request('/auth/v1/user',{token});
     if(epoch!==sessionEpoch||token!==session?.access_token)return null;
-    if(u&&typeof u.id==='string')userCache={token,epoch,at:Date.now(),value:u};
+    if(u&&typeof u.id==='string'){sessionUserVerified=true;session.user=u;try{localStorage.setItem(sessionKey,JSON.stringify(session))}catch{}userCache={token,epoch,at:Date.now(),value:u};}
     return u;
    }catch(e){
     if(e.status===401||e.status===403){if(epoch===sessionEpoch)save(null);return null}
@@ -137,6 +205,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  async function signOut(){
  const attempt=++authAttempt,identity=identityEpoch;
  const stillCurrent=()=>attempt===authAttempt&&identity===identityEpoch;
+ clearRequestCaches();
  try{sessionStorage.removeItem(googleKey)}catch{}
  if(typeof window!=='undefined'&&typeof window.nargisDisablePush==='function'){
   let timer;
@@ -144,22 +213,38 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  }
  // A slow push shutdown must never clear or revoke a newer login.
  if(!stillCurrent())return;
- const token=session?.access_token;save(null);
+ const hadSession=!!session,token=session?.access_token;save(null);
+ if(!hadSession&&typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-auth-changed'));
  if(token)await request('/auth/v1/logout?scope=local',{method:'POST',token});
 }
  async function scopedResponse(path,options){const epoch=identityEpoch;try{const result=await request(path,options);if(epoch!==identityEpoch)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');return result}catch(error){if(epoch!==identityEpoch)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');throw error}}
  const publicReadTables=new Set(['app_sections','businesses','areas','categories','business_subcategories','catalog_items','offers','entity_photos']);
- async function rest(table,params={},options={}){if(!/^(?:rpc\/)?[a-z_][a-z0-9_]*$/.test(table))throw Error('مسار بيانات غير صالح.');const method=options.method||'GET';if(['POST','PATCH','PUT'].includes(method))nargisValidatePublicWrite(table,options.body);const q=new URLSearchParams(params),path='/rest/v1/'+table+'?'+q;if(options.public===true){if(method!=='GET'||!publicReadTables.has(table))throw Error('القراءة العامة غير مسموحة لهذا المسار.');const {public:publicMode,...requestOptions}=options;return request(path,{...requestOptions,method});}const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,method!=='GET');return scopedResponse(path,{...options,token});}
- async function rpc(name,body){if(!/^[a-z_][a-z0-9_]*$/.test(name))throw Error('invalid rpc');const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,true);return scopedResponse('/rest/v1/rpc/'+name,{method:'POST',body,token})}
+ async function rest(table,params={},options={}){if(!/^(?:rpc\/)?[a-z_][a-z0-9_]*$/.test(table))throw Error('مسار بيانات غير صالح.');const method=options.method||'GET';if(['POST','PATCH','PUT'].includes(method))nargisValidatePublicWrite(table,options.body);const q=new URLSearchParams(params),path='/rest/v1/'+table+'?'+q;if(options.public===true){if(method!=='GET'||!publicReadTables.has(table))throw Error('القراءة العامة غير مسموحة لهذا المسار.');const {public:publicMode,forceRefresh,...requestOptions}=options;return request(path,{...requestOptions,method,skipCache:forceRefresh===true});}const {forceRefresh,...requestOptions}=options;const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,method!=='GET');return scopedResponse(path,{...requestOptions,method,token,skipCache:forceRefresh===true});}
+ async function rpc(name,body){
+  if(!/^[a-z_][a-z0-9_]*$/.test(name))throw Error('invalid rpc');
+  const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,true);
+  const identity=requestIdentity(),memoTtl=nargisRpcMemoTtl(name),memoKey=identity+'|'+name+'|'+JSON.stringify(body??{}),memoEpoch=rpcMemoEpoch;
+  if(memoTtl){const cached=rpcMemo.get(memoKey);if(cached&&Date.now()-cached.at<memoTtl)return cached.value;}
+  const path='/rest/v1/rpc/'+name,key=nargisRpcInflightKey(identity,name,body);
+  const execute=async()=>{
+   const result=await scopedResponse(path,{method:'POST',body,token,idempotent:nargisIsReadOnlyRpc(name)});
+   if(memoTtl&&hadSession&&requestIdentity()===identity&&memoEpoch===rpcMemoEpoch)rpcMemo.set(memoKey,{at:Date.now(),value:result});
+   return result;
+  };
+  if(!nargisIsReadOnlyRpc(name))return execute();
+  const task=nargisInFlightRequest(rpcInflight,key,execute);
+  try{return await task;}finally{if(rpcInflight.get(key)===task)rpcInflight.delete(key);}
+ }
  async function adEvent(body){const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token);return scopedResponse('/rest/v1/rpc/record_smart_ad_v1',{method:'POST',body,token});}
  async function searchInterest(body){const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token);return scopedResponse('/rest/v1/rpc/record_search_interest_v2',{method:'POST',body,token});}
  function noticeImageUrl(path){return typeof path==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(path)?url+'/storage/v1/object/public/nargis-notice-images-v2/'+path:'';}
  async function uploadNoticeImage(path,file){if(!noticeImageUrl(path)||!file||file.size>204800||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('invalid image');const epoch=identityEpoch,hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,true);const r=await fetch(url+'/storage/v1/object/nargis-notice-images-v2/'+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':file.type,'Cache-Control':'max-age=86400','x-upsert':'false'},body:file,signal:AbortSignal.timeout(20000)});if(!r.ok||epoch!==identityEpoch)throw Error('تعذر رفع الصورة');return true;}
- return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session};
+ return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session};
 })();
 
 
 if(typeof window!=='undefined'){
+ window.nargisIdentityKey=()=>api.identityKey();
  const validRatingId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
  window.nargisRatingSummaries=async ids=>{
   const list=[...new Set(ids.filter(validRatingId))].slice(0,30);

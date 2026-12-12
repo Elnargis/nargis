@@ -16,27 +16,28 @@ export function recordSearchInterest(query){
  for(const t of topics)searchRecorded.add(day+':'+area+':'+t);
  Promise.resolve().then(()=>window.nargisRecordSearchInterest(topics,area,nonce)).catch(()=>{});
 }
-function readCatalogue(ids){
- const key=ids.join(','),cached=catalogue.get(key);
- if(cached&&Date.now()-cached.time<30000)return cached.promise;
+function readCatalogue(ids,identity){
+ const key=identity+'|'+ids.join(','),cached=catalogue.get(key);
+ if(cached&&Date.now()-cached.time<60000)return cached.promise;
  const promise=Promise.resolve().then(()=>window.nargisSmartAdList(ids)).catch(error=>{catalogue.delete(key);throw error});
  catalogue.set(key,{time:Date.now(),promise});
  while(catalogue.size>12)catalogue.delete(catalogue.keys().next().value);
  return promise;
 }
+if(typeof window!=='undefined')window.addEventListener('nargis-auth-changed',()=>catalogue.clear());
 export function useSmartPlacements(ready,ids,context){
- const key=ids.join(','),[data,setData]=useState({key:'',state:'loading',rows:[]}),[clock,setClock]=useState(Date.now());
+ const key=ids.join(','),[data,setData]=useState({key:'',state:'loading',rows:[]}),[clock,setClock]=useState(Date.now()),[authRevision,setAuthRevision]=useState(0);
+ const identity=window.nargisIdentityKey?.()||'anon';
+ useEffect(()=>{const changed=()=>{catalogue.clear();setData({key:'',state:'loading',rows:[]});setAuthRevision(x=>x+1);};window.addEventListener('nargis-auth-changed',changed);return()=>window.removeEventListener('nargis-auth-changed',changed);},[]);
  useEffect(()=>{
   if(!ready||!key)return;
   let active=true,loading=false;
-  const refresh=()=>{if(!active||loading)return;loading=true;readCatalogue(key.split(',')).then(rows=>{if(active)setData({key,state:'ready',rows:rows.filter(campaignHref).map(row=>({...row,session_impressions:seen.get(row.id)||0}))});}).catch(()=>{if(active)setData({key,state:'error',rows:[]});}).finally(()=>{loading=false});};
+  const refresh=()=>{if(!active||loading)return;loading=true;readCatalogue(ids,identity).then(rows=>{if(active&&identity===(window.nargisIdentityKey?.()||'anon'))setData({key,state:'ready',rows:rows.filter(campaignHref).map(row=>({...row,session_impressions:seen.get(row.id)||0}))});}).catch(()=>{if(active&&identity===(window.nargisIdentityKey?.()||'anon'))setData({key,state:'error',rows:[]});}).finally(()=>{loading=false});};
   refresh();
-  const visibility=()=>{if(!document.hidden){setClock(Date.now());refresh();}};
-  document.addEventListener('visibilitychange',visibility);
   const tick=setInterval(()=>{if(!document.hidden)setClock(Date.now());},15000);
   const refreshTimer=setInterval(()=>{if(!document.hidden)refresh();},60000);
-  return()=>{active=false;clearInterval(tick);clearInterval(refreshTimer);document.removeEventListener('visibilitychange',visibility)};
- },[ready,key]);
+  return()=>{active=false;clearInterval(tick);clearInterval(refreshTimer)};
+ },[ready,key,identity,authRevision]);
  const valid=ready&&data.key===key;
  return {state:valid?data.state:'loading',ads:valid?selectAds(data.rows,ids,{area:currentArea(),rotationSeed:nonce,...context},Math.max(clock,Date.now())):{}};
 }

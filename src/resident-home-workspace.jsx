@@ -1,5 +1,5 @@
 import {homeCategories,homeCategorySections,CommerceCategoryArt,ResidentApprovedBusinessCard} from './resident-catalog-shared.jsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {HomeAds} from './smart-navigation.jsx';
 import {SmartPlacement,useSmartPlacements,installSmartCommunityAds} from './smart-ads-ui.jsx';
 import {useRatingSummaries,RatingStars} from './ratings.jsx';
@@ -11,8 +11,12 @@ export function createResidentHome(shared) {
   const ApprovedBusinessCard=props=><ResidentApprovedBusinessCard {...props} Icon={Icon} ApprovedBusinessPhoto={ApprovedBusinessPhoto} RatingStars={RatingStars}/>;
   function ResidentHome({active,ready,installSlotRef}) {
     const [feed,setFeed]=useState({state:'loading',rows:[],demo:false,error:false});
-    const [visibleSections,setVisibleSections]=useState(null);
+    const [visibleSections,setVisibleSections]=useState(()=>{const ids=window.nargisCachedVisibleSectionIds?.();return Array.isArray(ids)?new Set(ids):null;});
     const [sectionsError,setSectionsError]=useState(false);
+    const [sectionsSlow,setSectionsSlow]=useState(false);
+    const lastSuccessfulLoad=useRef(0);
+    const lastResumeRefresh=useRef(0);
+    const forceRefreshRef=useRef(false);
     const [reload,setReload]=useState(0);
     const [areaVersion,setAreaVersion]=useState(0);
     useEffect(()=>{const changed=()=>setReload(x=>x+1);window.addEventListener('nargis-demo-change',changed);return()=>window.removeEventListener('nargis-demo-change',changed);},[]);
@@ -27,12 +31,15 @@ export function createResidentHome(shared) {
       if(!active||!ready||typeof window.nargisHomeFeed!=='function')return;
       let cancelled=false;
       setFeed(old=>({...old,state:old.rows.length?'ready':'loading',error:false}));
-      window.nargisHomeFeed().then(result=>{if(!cancelled)setFeed({state:'ready',rows:result.rows,demo:result.demo,error:false});})
+      const force=forceRefreshRef.current;
+      window.nargisHomeFeed(force).then(result=>{if(!cancelled){lastSuccessfulLoad.current=Date.now();setFeed({state:'ready',rows:result.rows,demo:result.demo,error:false});}})
         .catch(()=>{if(!cancelled)setFeed(old=>({...old,state:old.rows.length?'ready':'error',error:true}));});
       return()=>{cancelled=true;};
     },[active,ready,reload,areaVersion]);
-    useEffect(()=>{if(!active||!ready||typeof window.nargisVisibleSectionIds!=='function')return;let cancelled=false;window.nargisVisibleSectionIds().then(ids=>{if(!cancelled){setVisibleSections(new Set(ids));setSectionsError(false);}}).catch(()=>{if(!cancelled)setSectionsError(true);});return()=>{cancelled=true;};},[active,ready,reload]);
-    useEffect(()=>{const refresh=()=>setReload(value=>value+1);const visible=()=>{if(document.visibilityState==='visible')refresh();};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
+    useEffect(()=>{if(!active||!ready||typeof window.nargisVisibleSectionIds!=='function')return;let cancelled=false;const force=forceRefreshRef.current;const pending=window.nargisVisibleSectionIds(force);forceRefreshRef.current=false;pending.then(ids=>{if(!cancelled){lastSuccessfulLoad.current=Date.now();setVisibleSections(new Set(ids));setSectionsError(false);setSectionsSlow(false);}}).catch(()=>{if(!cancelled)setSectionsError(true);});return()=>{cancelled=true;};},[active,ready,reload]);
+    useEffect(()=>{const refresh=()=>{const now=Date.now();if(now-lastSuccessfulLoad.current>=60000&&now-lastResumeRefresh.current>=1000){lastResumeRefresh.current=now;setReload(value=>value+1);}};const visible=()=>{if(document.visibilityState==='visible')refresh();};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
+    useEffect(()=>{if(!active||!ready||visibleSections)return;const timer=setTimeout(()=>setSectionsSlow(true),4000);return()=>clearTimeout(timer);},[active,ready,visibleSections,reload]);
+    const retryHome=()=>{forceRefreshRef.current=true;setReload(x=>x+1);};
     const ratings=useRatingSummaries(feed.rows,active&&ready&&feed.state==='ready'&&!feed.demo);
     const homeAds=useSmartPlacements(active&&ready,['A01','A02','A03'],{page:'home'});
     if(!active)return null;
@@ -48,7 +55,7 @@ export function createResidentHome(shared) {
         <button type="submit" aria-label="بحث"><Icon name="search" size={20}/></button>
       </form>
       <div className="resident-install-slot" ref={installSlotRef}/>
-      {homeAds.ads.A01?<SmartPlacement placement="A01" match={homeAds.ads.A01}/>:homeAds.state!=='loading'?<HomeAds ready={ready}/>:null}
+      {homeAds.ads.A01?<SmartPlacement placement="A01" match={homeAds.ads.A01}/>:<HomeAds ready={false}/>}
       {visibleSections?.has('offers')?<a className="resident-offer-link" href="#offers-ui">
         <img src="assets/hd/commerce-v4-market.svg" alt="" width="224" height="149" fetchPriority="high" decoding="async"/>
         <span className="resident-offer-copy"><b>كل احتياجاتك<br/><strong>أقرب مما تتخيل</strong></b><small>محلات ومطاعم وخدمات وعروض في منطقتك</small></span>
@@ -56,12 +63,13 @@ export function createResidentHome(shared) {
       </a>:null}
       <section className="resident-section">
         <div className="resident-section-head"><h2>الأقسام</h2><a href="#directory-ui">عرض الكل <span aria-hidden="true">‹</span></a></div>
-        {sectionsError&&<p className="resident-load-error" role="alert">تعذر تحميل الأقسام. البيانات السابقة محفوظة إن وُجدت. <button type="button" onClick={()=>setReload(x=>x+1)}>إعادة المحاولة</button></p>}
+        {sectionsError&&<p className="resident-load-error" role="alert">تعذر تحميل الأقسام. البيانات السابقة محفوظة إن وُجدت. <button type="button" onClick={retryHome}>إعادة المحاولة</button></p>}
         {!visibleSections&&!sectionsError&&<p className="resident-load-status" role="status">جاري تحميل الأقسام…</p>}
-        <div className="resident-category-grid">{visibleHomeCategories.map(([id,label,art],i)=><button type="button" key={`${id}-${art}`} className={`resident-category tone-${i+1}`} onClick={()=>openCategory(id)}><span className="resident-category-art">{id==='games'?'🎮':id==='car_services'?'🚗':<CommerceCategoryArt id={id}/>}</span><b>{label}</b></button>)}</div>
+        <div className="resident-category-grid">{visibleSections?visibleHomeCategories.map(([id,label,art],i)=><button type="button" key={`${id}-${art}`} className={`resident-category tone-${i+1}`} onClick={()=>openCategory(id)}><span className="resident-category-art">{id==='games'?'🎮':id==='car_services'?'🚗':<CommerceCategoryArt id={id}/>}</span><b>{label}</b></button>):Array.from({length:8},(_,i)=><div key={`section-skeleton-${i}`} className="resident-category resident-category-skeleton" aria-hidden="true"><span className="resident-category-art"/><b/></div>)}</div>
+        {sectionsSlow&&!visibleSections&&<p className="resident-load-status" role="status">الاتصال بطيء، ما زلنا نحمّل…</p>}
       </section>
       <SmartPlacement placement="A02" match={homeAds.ads.A02}/>
-      {feed.error&&<p className="resident-load-error" role="alert">تعذر تحديث المحلات. {feed.rows.length?'نعرض آخر بيانات تم تحميلها بنجاح.':'حاول إعادة التحميل.'} <button type="button" onClick={()=>setReload(x=>x+1)}>إعادة المحاولة</button></p>}
+      {feed.error&&<p className="resident-load-error" role="alert">تعذر تحديث المحلات. {feed.rows.length?'نعرض آخر بيانات تم تحميلها بنجاح.':'حاول إعادة التحميل.'} <button type="button" onClick={retryHome}>إعادة المحاولة</button></p>}
       {feed.state==='ready'&&!feed.demo&&feed.rows.length>0&&<section className="resident-section resident-featured">
         <div className="resident-section-head"><h2>محلات قريبة منك</h2><a href="#directory-ui">عرض الكل</a></div>
         <div className="resident-business-grid">{feed.rows.map((row,i)=><ApprovedBusinessCard row={row} index={i} rating={ratings[row.id]} key={row.id}/>)}</div>

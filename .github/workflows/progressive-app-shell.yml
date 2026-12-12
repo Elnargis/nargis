@@ -1,7 +1,7 @@
 name: NARGIS Progressive App Shell
 on:
   push:
-    branches: [work/nargis-fast-startup-v1]
+    branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2]
     paths:
       - '.github/workflows/progressive-app-shell.yml'
       - 'src/**'
@@ -9,12 +9,14 @@ on:
       - 'business.html'
       - 'control.html'
       - 'startup.js'
+      - 'backend.js'
+      - 'reference-ui.js'
       - 'tests/**'
       - 'package.json'
       - 'package-lock.json'
       - 'vite.config.js'
   pull_request:
-    branches: [work/nargis-performance-repair-v1]
+    branches: [work/nargis-performance-repair-v1, work/nargis-performance-fix-v2]
     paths:
       - '.github/workflows/progressive-app-shell.yml'
       - 'src/**'
@@ -22,6 +24,8 @@ on:
       - 'business.html'
       - 'control.html'
       - 'startup.js'
+      - 'backend.js'
+      - 'reference-ui.js'
       - 'tests/**'
       - 'package.json'
       - 'package-lock.json'
