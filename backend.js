@@ -39,18 +39,36 @@ function nargisValidatePublicWrite(table,body){
 function nargisRequestCacheKey(identity,path,mode='auth'){return String(identity||'anon')+'|'+String(mode||'auth')+'|'+String(path);}
 function nargisRequestInflightKey(identity,method,path,mode='auth'){return String(identity||'anon')+'|'+String(method||'GET')+'|'+String(mode||'auth')+'|'+String(path);}
 function nargisRpcInflightKey(identity,name,body){return nargisRequestInflightKey(identity,'POST','/rest/v1/rpc/'+String(name)+'|'+JSON.stringify(body??{}));}
-function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','admin_queue_counts','v5_admin_access_status','my_account_control','ad_delivery_load_v2'].includes(name);}
-function nargisRpcMemoTtl(name){return ['my_account_control','v5_admin_access_status','admin_queue_counts'].includes(name)?30000:0;}
+function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','admin_queue_counts','v5_admin_access_status','my_account_control','ad_delivery_load_v2','notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','ad_admin_campaigns_read_v1'].includes(name);}
+function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status','admin_queue_counts','ad_admin_summary_v1','ad_admin_campaigns_read_v1'].includes(name))return 30000;if(name==='notice_permissions_read_v2'||name==='broadcast_stats_v2')return 15000;return 0;}
 function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false}={}){
  const safe=method==='GET'||(method==='POST'&&idempotent===true&&String(path).startsWith('/rest/v1/rpc/'));
  return safe&&attempt===0&&(network||[500,502,503,504].includes(status));
 }
 function nargisClearRequestMaps(cache,inflight,rpcInflight,rpcMemo){cache.clear();inflight.clear();if(rpcInflight)rpcInflight.clear();if(rpcMemo)rpcMemo.clear();}
 function nargisCanStoreRequestCache(identity,currentIdentity,requestEpoch,currentEpoch){return identity===currentIdentity&&requestEpoch===currentEpoch;}
-function nargisShouldInvalidateRequestCaches(path){const target=String(path||'').split('?')[0];return !['/rest/v1/smart_notice_inbox_v1','/rest/v1/rpc/record_smart_ad_v1','/rest/v1/rpc/record_search_interest_v2'].includes(target);}
+function nargisShouldInvalidateRequestCaches(path){const target=String(path||'').split('?')[0];return !['/rest/v1/rpc/record_smart_ad_v1','/rest/v1/rpc/record_search_interest_v2'].includes(target);}
 function nargisStoreRequestCache(cache,key,value,maxSize=100){cache.set(key,value);while(cache.size>maxSize)cache.delete(cache.keys().next().value);}
 function nargisInFlightRequest(map,key,factory){if(map.has(key))return map.get(key);const promise=Promise.resolve().then(factory);map.set(key,promise);return promise;}
 function nargisRetryDelay(){const delay=300+Math.floor(Math.random()*301);return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
+function nargisRecordRequestDiagnosticV1(entry){
+ const row={at:new Date().toISOString(),...entry};
+ if(typeof window!=='undefined'){
+  const list=window.__NARGIS_REQUEST_DIAGNOSTICS__||(window.__NARGIS_REQUEST_DIAGNOSTICS__=[]);
+  list.push(row);if(list.length>200)list.splice(0,list.length-200);
+ }
+ const logger=row.status===0||row.status>=400?console.warn:console.info;
+ logger?.call(console,'[NARGIS_REQUEST]',row);
+}
+function nargisDispatchDataCacheInvalidatedV1(endpoint){
+ if(typeof window==='undefined'||typeof window.dispatchEvent!=='function'||typeof CustomEvent!=='function')return;
+ window.dispatchEvent(new CustomEvent('nargis-data-cache-invalidated',{detail:{endpoint:String(endpoint||'').split('?')[0]}}));
+}
+function nargisWaitWithTimeoutV1(promise,timeoutMs){
+ if(!Number.isFinite(timeoutMs)||timeoutMs<500)return promise;
+ let timer;
+ return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>{const e=new Error('انتهت مهلة انتظار جلسة الدخول.');e.code='NARGIS_TIMEOUT';reject(e);},timeoutMs);})]).finally(()=>clearTimeout(timer));
+}
 const api=(()=>{
  const url='https://bgvexegmjzzwjnovikqx.supabase.co',key='sb_publishable_BSDwTgInsTY6Y4vLm6Cm_g_h4esrJkh',sessionKey='nargis-session-v2';
  let session=null,refreshing=null,sessionEpoch=0,identityEpoch=0,recoveryToken=null,authAttempt=0,userCache=null,userLookup=null,sessionUserVerified=false;
@@ -80,7 +98,10 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  function requestCacheTtl(path,method){
   if(method!=='GET'||!path.startsWith('/rest/v1/'))return 0;
   const [resource,query='']=path.slice('/rest/v1/'.length).split('?'),params=new URLSearchParams(query);
-  if(resource.startsWith('admin_')||resource.includes('moderation')||resource==='account_notices'||resource==='smart_notice_inbox_v1'||resource==='favorites'||resource==='profiles')return 0;
+  if(resource==='admin_members')return 60000;
+  if(resource==='account_notices'||resource==='smart_notice_inbox_v1')return 20000;
+  if(resource==='smart_broadcasts_v1')return 15000;
+  if(resource.startsWith('admin_')||resource.includes('moderation')||resource==='favorites'||resource==='profiles')return 0;
   if(resource==='app_sections')return 60000;
   if(['categories','areas','business_subcategories'].includes(resource))return 600000;
   if(resource==='home_ad_slots'&&params.get('limit')==='3'&&params.get('enabled')==='eq.true')return 60000;
@@ -109,9 +130,10 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
     try{
      r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(requestTimeout)}:{})});
      raw=await r.text();
-     console.debug?.('[NARGIS_REQUEST_TIMING]',{endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1});
+     try{data=raw?JSON.parse(raw):null}catch{}
+     nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1,...(!r.ok?{errorCode:data?.error_code||data?.code||null,errorMessage:data?.message||data?.error_description||data?.error||(raw?raw.slice(0,240):'HTTP '+r.status)}:{})});
     }catch(error){
-     console.debug?.('[NARGIS_REQUEST_TIMING]',{endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:0,attempt:attempt+1,error:error?.name||'network'});
+     nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:0,attempt:attempt+1,errorCode:error?.name||'network',errorMessage:error?.message||String(error||'network error')});
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
      if(!noRetry&&retry){attempt++;await nargisRetryDelay();continue;}
      const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
@@ -123,7 +145,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      const e=new Error('تعذر إتمام العملية ('+r.status+')');e.status=r.status;e.code=typeof data?.error_code==='string'?data.error_code:typeof data?.code==='string'?data.code:'';if(data?.message==='daily write limit exceeded')e.message='تم بلوغ الحد اليومي للنشر. حاول مرة أخرى غدًا.';throw e;
     }
     if(cacheTtl&&nargisCanStoreRequestCache(identity,requestIdentity(),requestEpoch,requestCacheEpoch))nargisStoreRequestCache(requestCache,cacheKey,{at:Date.now(),value:data});
-    if(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches(path)){nargisClearRequestMaps(requestCache,requestInflight,rpcInflight,rpcMemo);requestCacheEpoch++;rpcMemoEpoch++;}
+    if(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches(path)){nargisClearRequestMaps(requestCache,requestInflight,rpcInflight,rpcMemo);requestCacheEpoch++;rpcMemoEpoch++;nargisDispatchDataCacheInvalidatedV1(path);}
     return data;
    }
   };
@@ -166,9 +188,9 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  }
  const googleReturn=typeof location!=='undefined'&&/(?:^|[?&])(?:code|error)=/.test(location.search||'')?finishGoogle().catch(()=>googleMessage('تعذر إكمال الدخول بجوجل.')):null;
  async function access(options={}){
-  if(googleReturn)await googleReturn;
+  if(googleReturn)await nargisWaitWithTimeoutV1(googleReturn,options.timeoutMs);
   if(!session)return null;if(session.expires_at>Date.now()/1000+60)return session.access_token;
-  const epoch=sessionEpoch;if(refreshing?.epoch===epoch)return refreshing.promise;
+  const epoch=sessionEpoch;if(refreshing?.epoch===epoch)return nargisWaitWithTimeoutV1(refreshing.promise,options.timeoutMs);
   const task={epoch,promise:null},refreshToken=session.refresh_token;refreshing=task;
   task.promise=(async()=>{try{const s=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refreshToken},...(options.timeoutMs?{timeoutMs:options.timeoutMs,noRetry:true}:{})});if(epoch!==sessionEpoch)return null;if(!accept(s))throw Error('invalid session');return session.access_token}catch(e){if(epoch===sessionEpoch&&(e.status===400||e.status===401||e.status===403))save(null);throw e}finally{if(refreshing===task)refreshing=null}})();
   return task.promise;
@@ -229,10 +251,10 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 }
  async function scopedResponse(path,options){const epoch=identityEpoch;try{const result=await request(path,options);if(epoch!==identityEpoch)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');return result}catch(error){if(epoch!==identityEpoch)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');throw error}}
  const publicReadTables=new Set(['app_sections','businesses','areas','categories','business_subcategories','catalog_items','offers','entity_photos','rpc/business_rating_summaries']);
- async function rest(table,params={},options={}){if(!/^(?:rpc\/)?[a-z_][a-z0-9_]*$/.test(table))throw Error('مسار بيانات غير صالح.');const method=options.method||'GET';if(['POST','PATCH','PUT'].includes(method))nargisValidatePublicWrite(table,options.body);const q=new URLSearchParams(params),path='/rest/v1/'+table+'?'+q;if(options.public===true){if(method!=='GET'||!publicReadTables.has(table))throw Error('القراءة العامة غير مسموحة لهذا المسار.');const {public:publicMode,forceRefresh,...requestOptions}=options;return request(path,{...requestOptions,method,skipCache:forceRefresh===true});}const {forceRefresh,...requestOptions}=options;const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,method!=='GET');return scopedResponse(path,{...requestOptions,method,token,skipCache:forceRefresh===true});}
+ async function rest(table,params={},options={}){if(!/^(?:rpc\/)?[a-z_][a-z0-9_]*$/.test(table))throw Error('مسار بيانات غير صالح.');const method=options.method||'GET';if(['POST','PATCH','PUT'].includes(method))nargisValidatePublicWrite(table,options.body);const q=new URLSearchParams(params),path='/rest/v1/'+table+'?'+q;if(options.public===true){if(method!=='GET'||!publicReadTables.has(table))throw Error('القراءة العامة غير مسموحة لهذا المسار.');const {public:publicMode,forceRefresh,...requestOptions}=options;return request(path,{...requestOptions,method,skipCache:forceRefresh===true});}const {forceRefresh,...requestOptions}=options;const hadSession=!!session,token=await access(options.timeoutMs?{timeoutMs:options.timeoutMs}:{});assertCurrentToken(hadSession,token,method!=='GET');return scopedResponse(path,{...requestOptions,method,token,skipCache:forceRefresh===true});}
  async function rpc(name,body,options={}){
   if(!/^[a-z_][a-z0-9_]*$/.test(name))throw Error('invalid rpc');
-  const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,true);
+  const hadSession=!!session,token=await access(options.timeoutMs?{timeoutMs:options.timeoutMs}:{});assertCurrentToken(hadSession,token,true);
   const identity=requestIdentity(),memoTtl=nargisRpcMemoTtl(name),memoKey=identity+'|'+name+'|'+JSON.stringify(body??{}),memoEpoch=rpcMemoEpoch;
   if(memoTtl){const cached=rpcMemo.get(memoKey);if(cached&&Date.now()-cached.at<memoTtl)return cached.value;}
   const path='/rest/v1/rpc/'+name,key=nargisRpcInflightKey(identity,name,body);
@@ -241,7 +263,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
    if(memoTtl&&hadSession&&requestIdentity()===identity&&memoEpoch===rpcMemoEpoch)rpcMemo.set(memoKey,{at:Date.now(),value:result});
    return result;
   };
-  if(!nargisIsReadOnlyRpc(name))return execute();
+  if(!nargisIsReadOnlyRpc(name)){const result=await execute();if(hadSession&&requestIdentity()===identity){nargisClearRequestMaps(requestCache,requestInflight,rpcInflight,rpcMemo);requestCacheEpoch++;rpcMemoEpoch++;nargisDispatchDataCacheInvalidatedV1(path);}return result;}
   const task=nargisInFlightRequest(rpcInflight,key,execute);
   try{return await task;}finally{if(rpcInflight.get(key)===task)rpcInflight.delete(key);}
  }
