@@ -421,6 +421,13 @@ async function smartAdAdminAllowed(){
   if(cached){if(Date.now()-cached.at>=ttl)refresh().catch(()=>{});return Promise.resolve(cached.value);}
   return refresh();
  }
+ function nargisAdminReadCachePatchV1(key,patch,guard){
+  const full=nargisAdminReadKeyV1(key),entry=nargisAdminReadCacheV1.get(full);
+  if(!entry||(guard&&!guard(entry.value)))return;
+  const value={...entry.value,...patch};
+  nargisAdminReadCacheV1.set(full,{at:Date.now(),value});
+  window.dispatchEvent(new CustomEvent('nargis-admin-data-updated',{detail:{key,data:value}}));
+ }
  window.nargisAdminReadCacheGet=key=>nargisAdminReadCacheV1.get(nargisAdminReadKeyV1(key))?.value||null;
  window.addEventListener('nargis-auth-changed',nargisAdminReadCacheClearV1);
  window.addEventListener('nargis-data-cache-invalidated',nargisAdminReadCacheClearV1);
@@ -493,16 +500,28 @@ window.nargisGrowthCreative=async function(id){
 window.nargisBroadcastRead=async function(){
   return nargisAdminReadCachedV1('broadcast-admin',async()=>{
    const user=await api.sessionUser({timeoutMs:2400});if(!user)return {state:'signed-out'};
-   let permissions;
-   try{permissions=await api.rpc('notice_permissions_read_v2',{},{timeoutMs:2400});}
-   catch(error){if([401,403].includes(error?.status)||error?.code==='42501')return {state:'unauthorized'};throw error;}
-   if(!permissions?.can_send)return {state:'unauthorized'};
-   const [categories,history]=await Promise.all([
+   const [permissionResult,categoryResult,historyResult]=await Promise.allSettled([
+    api.rpc('notice_permissions_read_v2',{},{timeoutMs:2400}),
     api.rest('categories',{select:'id,name',business_enabled:'eq.true',order:'name.asc'},{timeoutMs:2400}),
     api.rest('smart_broadcasts_v1',{select:'id,title,body,audience,area,category_id,sound,destination,send_at,recipient_count,created_at,purpose,image_path',order:'created_at.desc,id.asc',limit:'50'},{timeoutMs:2400})
    ]);
-   let stats=null;try{stats=history.length?await api.rpc('broadcast_stats_v2',{p_ids:history.map(x=>x.id)},{timeoutMs:2400}):[]}catch{}
-   return {state:'ready',categories,history,permissions,stats};
+   if(permissionResult.status==='rejected'){
+    const error=permissionResult.reason;
+    if([401,403].includes(error?.status)||error?.code==='42501')return {state:'unauthorized'};
+    throw error;
+   }
+   const permissions=permissionResult.value;
+   if(!permissions?.can_send)return {state:'unauthorized'};
+   if(categoryResult.status==='rejected')throw categoryResult.reason;
+   if(historyResult.status==='rejected')throw historyResult.reason;
+   const categories=categoryResult.value,history=historyResult.value;
+   if(history.length){
+    const ids=history.map(x=>x.id);
+    api.rpc('broadcast_stats_v2',{p_ids:ids},{timeoutMs:2400}).then(stats=>{
+     nargisAdminReadCachePatchV1('broadcast-admin',{stats:Array.isArray(stats)?stats:[]},current=>JSON.stringify((current.history||[]).map(x=>x.id))===JSON.stringify(ids));
+    }).catch(()=>{});
+   }
+   return {state:'ready',categories,history,permissions,stats:null};
   },15000);
  };
  window.nargisNoticeTargets=async function(kind,query='',page=0){
