@@ -5,8 +5,10 @@ export function useRatingSummaries(rows,enabled,revision=0){
  const [result,setResult]=useState({key:'',values:{},error:false});
  const [reload,setReload]=useState(0);
  useEffect(()=>{
+  window.__nargisRatingDiagnostics={enabled,ids,available:typeof window.nargisRatingSummaries==='function',fetchStarted:false};
   console.debug?.('[NARGIS_RATING_HOOK] '+JSON.stringify({enabled,ids,available:typeof window.nargisRatingSummaries==='function'}));
   if(!enabled||!ids||typeof window.nargisRatingSummaries!=='function')return;
+  window.__nargisRatingDiagnostics.fetchStarted=true;
   console.debug?.('[NARGIS_RATING_FETCH_START] '+JSON.stringify({count:ids.split(',').length}));
   let active=true;setResult({key:ids,values:{},error:false});
   window.nargisRatingSummaries(ids.split(',')).then(values=>{if(active)setResult({key:ids,values,error:false});}).catch(()=>{if(active)setResult({key:ids,values:{},error:true});});
