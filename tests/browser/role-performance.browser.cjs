@@ -25,6 +25,9 @@ async function waitForServer() {
 async function inspectRole(browser, role, path) {
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
   const requested = [];
   page.on('request', request => requested.push(new URL(request.url()).pathname));
   await page.addInitScript(() => {
@@ -136,7 +139,7 @@ async function inspectRole(browser, role, path) {
       assert.equal(businessData.shortcutsDisplay, 'grid', 'business shortcuts must use a grid at 360px');
       assert.equal(businessData.addAction, 'إضافة نشاط', 'add activity action belongs in the section heading');
       assert.ok(businessData.scrollWidth <= businessData.viewportWidth + 2, 'business page must not overflow horizontally at 360px');
-      assert.ok(businessData.feedToDataVisibleMs < 3000, 'business primary data must render within 3 seconds: ' + businessData.feedToDataVisibleMs);
+      assert.ok(businessData.pageLoadToDataVisibleMs < 3000, 'business primary data must render within 3 seconds on simulated 4G: ' + businessData.pageLoadToDataVisibleMs);
       process.stdout.write('PERF BUSINESS DATA ' + JSON.stringify(businessData) + '\\n');
       businessHomeChunkLoaded = requested.some(url => url.includes('business-home-workspace') && url.endsWith('.js'));
       controlHomeChunkLoaded = requested.some(url => url.includes('control-home-workspace') && url.endsWith('.js'));
@@ -176,6 +179,7 @@ async function inspectRole(browser, role, path) {
       adminData.feedExecutionMs = Number((adminData.feedResolvedAt - adminData.feedStartedAt).toFixed(1));
       assert.ok(adminData.feedToDataVisibleMs >= 300, 'admin data timing must include the controlled 350ms feed delay');
       assert.ok(adminData.feedToDataVisibleMs < 5000, 'admin data should render promptly');
+      assert.ok(adminData.pageLoadToDataVisibleMs < 3000, 'admin primary data must render within 3 seconds on simulated 4G: ' + adminData.pageLoadToDataVisibleMs);
     }
 
     await sleep(150);
