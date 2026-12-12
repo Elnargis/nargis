@@ -63,17 +63,17 @@ begin
  select p.area_id into v_area from public.profiles p where p.id=v_user;
  if v_area is null or v_area not in ('n1','n2') then return false; end if;
 
- if p_source_kind='business' then
-  select b.* into v_business from public.businesses b
-  where b.id=p_source_id and b.status='approved' and not b.paused;
- elsif p_source_kind='catalog_item' then
-  select b.* into v_business from public.catalog_items i join public.businesses b on b.id=i.business_id
-  where i.id=p_source_id and i.status='approved' and i.available and b.status='approved' and not b.paused;
- else
-  select b.* into v_business from public.offers o join public.businesses b on b.id=o.business_id
-  where o.id=p_source_id and o.status='approved' and o.starts_at<=now() and o.ends_at>now()
-   and b.status='approved' and not b.paused;
- end if;
+ select b.* into v_business
+ from public.businesses b
+ where p_source_kind='business' and b.id=p_source_id and b.status='approved' and not b.paused
+ union all
+ select b.* from public.catalog_items i join public.businesses b on b.id=i.business_id
+ where p_source_kind='catalog_item' and i.id=p_source_id and i.status='approved' and i.available and b.status='approved' and not b.paused
+ union all
+ select b.* from public.offers o join public.businesses b on b.id=o.business_id
+ where p_source_kind='offer' and o.id=p_source_id and o.status='approved' and o.starts_at<=now() and o.ends_at>now()
+  and b.status='approved' and not b.paused
+ limit 1;
  if v_business.id is null or v_business.area_id is distinct from v_area then return false; end if;
 
  -- Topic must be semantically compatible with the approved result's broad category.
