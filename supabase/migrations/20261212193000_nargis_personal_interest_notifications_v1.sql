@@ -51,6 +51,7 @@ declare
  v_day date:=timezone('Africa/Cairo',now())::date;
  v_topic text;
  v_added integer;
+ v_count integer;
  v_recorded boolean:=false;
 begin
  if v_user is null or p_source_id is null or p_source_kind is null or p_source_kind not in ('business','catalog_item','offer')
@@ -81,7 +82,8 @@ begin
  end loop;
 
  perform pg_advisory_xact_lock(hashtextextended(v_user::text||':personal-search:'||v_day::text,1));
- if (select count(*) from nargis_growth_private.personal_search_receipts_v1 r where r.user_id=v_user and r.day=v_day)>=30 then return false; end if;
+ select count(*) into v_count from nargis_growth_private.personal_search_receipts_v1 r where r.user_id=v_user and r.day=v_day;
+ if v_count>=30 then return false; end if;
 
  foreach v_topic in array p_topics loop
   insert into nargis_growth_private.personal_search_receipts_v1(user_id,day,topic,source_kind,source_id)
@@ -139,15 +141,16 @@ create policy personal_interest_notifications_read_v1 on public.personal_interes
 create function nargis_growth_private.queue_personal_interest_notice_v1(
  p_user uuid,p_event_key text,p_source_kind text,p_source_id uuid,p_title text,p_body text,p_destination text
 ) returns void language plpgsql security definer set search_path='' as $$
-declare d date:=timezone('Africa/Cairo',now())::date;
+declare d date:=timezone('Africa/Cairo',now())::date; v_count integer;
 begin
  if p_user is null or p_event_key is null or p_source_id is null or p_source_kind is null or p_destination is null
   or p_source_kind not in ('business','offer')
   or p_destination !~ '^#(store|listing/offer)/[0-9a-f-]{36}$' then return; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_user::text||':personal-interest-notices:'||d::text,1));
  if exists(select 1 from public.personal_interest_notifications_v1 n where n.recipient_id=p_user and n.event_key=p_event_key) then return; end if;
- if (select count(*) from public.personal_interest_notifications_v1 n
-     where n.recipient_id=p_user and timezone('Africa/Cairo',n.created_at)::date=d)>=3 then return; end if;
+ select count(*) into v_count from public.personal_interest_notifications_v1 n
+ where n.recipient_id=p_user and timezone('Africa/Cairo',n.created_at)::date=d;
+ if v_count>=3 then return; end if;
  insert into public.personal_interest_notifications_v1(recipient_id,event_key,source_kind,source_id,title,body,destination)
  values(p_user,p_event_key,p_source_kind,p_source_id,p_title,p_body,p_destination)
  on conflict(recipient_id,event_key) do nothing;
