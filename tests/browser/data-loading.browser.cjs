@@ -475,7 +475,7 @@ async function cacheInvalidationImpact(browser) {
     assert.equal(observed.impressions, 1, 'the real smart-ad impression RPC entrypoint must record one impression');
     await returnHome();
     const impressionDelta = delta(impressionBefore);
-    assert.equal(impressionDelta.total, 0, 'recording an ad impression must not evict unrelated home reads');
+    assert.deepEqual(impressionDelta, noWriteDelta, 'recording an ad impression must not add reads beyond normal home navigation');
 
     const noticeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     const noticeDeltas = [];
@@ -485,7 +485,7 @@ async function cacheInvalidationImpact(browser) {
       await returnHome();
       const writeDelta = delta(before);
       noticeDeltas.push(writeDelta);
-      assert.equal(writeDelta.total, 0, 'marking a notice as read must not reload unrelated home data');
+      assert.deepEqual(writeDelta, noWriteDelta, 'marking a notice as read must not add reads beyond normal home navigation');
     }
     assert.equal(observed.noticeWrites, 3, 'three successful read-state PATCH writes must be issued');
     assert.deepEqual(observed.forbiddenHosts, [], 'no production or external Supabase host may be contacted');
