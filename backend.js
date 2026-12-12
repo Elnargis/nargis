@@ -258,7 +258,7 @@ if(typeof window!=='undefined'){
  window.nargisRatingSummaries=async ids=>{
   const list=[...new Set(ids.filter(validRatingId))].slice(0,30);
   if(!list.length)return {};
-  const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{timeoutMs:2500,noRetry:true});
+  const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:2500,noRetry:true});
   return Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
  };
  window.nargisSubmitRating=async (id,stars,reason)=>{
