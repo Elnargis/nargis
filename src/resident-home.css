@@ -128,3 +128,5 @@ body[data-app-role=business] .app-header-business .app-full-logo,body[data-app-r
 
 /* Stable home-card rating slot: the summary request must not move the card grid. */
 .rating-summary-placeholder{display:inline-flex;visibility:hidden;min-width:78px;min-height:18px;align-items:center;gap:5px;white-space:nowrap;}
+
+.resident-rating-error{margin:10px 0;padding:10px 12px;border:1px solid #f3c8d8;border-radius:12px;background:#fff5f8;color:#8b2452;font-size:12px;line-height:1.6}.resident-rating-error button{margin-inline-start:8px;padding:5px 10px;border:0;border-radius:8px;background:#331585;color:#fff;font-weight:800;font-size:11px}
