@@ -1,0 +1,118 @@
+name: Nargis V10 deep notifications isolated acceptance
+on:
+  push:
+    branches: [integration/nargis-deep-notifications-v1]
+    paths:
+      - '.github/workflows/nargis-v10-deep-notifications.yml'
+      - 'supabase/functions/nargis-smart-push-v1/index.ts'
+      - 'scripts/v10-notice-*.cjs'
+      - 'scripts/v10-deep-notifications-*.sql'
+      - 'scripts/v10-deep-notifications-bootstrap.sql'
+      - 'tests/notice-destination-security.test.cjs'
+      - 'tests/auth-control.test.cjs'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deep-notifications:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci
+      - name: Build current Nargis application
+        run: npm run build
+      - name: Validate destination allowlist and Service Worker click routing
+        run: |
+          set -euo pipefail
+          node --test tests/notice-destination-security.test.cjs
+          node scripts/v10-notice-deep-link-test.cjs
+      - name: Validate the actual push worker with mocked RPC and provider
+        run: node scripts/v10-notice-worker-test.cjs
+      - name: Install isolated Chromium runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Exercise the four destination types in Chromium with fixture APIs
+        run: |
+          set -euo pipefail
+          npm run dev -- --host 127.0.0.1 > "$RUNNER_TEMP/nargis-vite.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:5173/control.html >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:5173/control.html >/dev/null
+          for kind in offer product business post; do node scripts/v10-notice-destination-browser.cjs "$kind"; done
+  postgres-007-008:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: nargis_v5
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_v5"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: isolated_ci_only
+      PGDATABASE: nargis_v5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Replay isolated baseline 007
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/v5/007_v10_remaining_integration.sql
+      - name: Prepare disposable Supabase extension shims
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/v10-deep-notifications-bootstrap.sql
+      - name: Apply canonical notification prerequisites in order
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210050422_nargis_merchant_growth_notifications_v1.sql
+          sed -E '/^[[:space:]]*create extension if not exists pg_(cron|net)( with schema extensions)?;[[:space:]]*$/Id' supabase/migrations/20261210051218_nargis_smart_push_v1_schema.sql > "$RUNNER_TEMP/nargis-push-schema.sql"
+          psql -X -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/nargis-push-schema.sql"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210051850_nargis_growth_notices_v1_runtime.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261210055141_nargis_smart_notifications_v2.sql
+      - name: Apply candidate 008 after 007 and notification prerequisites
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/v5/008_v10_notice_destination_candidate.sql
+      - name: Assert destination behavior, RLS, grants and tenant isolation
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/v10-deep-notifications-postgres.sql
+  auth-control-independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Run only the independent superadmin Auth control regression suite
+        run: node --test tests/auth-control.test.cjs

@@ -13,6 +13,12 @@ function approvedEndpoint(value:unknown){
  if(typeof value!=="string"||value.length>2048)return false;
  try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&!u.hash&&(u.hostname==="fcm.googleapis.com"||u.hostname==="updates.push.services.mozilla.com"||/^[a-z0-9-]+\.push\.apple\.com$/.test(u.hostname)||/^[a-z0-9-]+\.notify\.windows\.com$/.test(u.hostname));}catch{return false}
 }
+// Preserve only known generic destinations or exact public-entity routes.
+function safeDestination(value:unknown):string{
+ if(typeof value!=="string")return "#notices";
+ if(["#notices","#home","#offers-ui","#mine","#growth"].includes(value))return value;
+ return /^#(?:listing\/(?:offer|product)|store|post)\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(value)?value:"#notices";
+}
 Deno.serve(async req=>{
  if(req.method!=="POST")return response({error:"method"},405);
  const token=req.headers.get("X-Nargis-Worker")||"";
@@ -33,7 +39,7 @@ Deno.serve(async req=>{
     let code=400;
     if(approvedEndpoint(job.endpoint)&&/^[A-Za-z0-9_-]{87}$/.test(job.p256dh)&&/^[A-Za-z0-9_-]{22}$/.test(job.auth_key)&&typeof job.payload?.title==="string"&&typeof job.payload?.body==="string"){
      try{
-      const safe={id:String(job.payload.id||job.job_id).slice(0,80),title:job.payload.title.slice(0,80),body:job.payload.body.slice(0,240),destination:["#notices","#home","#offers-ui","#mine","#growth"].includes(job.payload.destination)?job.payload.destination:"#notices",sound:job.payload.sound!==false,...(typeof job.payload.image_path==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(job.payload.image_path)?{image:url+"/storage/v1/object/public/nargis-notice-images-v2/"+job.payload.image_path}:{})};
+      const safe={id:String(job.payload.id||job.job_id).slice(0,80),title:job.payload.title.slice(0,80),body:job.payload.body.slice(0,240),destination:safeDestination(job.payload.destination),sound:job.payload.sound!==false,...(typeof job.payload.image_path==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(job.payload.image_path)?{image:url+"/storage/v1/object/public/nargis-notice-images-v2/"+job.payload.image_path}:{})};
       const result=await webpush.sendNotification({endpoint:job.endpoint,keys:{p256dh:job.p256dh,auth:job.auth_key}},JSON.stringify(safe),{vapidDetails:{subject:"https://elnargis.pages.dev",publicKey:config.publicKey,privateKey:config.privateKey},TTL:86400,urgency:"normal",contentEncoding:"aes128gcm",timeout:8000});
       code=result.statusCode;
      }catch(error){const e=error as {statusCode?:number};code=Number.isInteger(e.statusCode)?Number(e.statusCode):503;}
