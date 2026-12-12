@@ -13,6 +13,7 @@ test('admin moderation categories render as independent RTL grid cards with real
  assert.match(home,/لا توجد عناصر معلّقة/);
  assert.match(home,/فتح القائمة/);
  assert.match(home,/control-queue-state/);
+ assert.match(css,/grid-template-rows:auto auto auto auto/);
  assert.match(home,/فتح القائمة/);
  assert.match(home,/new Intl\.NumberFormat\('ar-EG'\)\.format\(count\)/);
  assert.doesNotMatch(home,/\?'—'/);
