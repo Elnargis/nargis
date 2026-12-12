@@ -67,7 +67,9 @@ async function residentRecovery(browser) {
     forbiddenHosts: [],
     failedRefreshStatus: 0,
     sectionsFailures: 0,
-    businessFailures: 0
+    businessFailures: 0,
+    ratingRequestStartedAt: 0,
+    ratingRequestFinishedAt: 0
   };
 
   await page.route('**/*', async route => {
@@ -106,6 +108,13 @@ async function residentRecovery(browser) {
       ]);
     }
 
+    if (path === '/rest/v1/rpc/business_rating_summaries') {
+      observed.ratingRequestStartedAt = Date.now();
+      await sleep(1200);
+      observed.ratingRequestFinishedAt = Date.now();
+      return reply(route, 200, [{ business_id: '00000000-0000-4000-8000-000000000001', average_stars: 4.8, rating_count: 10 }]);
+    }
+
     if (path === '/rest/v1/businesses' && url.searchParams.get('limit') === '6') {
       observed.publicAttempts.push('businesses');
       if (scenario.failBusinesses > 0) {
@@ -137,6 +146,13 @@ async function residentRecovery(browser) {
     // refreshing the expired session while public catalog reads continue independently.
     const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false));
     await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { timeout: 10000 });
+    const ratingCardHeightBefore = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
+    await page.waitForSelector('.resident-business-card .rating-summary:not(.rating-summary-placeholder)', { timeout: 10000 });
+    const ratingCardHeightAfter = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
+    assert.ok(Math.abs(ratingCardHeightAfter - ratingCardHeightBefore) <= 1, 'resident card height must not shift when delayed rating summaries appear: ' + ratingCardHeightBefore + ' -> ' + ratingCardHeightAfter);
+    assert.ok(observed.ratingRequestFinishedAt >= observed.ratingRequestStartedAt && observed.ratingRequestStartedAt > 0, 'rating summary request must be delayed and measured');
+    process.stdout.write('RATING LAYOUT ' + JSON.stringify({ before: ratingCardHeightBefore, after: ratingCardHeightAfter, delta: ratingCardHeightAfter - ratingCardHeightBefore, requestMs: observed.ratingRequestFinishedAt - observed.ratingRequestStartedAt }) + '\\n');
     await page.waitForFunction(() => document.querySelectorAll('.resident-category-grid button').length > 0, null, { timeout: 10000 });
 
     assert.ok(observed.publicReads.some(x => x.table === 'app_sections'), 'public sections GET should succeed with expired session');
