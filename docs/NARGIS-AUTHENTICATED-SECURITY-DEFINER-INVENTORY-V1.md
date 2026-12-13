@@ -90,6 +90,18 @@ Do not apply a blanket session requirement to anonymous flows. These functions r
 
 The exact public fields, tenant filtering, rate limiting, and write effects still need to be tested. The allowlist must be based on the actual public contract, not merely on a function name.
 
+## Candidate V2 remediation added to the PR branch
+
+A follow-up migration has now been added at `supabase/migrations/20261213080000_nargis_complete_authenticated_definer_session_guard_v2.sql`. It:
+- Injects the active-session guard into every authenticated-executable PL/pgSQL SECURITY DEFINER function in the scoped application schemas, with an explicit exception for anonymous `record_search_interest_v2` telemetry.
+- Also guards the private PL/pgSQL implementations behind the public rating-reply, rating-moderation, and personal-search-interest wrappers.
+- Rewrites the affected SQL SECURITY DEFINER read paths as guarded PL/pgSQL implementations while retaining their output columns and ordering.
+- Changes the three public rating/interest wrappers to SECURITY INVOKER and grants authenticated execution only on the guarded private implementations.
+- Revokes direct authenticated execution of the internal `v5_verified_google` helper.
+- Fails the migration if any authenticated-executable PL/pgSQL SECURITY DEFINER function in scope remains unguarded.
+
+The PostgreSQL 17 harness was expanded to apply V1 and V2 in an ephemeral database and exercise 21 additional paths across the same nine session/account states (42 paths × 9 states = 378 matrix cases, plus 9 first-admin bootstrap cases). The expanded CI run is pending; no pass is claimed until its result and logs are inspected. The SQL replacement bodies and grants still require review against the full migration chain and live catalog before staging application.
+
 ## Remediation requirements
 
 1. Extend the inventory to all SECURITY DEFINER functions in the deployed schemas, their effective EXECUTE grants, public wrappers, callers, trigger/service-role-only functions, and intended anonymous functions.
