@@ -64,7 +64,7 @@
 - Cloudflare Pages remains the CDN/edge delivery layer. No production Pages settings or deployment targets were changed.
 
 ### Database
-Added and applied migration `20261213012000_nargis_merchant_feed_composite_indexes_v1.sql` to isolated staging:
+Added and applied migration `20261213003021_nargis_merchant_feed_composite_indexes_v1.sql` to isolated staging:
 
 - `businesses(owner_id, created_at DESC, id DESC)`
 - `catalog_items(business_id, created_at DESC, id DESC)`
