@@ -1,16 +1,17 @@
-import React,{useEffect,useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 
 export function useRatingSummaries(rows,enabled,revision=0){
  const ids=[...new Set((rows||[]).filter(r=>!r.demo).map(r=>r.id))].sort().join(',');
- const [result,setResult]=useState({key:'',values:{},error:false});
+ const [result,setResult]=useState({key:'',values:{},error:false,loading:false});
  const [reload,setReload]=useState(0);
  useEffect(()=>{
   if(!enabled||!ids||typeof window.nargisRatingSummaries!=='function')return;
-  let active=true;setResult({key:ids,values:{},error:false});
-  window.nargisRatingSummaries(ids.split(',')).then(values=>{if(active)setResult({key:ids,values,error:false});}).catch(()=>{if(active)setResult({key:ids,values:{},error:true});});
+  let active=true;
+  setResult(old=>({key:ids,values:old.values||{},error:false,loading:true}));
+  window.nargisRatingSummaries(ids.split(',')).then(values=>{if(active)setResult({key:ids,values,error:false,loading:false});}).catch(()=>{if(active)setResult(old=>({key:ids,values:old.values||{},error:true,loading:false}));});
   return()=>{active=false};
  },[enabled,ids,revision,reload]);
- return {values:enabled&&result.key===ids?result.values:{},error:enabled&&result.key===ids&&result.error,retry:()=>setReload(value=>value+1)};
+ return {values:enabled?result.values:{},loading:enabled&&result.key===ids&&result.loading,error:enabled&&result.key===ids&&result.error,retry:()=>setReload(value=>value+1)};
 }
 export function RatingStars({rating,reserve=false}){
  if(!rating)return reserve?<span className="rating-summary rating-summary-placeholder" aria-hidden="true"><span className="rating-stars">★★★★★</span><b>0.0</b></span>:null;
@@ -18,13 +19,41 @@ export function RatingStars({rating,reserve=false}){
  return <span className="rating-summary" aria-label={count?average+' من 5، '+count+' تقييم':'لا توجد تقييمات بعد'}><span className="rating-stars" aria-hidden="true">{[1,2,3,4,5].map(n=><span key={n} className={n<=Math.round(average)?'filled':''}>★</span>)}</span><b>{count?average.toFixed(1):'جديد'}</b>{count>0&&<small>({count})</small>}</span>;
 }
 
+const publicRatingCommentsCache=new Map();
+if(typeof window!=='undefined'){
+ window.addEventListener('nargis-auth-changed',()=>publicRatingCommentsCache.clear());
+ window.addEventListener('nargis-data-cache-invalidated',()=>publicRatingCommentsCache.clear());
+}
 function PublicRatingComments({businessId}){
- const [rows,setRows]=useState([]),[state,setState]=useState('loading');
- useEffect(()=>{let active=true;window.nargisPublicRatingComments(businessId).then(data=>{if(active){setRows(data);setState('ready')}}).catch(()=>{if(active)setState('error')});return()=>{active=false}},[businessId]);
- if(state==='loading')return <p className="public-rating-status">جاري تحميل التعليقات المعتمدة…</p>;
- if(state==='error')return <p className="public-rating-status">تعذر تحميل التعليقات حاليًا.</p>;
- if(!rows.length)return null;
- return <section className="public-rating-comments"><h3>آراء العملاء المعتمدة</h3>{rows.map((r,i)=><article key={r.updated_at+'-'+i}><RatingStars rating={{average:r.stars,count:1}}/><p>{r.comment}</p>{r.owner_reply&&<div className="public-owner-reply"><b>رد صاحب النشاط</b><p>{r.owner_reply}</p></div>}</article>)}</section>;
+ const sentinel=useRef(null),[nearBusinessId,setNearBusinessId]=useState(''),[rows,setRows]=useState([]),[state,setState]=useState('idle'),[retry,setRetry]=useState(0);
+ useEffect(()=>{
+  setNearBusinessId('');
+  const cached=publicRatingCommentsCache.get(businessId);
+  if(cached&&Date.now()-cached.at<60000){setRows(cached.rows);setState('ready');return;}
+  setRows([]);setState('idle');
+  const target=sentinel.current;if(!target)return;
+  if(!('IntersectionObserver' in window)){setNearBusinessId(businessId);return;}
+  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setNearBusinessId(businessId);observer.disconnect();}},{rootMargin:'160px'});
+  observer.observe(target);return()=>observer.disconnect();
+ },[businessId]);
+ useEffect(()=>{
+  if(nearBusinessId!==businessId)return;
+  let active=true;setState('loading');
+  if(typeof window.nargisPublicRatingComments!=='function'){setState('error');return()=>{active=false};}
+  window.nargisPublicRatingComments(businessId).then(data=>{
+   const value=Array.isArray(data)?data:[];
+   publicRatingCommentsCache.set(businessId,{at:Date.now(),rows:value});
+   while(publicRatingCommentsCache.size>20)publicRatingCommentsCache.delete(publicRatingCommentsCache.keys().next().value);
+   if(active){setRows(value);setState('ready');}
+  }).catch(()=>{if(active)setState('error');});
+  return()=>{active=false};
+ },[businessId,nearBusinessId,retry]);
+ const sentinelNode=<div ref={sentinel} className="public-rating-comments-sentinel" aria-hidden="true"/>;
+ if(state==='idle')return sentinelNode;
+ if(state==='loading')return <>{sentinelNode}<p className="public-rating-status">جاري تحميل التعليقات المعتمدة…</p></>;
+ if(state==='error')return <>{sentinelNode}<p className="public-rating-status" role="status">تعذر تحميل التعليقات حاليًا. <button type="button" onClick={()=>setRetry(value=>value+1)}>إعادة المحاولة</button></p></>;
+ if(!rows.length)return sentinelNode;
+ return <>{sentinelNode}<section className="public-rating-comments"><h3>آراء العملاء المعتمدة</h3>{rows.map((r,i)=><article key={r.updated_at+'-'+i}><RatingStars rating={{average:r.stars,count:1}}/><p>{r.comment}</p>{r.owner_reply&&<div className="public-owner-reply"><b>رد صاحب النشاط</b><p>{r.owner_reply}</p></div>}</article>)}</section></>;
 }
 
 export function RatingPanel({business,ready}){
@@ -41,7 +70,7 @@ export function RatingPanel({business,ready}){
   finally{setBusy(false)}
  };
  return <section className="store-rating-panel">
-  <div className="store-rating-heading"><div><h2>تقييم النشاط</h2>{summary?<RatingStars rating={summary}/>:<small>التقييمات غير متاحة حاليًا</small>}{ratingFeed.error&&<small role="status">تعذر تحميل التقييمات. <button type="button" onClick={ratingFeed.retry}>إعادة المحاولة</button></small>}</div><button className="rating-action" type="button" onClick={()=>{setOpen(v=>!v);setMessage('')}} aria-expanded={open}>قيّم تجربتك</button></div>
+  <div className="store-rating-heading"><div><h2>تقييم النشاط</h2>{summary?<RatingStars rating={summary}/>:ratingFeed.error?<small role="status">تعذر تحميل التقييمات. <button type="button" onClick={ratingFeed.retry}>إعادة المحاولة</button></small>:<small role="status">{ready?'جاري تحميل التقييمات…':'تحميل بيانات النشاط…'}</small>}</div><button className="rating-action" type="button" onClick={()=>{setOpen(v=>!v);setMessage('')}} aria-expanded={open}>قيّم تجربتك</button></div>
   {open&&<form className="rating-form" onSubmit={submit}>
    <p>تقييمك بيساعد صاحب النشاط وإدارة النرجس على تحسين الخدمة.</p>
    <fieldset disabled={busy}><legend>اختار عدد النجوم</legend><div className="rating-picker" role="radiogroup" aria-label="عدد النجوم">{[1,2,3,4,5].map(n=><label key={n} className={n<=stars?'selected':''}><input type="radio" name="stars" value={n} checked={stars===n} onChange={()=>setStars(n)} required aria-label={n+' من 5'}/><span aria-hidden="true">★</span></label>)}</div></fieldset>
