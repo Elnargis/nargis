@@ -29,6 +29,8 @@ CREATE ROLE service_role NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA nargis_private;
 CREATE SCHEMA nargis_growth_private;
+CREATE SCHEMA nargis_ads_private;
+CREATE SCHEMA nargis_rating_internal;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
  SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
@@ -703,6 +705,22 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
 BEGIN
  RETURN nargis_private._record_definer_probe('moderate_business_rating');
 END $probe$;
+CREATE FUNCTION nargis_growth_private.record_search_interest_v2(p_topics text[],p_area text,p_session uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ RETURN nargis_private._record_definer_probe('record_search_interest_v2');
+END $probe$;
+CREATE FUNCTION nargis_ads_private.record_ad_event_v1(p_campaign_id uuid,p_placement text,p_event text,p_session uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ RETURN nargis_private._record_definer_probe('record_ad_event_v1');
+END $probe$;
+REVOKE ALL ON FUNCTION nargis_growth_private.record_search_interest_v2(text[],text,uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_ads_private.record_ad_event_v1(uuid,text,text,uuid) FROM PUBLIC,anon,authenticated;
+GRANT USAGE ON SCHEMA nargis_growth_private,nargis_ads_private TO anon;
+GRANT EXECUTE ON FUNCTION nargis_growth_private.record_search_interest_v2(text[],text,uuid),
+ nargis_ads_private.record_ad_event_v1(uuid,text,text,uuid) TO anon,authenticated;
+
 CREATE FUNCTION nargis_growth_private.record_personal_search_interest_v1(p_topics text[],p_source_kind text,p_source_id uuid)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
 BEGIN
@@ -785,7 +803,7 @@ def reset_admin_state(cur):
     cur.execute("UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL,admin_deleted_at=NULL,admin_deleted_by=NULL,admin_deleted_reason=NULL,paused=false,status='approved',review_revision=1 WHERE id IN (%s,%s)",(BIZ,OWN_BIZ))
 
 def main():
-    report={"generated_at":datetime.now(timezone.utc).isoformat(),"postgresql":None,"matrix":[],"claim_first_admin":None,
+    report={"generated_at":datetime.now(timezone.utc).isoformat(),"postgresql":None,"matrix":[],"claim_first_admin":None,"anonymous_allowlist":[],
       "safety":{"ephemeral_only":True,"synthetic_only":True,"supabase_used":False,"production_used":False,
        "application_policy_changed":False,"migration_changed":False,"migration_applied_ephemerally":False,"expanded_migration_applied_ephemerally":False,"rollback":False}}
     conn=psycopg.connect(DSN)
@@ -980,6 +998,22 @@ def main():
             row.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
             report["matrix"].append(row)
 
+        # Guest telemetry exceptions must remain callable without JWT sessions.
+        anonymous_endpoints=[
+          ("record_search_interest_v2","SELECT nargis_growth_private.record_search_interest_v2(ARRAY['food'],'all',%s)",(SESSION,)),
+          ("record_ad_event_v1","SELECT nargis_ads_private.record_ad_event_v1(%s,'A01','impression',%s)",(TRIAL_CAMPAIGN,SESSION)),
+        ]
+        for name,sql,args in anonymous_endpoints:
+          clear_actor(c)
+          c.execute("SELECT set_config('request.jwt.claim.sub','',true)")
+          c.execute("SELECT set_config('request.jwt.claims','{}',true)")
+          c.execute("SELECT set_config('request.jwt.claim.role','anon',true)")
+          c.execute("DELETE FROM nargis_private.definer_probe_effects")
+          row=attempt(c,name,sql,args,
+            "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",(name,))
+          row.update({"session_case":"anonymous_without_jwt","expected_accepted":True})
+          report["anonymous_allowlist"].append(row)
+
         # First-admin bootstrap is tested independently for every session/account state.
         claim_cases=[]
         for scenario,sid,mutation in scenarios:
@@ -1017,6 +1051,7 @@ def main():
           claim.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
           claim_cases.append(claim)
         report["claim_first_admin"]=claim_cases
+        report["anonymous_allowlist_failures"]=sum(1 for x in report["anonymous_allowlist"] if not x["accepted"] or not x["side_effect"])
         report["security_gaps"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])+sum(1 for x in claim_cases if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])
         report["unexpected_valid_rejections"]=sum(1 for x in report["matrix"] if x["session_case"]=="valid" and not x["accepted"])+sum(1 for x in claim_cases if x["session_case"]=="valid" and not x["accepted"])
         report["unexpected_invalid_acceptances"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"])+sum(1 for x in claim_cases if x["session_case"]!="valid" and x["accepted"])
@@ -1028,9 +1063,9 @@ def main():
       print(json.dumps({"postgresql":report["postgresql"],"matrix_cases":len(report["matrix"]),
        "security_gaps":report["security_gaps"],"unexpected_valid_rejections":report["unexpected_valid_rejections"],
        "unexpected_invalid_acceptances":report["unexpected_invalid_acceptances"],
-       "claim_first_admin":report["claim_first_admin"],"confirmed_gap_cases":report["confirmed_gap_cases"],
+       "claim_first_admin":report["claim_first_admin"],"anonymous_allowlist":report["anonymous_allowlist"],"anonymous_allowlist_failures":report["anonymous_allowlist_failures"],"confirmed_gap_cases":report["confirmed_gap_cases"],
        "safety":report["safety"]},indent=2))
-      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"] or not report["safety"]["expanded_migration_applied_ephemerally"]:
+      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or report["anonymous_allowlist_failures"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"] or not report["safety"]["expanded_migration_applied_ephemerally"]:
         raise RuntimeError("session-guard regression, migration application, or rollback failure")
     finally:
       conn.close()
