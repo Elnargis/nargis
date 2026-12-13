@@ -717,7 +717,7 @@ BEGIN
 END $probe$;
 REVOKE ALL ON FUNCTION nargis_growth_private.record_search_interest_v2(text[],text,uuid) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION nargis_ads_private.record_ad_event_v1(uuid,text,text,uuid) FROM PUBLIC,anon,authenticated;
-GRANT USAGE ON SCHEMA nargis_growth_private,nargis_ads_private TO anon;
+GRANT USAGE ON SCHEMA nargis_growth_private,nargis_ads_private,nargis_rating_internal TO anon,authenticated;
 GRANT EXECUTE ON FUNCTION nargis_growth_private.record_search_interest_v2(text[],text,uuid),
  nargis_ads_private.record_ad_event_v1(uuid,text,text,uuid) TO anon,authenticated;
 CREATE FUNCTION public.record_search_interest_v2(p_topics text[],p_area text,p_session uuid)
@@ -758,7 +758,92 @@ GRANT EXECUTE ON FUNCTION nargis_growth_private.accept_quote_v1(uuid,numeric),
  nargis_private.change_post_lifecycle(uuid,text,bigint),nargis_private.can_appeal(text,uuid,bigint),
  nargis_private.submit_business_rating(uuid,integer,text),nargis_private.business_rating_feedback(uuid,integer),
  nargis_private.business_rating_quality_metrics(uuid),nargis_private.v5_request_admin(),
+
  nargis_private.v5_admin_access_status() TO authenticated;
+
+CREATE FUNCTION nargis_private.admin_queue_counts_fast_v1()
+RETURNS TABLE(entity_type text,total bigint)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ RETURN QUERY SELECT 'businesses'::text,0::bigint;
+END $probe$;
+CREATE FUNCTION public.admin_set_app_section_visibility(p_section_id text,p_enabled boolean,p_expected_revision bigint)
+RETURNS TABLE(id text,name text,is_enabled boolean,revision bigint,updated_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ PERFORM nargis_private._record_definer_probe('admin_set_app_section_visibility');
+ RETURN QUERY SELECT p_section_id,'Home'::text,p_enabled,p_expected_revision+1,now();
+END $probe$;
+CREATE FUNCTION public.get_business_directory_sections(p_business_id uuid)
+RETURNS TABLE(section_id text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ RETURN QUERY SELECT 'home'::text;
+END $probe$;
+CREATE FUNCTION public.save_business_directory_sections(p_business_id uuid,p_section_ids text[])
+RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ PERFORM nargis_private._record_definer_probe('save_business_directory_sections');
+ RETURN cardinality(p_section_ids);
+END $probe$;
+
+CREATE FUNCTION nargis_growth_private.broadcast_v1(p_audience text,p_area text,p_category text,p_title text,p_body text,p_sound boolean,p_destination text,p_send_at timestamptz,p_preview boolean)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT nargis_growth_private.broadcast_v2(p_audience,p_area,p_category,p_title,p_body,p_sound,p_destination,p_send_at,p_preview,'general',null)
+$probe$;
+CREATE FUNCTION nargis_growth_private.can_upload_notice_image_v2(p_path text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT nargis_growth_private.notice_can_send_v2()
+    AND EXISTS(SELECT 1 FROM nargis_growth_private.notice_images_v2 WHERE path=p_path AND owner_id=auth.uid())
+$probe$;
+CREATE FUNCTION nargis_growth_private.push_public_key_v1()
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT 'fixture-public-key'::text WHERE auth.uid() IS NOT NULL
+$probe$;
+CREATE FUNCTION nargis_rating_internal.business_rating_summaries(p_business_ids uuid[])
+RETURNS TABLE(business_id uuid,average_stars numeric,rating_count bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT NULL::uuid,NULL::numeric,NULL::bigint WHERE false
+$probe$;
+CREATE FUNCTION nargis_rating_internal.business_rating_summary(p_business_id uuid)
+RETURNS TABLE(average_stars numeric,rating_count bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT NULL::numeric,NULL::bigint WHERE false
+$probe$;
+CREATE FUNCTION public.business_rating_public_comments(p_business_id uuid,p_limit integer DEFAULT 20)
+RETURNS TABLE(business_id uuid,business_name text,stars smallint,comment text,owner_reply text,updated_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT NULL::uuid,NULL::text,NULL::smallint,NULL::text,NULL::text,NULL::timestamptz WHERE false
+$probe$;
+CREATE FUNCTION nargis_ads_private.delivery_load_v2(p_ids uuid[])
+RETURNS TABLE(campaign_id uuid,placement_id text,load_bucket bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT NULL::uuid,NULL::text,NULL::bigint WHERE false
+$probe$;
+
+REVOKE ALL ON FUNCTION nargis_private.admin_queue_counts_fast_v1() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.admin_set_app_section_visibility(text,boolean,bigint) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.get_business_directory_sections(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.save_business_directory_sections(uuid,text[]) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.broadcast_v1(text,text,text,text,text,boolean,text,timestamptz,boolean) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.can_upload_notice_image_v2(text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.push_public_key_v1() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_rating_internal.business_rating_summaries(uuid[]) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_rating_internal.business_rating_summary(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.business_rating_public_comments(uuid,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_ads_private.delivery_load_v2(uuid[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION nargis_private.admin_queue_counts_fast_v1(),
+ public.admin_set_app_section_visibility(text,boolean,bigint),
+ public.get_business_directory_sections(uuid),
+ public.save_business_directory_sections(uuid,text[]),
+ nargis_growth_private.broadcast_v1(text,text,text,text,text,boolean,text,timestamptz,boolean),
+ nargis_growth_private.can_upload_notice_image_v2(text),
+ nargis_growth_private.push_public_key_v1() TO authenticated;
+GRANT EXECUTE ON FUNCTION nargis_rating_internal.business_rating_summaries(uuid[]),
+ nargis_rating_internal.business_rating_summary(uuid),
+ public.business_rating_public_comments(uuid,integer),
+ nargis_ads_private.delivery_load_v2(uuid[]) TO anon,authenticated;
 
 """
 
@@ -826,6 +911,34 @@ def main():
         expanded_migration_path=Path("supabase/migrations/20261213080000_nargis_complete_authenticated_definer_session_guard_v2.sql")
         c.execute(expanded_migration_path.read_text(encoding="utf-8"))
         report["safety"]["expanded_migration_applied_ephemerally"]=True
+        c.execute("INSERT INTO nargis_growth_private.notice_images_v2(path,owner_id) VALUES(%s,%s) ON CONFLICT(path) DO UPDATE SET owner_id=excluded.owner_id",("fixture-path",ADMIN))
+        catalog_assertions=[]
+        wrapper_checks=[
+          ("public.reply_business_rating","public.reply_business_rating(uuid,uuid,text)",(False,True,False)),
+          ("public.moderate_business_rating","public.moderate_business_rating(uuid,uuid,text)",(False,True,False)),
+          ("public.record_personal_search_interest_v1","public.record_personal_search_interest_v1(text[],text,uuid)",(False,True,False)),
+        ]
+        for name,signature,expected in wrapper_checks:
+          c.execute("SELECT p.prosecdef,has_function_privilege('authenticated',p.oid,'EXECUTE'),has_function_privilege('anon',p.oid,'EXECUTE') FROM pg_proc p WHERE p.oid=to_regprocedure(%s)",(signature,))
+          observed=c.fetchone()
+          catalog_assertions.append({"name":name,"ok":tuple(observed)==expected if observed else False,"observed":list(observed) if observed else None})
+        guarded_private_checks=[
+          ("nargis_private.reply_business_rating","nargis_private.reply_business_rating(uuid,uuid,text)"),
+          ("nargis_private.moderate_business_rating","nargis_private.moderate_business_rating(uuid,uuid,text)"),
+          ("nargis_growth_private.record_personal_search_interest_v1","nargis_growth_private.record_personal_search_interest_v1(text[],text,uuid)"),
+        ]
+        for name,signature in guarded_private_checks:
+          c.execute("SELECT p.prosecdef,has_function_privilege('authenticated',p.oid,'EXECUTE'),has_function_privilege('anon',p.oid,'EXECUTE'),position('PERFORM nargis_private.require_active_session();' IN pg_get_functiondef(p.oid))>0 FROM pg_proc p WHERE p.oid=to_regprocedure(%s)",(signature,))
+          observed=c.fetchone()
+          expected=(True,True,False,True)
+          catalog_assertions.append({"name":name,"ok":tuple(observed)==expected if observed else False,"observed":list(observed) if observed else None})
+        c.execute("SELECT has_function_privilege('authenticated','nargis_private.v5_verified_google(uuid)','EXECUTE'),has_function_privilege('anon','nargis_private.v5_verified_google(uuid)','EXECUTE')")
+        observed=c.fetchone()
+        catalog_assertions.append({"name":"nargis_private.v5_verified_google_revoked","ok":tuple(observed)==(False,False),"observed":list(observed)})
+        report["catalog_assertions"]=catalog_assertions
+        report["catalog_assertion_failures"]=sum(1 for x in catalog_assertions if not x["ok"])
+        if report["catalog_assertion_failures"]:
+          raise RuntimeError("catalog privilege/SECURITY INVOKER assertions failed")
         scenarios=[
           ("valid",SESSION,"none"),
           ("revoked",SESSION,"delete"),
@@ -985,6 +1098,18 @@ def main():
            "SELECT false",()),
           ("broadcast_stats_v2","SELECT count(*)>=0 FROM nargis_growth_private.broadcast_stats_v2(ARRAY['56000000-0000-0000-0000-000000000001']::uuid[])",(),
            "SELECT false",()),
+          ("admin_queue_counts_fast_v1","SELECT count(*)>=0 FROM nargis_private.admin_queue_counts_fast_v1()",(),
+           "SELECT false",()),
+          ("admin_set_app_section_visibility","SELECT EXISTS(SELECT 1 FROM public.admin_set_app_section_visibility(%s,true,1))",("home",),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("admin_set_app_section_visibility",)),
+          ("get_business_directory_sections","SELECT count(*)>=0 FROM public.get_business_directory_sections(%s)",(BIZ,),
+           "SELECT false",()),
+          ("save_business_directory_sections","SELECT public.save_business_directory_sections(%s,ARRAY['home','offers'])",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("save_business_directory_sections",)),
+          ("broadcast_v1_compatibility","SELECT nargis_growth_private.broadcast_v1('resident','all',NULL,'fixture','test',true,'#notices',now(),true)",(),
+           "SELECT false",()),
+          ("can_upload_notice_image_v2","SELECT nargis_growth_private.can_upload_notice_image_v2('fixture-path')",(),
+           "SELECT false",()),
         ]
         for scenario,sid,mutation in scenarios:
           reset_admin_state(c)
@@ -1006,10 +1131,14 @@ def main():
 
         # Guest telemetry exceptions must remain callable without JWT sessions.
         anonymous_endpoints=[
-          ("record_search_interest_v2","SELECT public.record_search_interest_v2(ARRAY['food'],'all',%s)",(SESSION,)),
-          ("record_ad_event_v1","SELECT nargis_ads_private.record_ad_event_v1(%s,'A01','impression',%s)",(TRIAL_CAMPAIGN,SESSION)),
+          ("record_search_interest_v2","SELECT public.record_search_interest_v2(ARRAY['food'],'all',%s)",(SESSION,),True),
+          ("record_ad_event_v1","SELECT nargis_ads_private.record_ad_event_v1(%s,'A01','impression',%s)",(TRIAL_CAMPAIGN,SESSION),True),
+          ("business_rating_summaries","SELECT count(*)>=0 FROM nargis_rating_internal.business_rating_summaries(ARRAY[]::uuid[])",(),False),
+          ("business_rating_summary","SELECT count(*)>=0 FROM nargis_rating_internal.business_rating_summary(%s)",(BIZ,),False),
+          ("business_rating_public_comments","SELECT count(*)>=0 FROM public.business_rating_public_comments(%s,20)",(BIZ,),False),
+          ("delivery_load_v2","SELECT count(*)>=0 FROM nargis_ads_private.delivery_load_v2(ARRAY[]::uuid[])",(),False),
         ]
-        for name,sql,args in anonymous_endpoints:
+        for name,sql,args,expected_side_effect in anonymous_endpoints:
           clear_actor(c)
           c.execute("SELECT set_config('request.jwt.claim.sub','',true)")
           c.execute("SELECT set_config('request.jwt.claims','{}',true)")
@@ -1034,8 +1163,20 @@ def main():
           c.execute("SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",(name,))
           probe_row=c.fetchone()
           row={"rpc":name,"accepted":accepted,"side_effect":bool(probe_row[0]) if probe_row else False,"error":error,
-            "session_case":"anonymous_without_jwt","expected_accepted":True}
+            "session_case":"anonymous_without_jwt","expected_accepted":True,"expected_side_effect":expected_side_effect}
           report["anonymous_allowlist"].append(row)
+
+        # Public-key retrieval is intentionally a safe authenticated read and does not
+        # reveal user data or mutate state; it must not be mistaken for a privileged write.
+        safe_read_allowlist=[]
+        clear_actor(c)
+        actor(c,ADMIN,None)
+        safe_row=attempt(c,"push_public_key_v1","SELECT nargis_growth_private.push_public_key_v1()",(),
+          "SELECT false",())
+        safe_row.update({"session_case":"authenticated_without_session_id","expected_accepted":True})
+        safe_read_allowlist.append(safe_row)
+        report["safe_read_allowlist"]=safe_read_allowlist
+        report["safe_read_allowlist_failures"]=sum(1 for x in safe_read_allowlist if not x["accepted"])
 
         # First-admin bootstrap is tested independently for every session/account state.
         claim_cases=[]
@@ -1074,7 +1215,7 @@ def main():
           claim.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
           claim_cases.append(claim)
         report["claim_first_admin"]=claim_cases
-        report["anonymous_allowlist_failures"]=sum(1 for x in report["anonymous_allowlist"] if not x["accepted"] or not x["side_effect"])
+        report["anonymous_allowlist_failures"]=sum(1 for x in report["anonymous_allowlist"] if not x["accepted"] or x["side_effect"]!=x["expected_side_effect"])
         report["security_gaps"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])+sum(1 for x in claim_cases if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])
         report["unexpected_valid_rejections"]=sum(1 for x in report["matrix"] if x["session_case"]=="valid" and not x["accepted"])+sum(1 for x in claim_cases if x["session_case"]=="valid" and not x["accepted"])
         report["unexpected_invalid_acceptances"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"])+sum(1 for x in claim_cases if x["session_case"]!="valid" and x["accepted"])
@@ -1086,9 +1227,9 @@ def main():
       print(json.dumps({"postgresql":report["postgresql"],"matrix_cases":len(report["matrix"]),
        "security_gaps":report["security_gaps"],"unexpected_valid_rejections":report["unexpected_valid_rejections"],
        "unexpected_invalid_acceptances":report["unexpected_invalid_acceptances"],
-       "claim_first_admin":report["claim_first_admin"],"anonymous_allowlist":report["anonymous_allowlist"],"anonymous_allowlist_failures":report["anonymous_allowlist_failures"],"confirmed_gap_cases":report["confirmed_gap_cases"],
+       "claim_first_admin":report["claim_first_admin"],"anonymous_allowlist":report["anonymous_allowlist"],"anonymous_allowlist_failures":report["anonymous_allowlist_failures"],"safe_read_allowlist":report["safe_read_allowlist"],"safe_read_allowlist_failures":report["safe_read_allowlist_failures"],"catalog_assertions":report["catalog_assertions"],"catalog_assertion_failures":report["catalog_assertion_failures"],"confirmed_gap_cases":report["confirmed_gap_cases"],
        "safety":report["safety"]},indent=2))
-      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or report["anonymous_allowlist_failures"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"] or not report["safety"]["expanded_migration_applied_ephemerally"]:
+      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or report["anonymous_allowlist_failures"] or report["safe_read_allowlist_failures"] or report["catalog_assertion_failures"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"] or not report["safety"]["expanded_migration_applied_ephemerally"]:
         raise RuntimeError("session-guard regression, migration application, or rollback failure")
     finally:
       conn.close()
