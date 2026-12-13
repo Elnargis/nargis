@@ -655,6 +655,8 @@ def main():
           ("mismatched_session",OTHER_SESSION,"none"),
           ("auth_banned",SESSION,"ban"),
           ("account_suspended",SESSION,"suspend"),
+          ("account_deleted",SESSION,"delete_account"),
+          ("auth_sync_pending",SESSION,"sync_pending"),
         ]
         endpoints=[
           ("set_business_control", "SELECT public.set_business_control_v1(%s,'pause','matrix session test',now()+interval '1 day',1)",(BIZ,),
@@ -706,6 +708,8 @@ def main():
           elif mutation=="expire": c.execute("UPDATE auth.sessions SET not_after=now()-interval '1 minute' WHERE id=%s",(SESSION,))
           elif mutation=="ban": c.execute("UPDATE auth.users SET banned_until=now()+interval '1 day' WHERE id=%s",(ADMIN,))
           elif mutation=="suspend": c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(ADMIN,))
+          elif mutation=="delete_account": c.execute("INSERT INTO nargis_private.account_controls(user_id,deleted_at,revision) VALUES(%s,now(),1)",(ADMIN,))
+          elif mutation=="sync_pending": c.execute("INSERT INTO nargis_private.account_controls(user_id,auth_sync_pending,revision) VALUES(%s,true,1)",(ADMIN,))
           if mutation=="none" and sid==OTHER_SESSION:
             c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,not_after=NULL",(OTHER_SESSION,TARGET))
           # Mirror the same seven session/account states for the business owner.
@@ -724,6 +728,12 @@ def main():
           elif mutation=="suspend":
             c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(OWNER_SESSION,OWNER))
             c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(OWNER,))
+          elif mutation=="delete_account":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(OWNER_SESSION,OWNER))
+            c.execute("INSERT INTO nargis_private.account_controls(user_id,deleted_at,revision) VALUES(%s,now(),1)",(OWNER,))
+          elif mutation=="sync_pending":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(OWNER_SESSION,OWNER))
+            c.execute("INSERT INTO nargis_private.account_controls(user_id,auth_sync_pending,revision) VALUES(%s,true,1)",(OWNER,))
           elif sid==OTHER_SESSION:
             owner_sid=OTHER_SESSION
           actor(c,ADMIN,sid)
@@ -772,6 +782,12 @@ def main():
           elif mutation=="suspend":
             c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(CLAIM_SESSION,CLAIMANT))
             c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(CLAIMANT,))
+          elif mutation=="delete_account":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(CLAIM_SESSION,CLAIMANT))
+            c.execute("INSERT INTO nargis_private.account_controls(user_id,deleted_at,revision) VALUES(%s,now(),1)",(CLAIMANT,))
+          elif mutation=="sync_pending":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(CLAIM_SESSION,CLAIMANT))
+            c.execute("INSERT INTO nargis_private.account_controls(user_id,auth_sync_pending,revision) VALUES(%s,true,1)",(CLAIMANT,))
           elif sid==OTHER_SESSION:
             c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,not_after=NULL",(OTHER_SESSION,TARGET))
             claim_sid=OTHER_SESSION
