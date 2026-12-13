@@ -165,11 +165,11 @@ language sql stable security definer set search_path=''
 as $function$ select * from nargis_rating_internal.business_rating_public_comments(p_business_id,p_limit) $function$;
 
 create or replace function public.reply_business_rating(p_business_id uuid,p_reviewer_id uuid,p_reply text)
-returns boolean language sql security definer set search_path=''
+returns boolean language sql security invoker set search_path=''
 as $function$ select nargis_private.reply_business_rating(p_business_id,p_reviewer_id,p_reply) $function$;
 
 create or replace function public.moderate_business_rating(p_business_id uuid,p_reviewer_id uuid,p_status text)
-returns boolean language sql security definer set search_path=''
+returns boolean language sql security invoker set search_path=''
 as $function$ select nargis_private.moderate_business_rating(p_business_id,p_reviewer_id,p_status) $function$;
 
 revoke all on function public.business_rating_public_comments(uuid,integer) from public,anon,authenticated;
@@ -181,3 +181,6 @@ revoke all on function nargis_rating_internal.business_rating_public_comments(uu
 grant execute on function public.business_rating_public_comments(uuid,integer) to anon,authenticated;
 grant execute on function public.reply_business_rating(uuid,uuid,text) to authenticated;
 grant execute on function public.moderate_business_rating(uuid,uuid,text) to authenticated;
+grant usage on schema nargis_private to authenticated;
+grant execute on function nargis_private.reply_business_rating(uuid,uuid,text) to authenticated;
+grant execute on function nargis_private.moderate_business_rating(uuid,uuid,text) to authenticated;
