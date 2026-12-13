@@ -68,13 +68,14 @@ jobs:
                 f"- Matrix checks: **{len(d['matrix'])}**",
                 f"- Confirmed non-valid-session side effects: **{d['security_gaps']}**",
                 f"- Valid-session unexpected rejections: **{d['unexpected_valid_rejections']}**",
+                f"- Invalid-session acceptances: **{d['unexpected_invalid_acceptances']}**",
                 '', '| RPC | Session case | Accepted | Side effect | Expected accepted |','|---|---|---:|---:|---:|']
           for x in d['matrix']:
             rows.append(f"| {x['rpc']} | {x['session_case']} | {x['accepted']} | {x['side_effect']} | {x['expected_accepted']} |")
           rows += ['', '| First-admin claim | Session case | Accepted | Side effect | Expected accepted |','|---|---|---:|---:|---:|']
           for c in d['claim_first_admin']:
             rows.append(f"| claim_first_admin | {c['session_case']} | {c['accepted']} | {c['side_effect']} | {c['expected_accepted']} |")
-          rows += ['', 'Synthetic identities only; ephemeral PostgreSQL; transaction rolled back; no Supabase/production/app migration changes.']
+          rows += ['', 'The migration under test was applied only to ephemeral PostgreSQL; synthetic identities; transaction rolled back; no Supabase or production connection.']
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write('\n'.join(rows)+'\n')
           PY
       - name: Upload raw matrix
