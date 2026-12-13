@@ -305,7 +305,6 @@ function AppShell({entryRole}={}) {
         });
         if (stopped) return;
       }
-      await roleHomeChunks;
       const root=document.getElementById('main');
       if(root)root.setAttribute('aria-busy','false');
       // Auth callbacks and the legacy role router may replace the hash during boot.
