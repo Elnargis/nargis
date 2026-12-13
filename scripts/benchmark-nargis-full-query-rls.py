@@ -7,7 +7,7 @@ compares current indexes with candidate-only alternatives, then ROLLBACKs.
 No Supabase URL/key is accepted or used.
 """
 from __future__ import annotations
-import json, os, statistics, time
+import hashlib, json, os, statistics, time, uuid
 from datetime import datetime, timezone
 from pathlib import Path
 import psycopg
@@ -16,9 +16,9 @@ DSN = os.environ.get("DATABASE_URL", "postgresql://postgres:postgres@localhost:5
 OUT = Path(os.environ.get("BENCHMARK_OUTPUT", "artifacts/nargis-full-query-rls-benchmark.json"))
 REPEATS = int(os.environ.get("BENCHMARK_REPEATS", "5"))
 LIMIT = 25
-OWNER = "00000000-0000-4000-8000-000000000001"
-OTHER_OWNER = "00000000-0000-4000-8000-000000000002"
-TARGET_BIZ = "00000000-0000-4000-8000-000000000010"
+OWNER = str(uuid.UUID(hashlib.md5(b"owner-1").hexdigest()))
+OTHER_OWNER = str(uuid.UUID(hashlib.md5(b"owner-2").hexdigest()))
+TARGET_BIZ = str(uuid.UUID(hashlib.md5(b"biz-10").hexdigest()))
 NOW = "2026-12-13 12:00:00+00"
 
 SETUP = r"""
@@ -164,7 +164,7 @@ QUERIES = [
   b.id AS joined_business_id,b.name AS business_name,b.area_id,b.category_id,b.public_phone,b.status AS business_status
   FROM catalog_items ci JOIN businesses b ON b.id=ci.business_id
   WHERE ci.business_id=%s::uuid AND ci.status='approved' AND b.status='approved' AND NOT b.paused
-  AND b.area_id=5 AND b.category_id=10 AND ci.available=true
+  AND b.area_id=11 AND b.category_id=11 AND ci.available=true
   ORDER BY ci.created_at DESC,ci.id ASC LIMIT 25""","params":(TARGET_BIZ,)},
  {"name":"resident_store_catalog_authenticated_public","role":"authenticated","uid":OTHER_OWNER,
   "sql":"""SELECT ci.id,ci.business_id,ci.kind,ci.name,ci.description,ci.price,ci.available,ci.status,ci.created_at,
