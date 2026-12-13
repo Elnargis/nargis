@@ -1,6 +1,6 @@
 import { ResidentCommerceFilters } from './resident-commerce-filters.jsx';
 import {homeCategories,CommerceCategoryArt,ResidentApprovedBusinessCard} from './resident-catalog-shared.jsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {SmartPlacement,useSmartPlacements,recordSearchInterest} from './smart-ads-ui.jsx';
 import {useRatingSummaries,RatingStars} from './ratings.jsx';
 
@@ -18,6 +18,7 @@ export function createResidentDirectory(shared) {
     const [taxonomyState,setTaxonomyState]=useState('loading');
     const [taxonomyRetry,setTaxonomyRetry]=useState(0);
     const [result,setResult]=useState({state:'idle',items:[],hasMore:false,demo:false});
+    const previousQuery=useRef('');
     const [refresh,setRefresh]=useState(0);
     const [areaVersion,setAreaVersion]=useState(0);
     useEffect(()=>{const changed=()=>{setPage(0);window.nargisDirectoryUpdate?.({page:0});setRefresh(x=>x+1);};const visible=()=>{if(document.visibilityState==='visible')setRefresh(x=>x+1);};window.addEventListener('nargis-demo-change',changed);window.addEventListener('focus',changed);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('nargis-demo-change',changed);window.removeEventListener('focus',changed);document.removeEventListener('visibilitychange',visible);};},[]);
@@ -38,6 +39,7 @@ export function createResidentDirectory(shared) {
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisDirectoryPage!=='function')return;
       let cancelled=false;
+      const delay=q.trim()&&q!==previousQuery.current?400:0;previousQuery.current=q;
       setResult(old=>old.state==='ready'&&old.queryKey===q
         ?{...old,refreshing:true,refreshError:false}
         :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});
@@ -45,7 +47,7 @@ export function createResidentDirectory(shared) {
         .then(data=>{if(!cancelled&&data)setResult({state:'ready',...data,queryKey:q,refreshing:false,refreshError:false});})
         .catch(()=>{if(!cancelled)setResult(old=>old.state==='ready'&&old.queryKey===q
           ?{...old,refreshing:false,refreshError:true}
-          :{state:'error',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});}),400);
+          :{state:'error',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});}),delay);
       return()=>{cancelled=true;window.clearTimeout(timer);window.nargisCancelDirectoryPage?.();};
     },[active,ready,q,cat,sort,page,refresh,areaVersion]);
     useEffect(()=>{if(!active||!ready||!q.trim()||page!==0||result.state!=='ready'||result.demo||result.queryKey!==q)return;const timer=setTimeout(()=>recordSearchInterest(q),850);return()=>clearTimeout(timer);},[active,ready,q,page,result,areaVersion]);
