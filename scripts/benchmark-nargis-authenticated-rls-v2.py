@@ -13,6 +13,7 @@ UID2=str(uuid.UUID(hashlib.md5(b"owner-2").hexdigest()))
 ADMIN=str(uuid.UUID(hashlib.md5(b"admin-user").hexdigest()))
 TARGET=str(uuid.UUID(hashlib.md5(b"biz-10").hexdigest()))
 OTHER_PRIVATE=str(uuid.UUID(hashlib.md5(b"biz-9").hexdigest()))
+OTHER_OWNER_BIZ=str(uuid.UUID(hashlib.md5(b"biz-4018").hexdigest()))
 NOW="2026-12-13 12:00:00+00"
 
 SETUP=r"""
@@ -180,7 +181,7 @@ def main():
     ("resident_offers_business_and_region","SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,o.starts_at,o.ends_at,o.status,o.created_at,b.id joined_business_id,b.name business_name,b.area_id,b.category_id,b.public_phone,b.status business_status FROM offers o JOIN businesses b ON b.id=o.business_id WHERE o.business_id=%s::uuid AND o.status='approved' AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz AND b.status='approved' AND NOT b.paused AND b.area_id=%s ORDER BY o.created_at DESC,o.id ASC LIMIT 25",(TARGET,11)),
     ("global_offers_title_description","SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,o.starts_at,o.ends_at,o.status,o.created_at,b.id joined_business_id,b.name business_name,b.area_id,b.category_id,b.public_phone,b.status business_status FROM offers o JOIN businesses b ON b.id=o.business_id WHERE o.status='approved' AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz AND b.status='approved' AND NOT b.paused AND b.area_id=11 AND b.category_id=11 AND (o.title ILIKE %s OR o.description ILIKE %s) ORDER BY o.created_at DESC,o.id ASC LIMIT 25",("%title 1%","%title 1%"))]
    for case,role,uid in cases:
-    for check_name,biz in [("requested_business",TARGET),("other_private_business",OTHER_PRIVATE)]:
+    for check_name,biz in [("requested_business",TARGET),("other_private_business",OTHER_PRIVATE),("other_owner_own_business",OTHER_OWNER_BIZ)]:
      c.execute("RESET ROLE"); c.execute("SELECT set_config('request.jwt.claim.sub',%s,true)",(uid or "",))
      c.execute("SET LOCAL ROLE "+role)
      c.execute("SELECT count(*) FROM businesses WHERE id=%s::uuid",(biz,))
