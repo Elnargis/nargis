@@ -1,5 +1,7 @@
 # NARGIS super-admin SECURITY DEFINER session-guard audit v1
 
+> **Superseded by the comprehensive V2 audit:** [NARGIS-ADMIN-RPC-SESSION-MATRIX-V2.md](NARGIS-ADMIN-RPC-SESSION-MATRIX-V2.md). V1 remains the historical focused reproduction of the first two public-wrapper bypasses; V2 expands the inventory and tests 21 RPC paths plus the first-admin bootstrap across seven session/account states.
+
 **Branch:** `work/nargis-performance-optimization-v1`  
 **PR:** [#14](https://github.com/abdelrahmanalaaegy/nargis/pull/14) — open, draft, unmerged  
 **Verified source commit:** `203b4a5ff111886c69c7b19982e6fb2d6d896328`  
