@@ -233,7 +233,7 @@ RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT na
 
 
 CREATE FUNCTION nargis_private.set_account_control(p_user uuid,p_suspended boolean,p_reason text,p_revision bigint)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE target_email text; old_revision bigint; old_state boolean;
 BEGIN
  IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=auth.uid()) THEN
@@ -255,14 +255,14 @@ BEGIN
  INSERT INTO nargis_private.account_control_audit(user_id,actor_id,suspended,reason)
  VALUES(p_user,auth.uid(),p_suspended,trim(p_reason));
  RETURN true;
-END $;
+END $$;
 CREATE FUNCTION public.set_account_control(p_user uuid,p_suspended boolean,p_reason text,p_revision bigint)
-RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
- SELECT nargis_private.set_account_control(p_user,p_suspended,p_reason,p_revision) $;
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+ SELECT nargis_private.set_account_control(p_user,p_suspended,p_reason,p_revision) $$;
 
 CREATE FUNCTION nargis_private.account_control_history(p_user uuid,p_offset integer)
 RETURNS TABLE(suspended boolean,reason text,created_at timestamptz)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=auth.uid()) THEN
   RAISE EXCEPTION 'not authorized' USING ERRCODE='42501';
@@ -270,11 +270,11 @@ BEGIN
  IF p_user IS NULL OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 240000 THEN RAISE EXCEPTION 'invalid query'; END IF;
  RETURN QUERY SELECT a.suspended,a.reason,a.created_at FROM nargis_private.account_control_audit a
  WHERE a.user_id=p_user ORDER BY a.created_at DESC,a.id DESC LIMIT 25 OFFSET p_offset;
-END $;
+END $$;
 CREATE FUNCTION public.account_control_history(p_user uuid,p_offset integer)
 RETURNS TABLE(suspended boolean,reason text,created_at timestamptz)
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
- SELECT * FROM nargis_private.account_control_history(p_user,p_offset) $;
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+ SELECT * FROM nargis_private.account_control_history(p_user,p_offset) $$;
 
 CREATE FUNCTION nargis_private.begin_account_auth_control_v1(
  p_action text,p_user uuid,p_reason text,p_revision bigint,p_suspended_until timestamptz,p_current_banned_until timestamptz)
