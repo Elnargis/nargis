@@ -151,7 +151,7 @@ def walk(n):
  yield n
  for c in n.get("Plans",[]): yield from walk(c)
 def summary(doc):
- root=doc[0]; nodes=list(walk(root["Plan"]))
+ root=doc[0]; p=root["Plan"]; nodes=list(walk(p))
  return {"planning_ms":root.get("Planning Time"),"execution_ms":root.get("Execution Time"),
  "shared_hit":p.get("Shared Hit Blocks",0),
  "shared_read":p.get("Shared Read Blocks",0),
