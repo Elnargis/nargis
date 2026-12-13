@@ -293,6 +293,8 @@ REVOKE ALL ON FUNCTION nargis_private.v5_verified_google(uuid)
 
 -- Patch every authenticated-executable PL/pgSQL SECURITY DEFINER function in
 -- the application schemas, not only a hand-maintained list of RPC names.
+-- Guest telemetry is intentionally exempt: these endpoints validate their own
+-- anonymous event/session nonce contracts and remain available without JWT sessions.
 -- Also patch private implementations called by public SECURITY DEFINER wrappers.
 DO $migration$
 DECLARE
@@ -326,8 +328,11 @@ BEGIN
       AND p.prosecdef
       AND l.lanname = 'plpgsql'
       AND p.prorettype <> 'trigger'::regtype
-      AND n.nspname IN ('nargis_private', 'nargis_growth_private', 'public')
-      AND p.proname <> 'record_search_interest_v2'
+      AND n.nspname IN ('public', 'nargis_private', 'nargis_growth_private', 'nargis_ads_private', 'nargis_rating_internal')
+      AND NOT (
+        (n.nspname = 'nargis_growth_private' AND p.proname = 'record_search_interest_v2')
+        OR (n.nspname = 'nargis_ads_private' AND p.proname = 'record_ad_event_v1')
+      )
       AND (
         has_function_privilege('authenticated', p.oid, 'EXECUTE')
         OR p.proname = ANY (v_internal_callees)
@@ -357,8 +362,11 @@ BEGIN
       AND p.prosecdef
       AND l.lanname = 'plpgsql'
       AND p.prorettype <> 'trigger'::regtype
-      AND n.nspname IN ('nargis_private', 'nargis_growth_private', 'public')
-      AND p.proname <> 'record_search_interest_v2'
+      AND n.nspname IN ('public', 'nargis_private', 'nargis_growth_private', 'nargis_ads_private', 'nargis_rating_internal')
+      AND NOT (
+        (n.nspname = 'nargis_growth_private' AND p.proname = 'record_search_interest_v2')
+        OR (n.nspname = 'nargis_ads_private' AND p.proname = 'record_ad_event_v1')
+      )
       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
       AND position(
         'PERFORM nargis_private.require_active_session();'
