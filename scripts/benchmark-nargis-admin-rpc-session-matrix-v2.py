@@ -912,6 +912,33 @@ def main():
         c.execute(expanded_migration_path.read_text(encoding="utf-8"))
         report["safety"]["expanded_migration_applied_ephemerally"]=True
         c.execute("INSERT INTO nargis_growth_private.notice_images_v2(path,owner_id) VALUES(%s,%s) ON CONFLICT(path) DO UPDATE SET owner_id=excluded.owner_id",("fixture-path",ADMIN))
+        catalog_assertions=[]
+        wrapper_checks=[
+          ("public.reply_business_rating","public.reply_business_rating(uuid,uuid,text)",(False,True,False)),
+          ("public.moderate_business_rating","public.moderate_business_rating(uuid,uuid,text)",(False,True,False)),
+          ("public.record_personal_search_interest_v1","public.record_personal_search_interest_v1(text[],text,uuid)",(False,True,False)),
+        ]
+        for name,signature,expected in wrapper_checks:
+          c.execute("SELECT p.prosecdef,has_function_privilege('authenticated',p.oid,'EXECUTE'),has_function_privilege('anon',p.oid,'EXECUTE') FROM pg_proc p WHERE p.oid=to_regprocedure(%s)",(signature,))
+          observed=c.fetchone()
+          catalog_assertions.append({"name":name,"ok":tuple(observed)==expected if observed else False,"observed":list(observed) if observed else None})
+        guarded_private_checks=[
+          ("nargis_private.reply_business_rating","nargis_private.reply_business_rating(uuid,uuid,text)"),
+          ("nargis_private.moderate_business_rating","nargis_private.moderate_business_rating(uuid,uuid,text)"),
+          ("nargis_growth_private.record_personal_search_interest_v1","nargis_growth_private.record_personal_search_interest_v1(text[],text,uuid)"),
+        ]
+        for name,signature in guarded_private_checks:
+          c.execute("SELECT p.prosecdef,has_function_privilege('authenticated',p.oid,'EXECUTE'),has_function_privilege('anon',p.oid,'EXECUTE'),position('PERFORM nargis_private.require_active_session();' IN pg_get_functiondef(p.oid))>0 FROM pg_proc p WHERE p.oid=to_regprocedure(%s)",(signature,))
+          observed=c.fetchone()
+          expected=(True,True,False,True)
+          catalog_assertions.append({"name":name,"ok":tuple(observed)==expected if observed else False,"observed":list(observed) if observed else None})
+        c.execute("SELECT has_function_privilege('authenticated','nargis_private.v5_verified_google(uuid)','EXECUTE'),has_function_privilege('anon','nargis_private.v5_verified_google(uuid)','EXECUTE')")
+        observed=c.fetchone()
+        catalog_assertions.append({"name":"nargis_private.v5_verified_google_revoked","ok":tuple(observed)==(False,False),"observed":list(observed)})
+        report["catalog_assertions"]=catalog_assertions
+        report["catalog_assertion_failures"]=sum(1 for x in catalog_assertions if not x["ok"])
+        if report["catalog_assertion_failures"]:
+          raise RuntimeError("catalog privilege/SECURITY INVOKER assertions failed")
         scenarios=[
           ("valid",SESSION,"none"),
           ("revoked",SESSION,"delete"),
@@ -1200,9 +1227,9 @@ def main():
       print(json.dumps({"postgresql":report["postgresql"],"matrix_cases":len(report["matrix"]),
        "security_gaps":report["security_gaps"],"unexpected_valid_rejections":report["unexpected_valid_rejections"],
        "unexpected_invalid_acceptances":report["unexpected_invalid_acceptances"],
-       "claim_first_admin":report["claim_first_admin"],"anonymous_allowlist":report["anonymous_allowlist"],"anonymous_allowlist_failures":report["anonymous_allowlist_failures"],"safe_read_allowlist":report["safe_read_allowlist"],"safe_read_allowlist_failures":report["safe_read_allowlist_failures"],"confirmed_gap_cases":report["confirmed_gap_cases"],
+       "claim_first_admin":report["claim_first_admin"],"anonymous_allowlist":report["anonymous_allowlist"],"anonymous_allowlist_failures":report["anonymous_allowlist_failures"],"safe_read_allowlist":report["safe_read_allowlist"],"safe_read_allowlist_failures":report["safe_read_allowlist_failures"],"catalog_assertions":report["catalog_assertions"],"catalog_assertion_failures":report["catalog_assertion_failures"],"confirmed_gap_cases":report["confirmed_gap_cases"],
        "safety":report["safety"]},indent=2))
-      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or report["anonymous_allowlist_failures"] or report["safe_read_allowlist_failures"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"] or not report["safety"]["expanded_migration_applied_ephemerally"]:
+      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or report["anonymous_allowlist_failures"] or report["safe_read_allowlist_failures"] or report["catalog_assertion_failures"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"] or not report["safety"]["expanded_migration_applied_ephemerally"]:
         raise RuntimeError("session-guard regression, migration application, or rollback failure")
     finally:
       conn.close()
