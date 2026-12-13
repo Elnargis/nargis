@@ -53,7 +53,7 @@ INSERT INTO auth.sessions VALUES ('52000000-0000-0000-0000-000000000001','510000
 INSERT INTO public.admin_members VALUES ('51000000-0000-0000-0000-000000000001');
 INSERT INTO nargis_private.owner_invitation VALUES (true,'51000000-0000-0000-0000-000000000001',now(),'abdelrahmanalaaegy@gmail.com');
 INSERT INTO public.businesses(id,owner_id,status,name)
-VALUES ('53000000-0000-0000-0000-000000000001','51000000-0000-0000-0000-000000000001','approved','fixture business');
+VALUES ('53000000-0000-0000-0000-000000000001','51000000-0000-0000-0000-000000000002','approved','fixture business');
 
 CREATE FUNCTION nargis_private.is_account_access_allowed(p_user uuid,p_session uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
