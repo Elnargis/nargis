@@ -307,7 +307,8 @@ def attempt(cur, label, sql, args, probe_sql, probe_args=()):
         cur.execute("RELEASE SAVEPOINT rpc_attempt")
         error={"type":type(exc).__name__,"sqlstate":getattr(exc,"sqlstate",None)}
     cur.execute(probe_sql,probe_args)
-    side_effect=bool(cur.fetchone()[0])
+    probe_row=cur.fetchone()
+    side_effect=bool(probe_row[0]) if probe_row is not None else False
     return {"rpc":label,"accepted":accepted,"side_effect":side_effect,"error":error}
 
 def reset_admin_state(cur):
@@ -367,15 +368,12 @@ def main():
             c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,not_after=NULL",(OTHER_SESSION,TARGET))
           actor(c,ADMIN,sid)
           for name,sql,args,probe,probe_args in endpoints:
-            # Restore target/business state without changing the current JWT.
+            # Reset all endpoint side effects before each independent attempt.
             c.execute("RESET ROLE")
-            if name=="set_business_control": c.execute("UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL WHERE id=%s",(BIZ,))
-            elif name=="set_admin_role_grant" or name=="v5_decide_admin_approve":
-              c.execute("DELETE FROM public.admin_members WHERE user_id=%s",(TARGET,))
-              c.execute("INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,revision) VALUES(%s,'pending',1) ON CONFLICT(user_id) DO UPDATE SET state='pending',revision=1",(TARGET,))
-            elif name in ("set_account_control_suspend","set_account_deleted"):
-              c.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,))
-            elif name=="owner_set_business_pause": c.execute("UPDATE public.businesses SET paused=false WHERE id=%s",(OWN_BIZ,))
+            c.execute("DELETE FROM public.admin_members WHERE user_id=%s",(TARGET,))
+            c.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,))
+            c.execute("INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,revision) VALUES(%s,'pending',1) ON CONFLICT(user_id) DO UPDATE SET state='pending',revision=1",(TARGET,))
+            c.execute("UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL,admin_deleted_at=NULL,admin_deleted_by=NULL,admin_deleted_reason=NULL,paused=false,status='approved',review_revision=1 WHERE id IN (%s,%s)",(BIZ,OWN_BIZ))
             actor(c,ADMIN,sid)
             row=attempt(c,name,sql,args,probe,probe_args)
             row.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
