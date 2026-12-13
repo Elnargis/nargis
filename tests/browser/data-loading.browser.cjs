@@ -47,8 +47,9 @@ async function makeBrowser() {
 }
 
 async function residentRecovery(browser) {
-  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
   await context.addInitScript(() => {
+    localStorage.setItem('nargis-demo', 'false');
     localStorage.setItem('nargis-session-v2', JSON.stringify({
       access_token: 'expired-access-token',
       refresh_token: 'expired-refresh-token',
@@ -57,7 +58,15 @@ async function residentRecovery(browser) {
     }));
   });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
   const scenario = { failSections: 0, failBusinesses: 0 };
+  const pageErrors = [];
+  const browserLogs = [];
+  page.on('console', msg => { if (msg.text().includes('NARGIS_RATING_')) browserLogs.push(msg.text()); });
+  page.on('pageerror', error => pageErrors.push(String(error)));
   const observed = {
     refreshCalls: 0,
     refreshFinishedAt: 0,
@@ -67,7 +76,9 @@ async function residentRecovery(browser) {
     forbiddenHosts: [],
     failedRefreshStatus: 0,
     sectionsFailures: 0,
-    businessFailures: 0
+    businessFailures: 0,
+    ratingRequestStartedAt: 0,
+    ratingRequestFinishedAt: 0
   };
 
   await page.route('**/*', async route => {
@@ -86,7 +97,7 @@ async function residentRecovery(browser) {
     if (homeRead) observed.homeRequests.push(path);
     if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
       observed.refreshCalls++;
-      await sleep(4000);
+      await sleep(8000);
       observed.failedRefreshStatus = 400;
       observed.refreshFinishedAt = Date.now();
       return reply(route, 400, { error: 'invalid_grant', message: 'Invalid Refresh Token' });
@@ -104,6 +115,13 @@ async function residentRecovery(browser) {
         { id: 'shops' }, { id: 'services' }, { id: 'education' },
         { id: 'games' }, { id: 'requests' }, { id: 'offers' }
       ]);
+    }
+
+    if (path === '/rest/v1/rpc/business_rating_summaries') {
+      observed.ratingRequestStartedAt = Date.now();
+      await sleep(1200);
+      observed.ratingRequestFinishedAt = Date.now();
+      return reply(route, 200, [{ business_id: '00000000-0000-4000-8000-000000000001', average_stars: 4.8, rating_count: 10 }]);
     }
 
     if (path === '/rest/v1/businesses' && url.searchParams.get('limit') === '6') {
@@ -135,8 +153,23 @@ async function residentRecovery(browser) {
 
     // Force the same authenticated notification lookup used by the UI. It must fail
     // refreshing the expired session while public catalog reads continue independently.
-    const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false));
+    const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false)).catch(() => false);
     await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    const residentContentMs = await page.evaluate(() => Number(performance.now().toFixed(1)));
+    assert.ok(residentContentMs < 3000, 'resident primary business cards must render within 3 seconds on simulated 4G: ' + residentContentMs);
+    await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { state: 'attached', timeout: 10000 });
+    const ratingCardHeightBefore = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
+    try {
+      await page.waitForSelector('.resident-business-card .rating-summary:not(.rating-summary-placeholder)', { timeout: 10000 });
+    } catch (error) {
+      const ratingDebug = await page.evaluate(() => ({ placeholders: document.querySelectorAll('.resident-business-card .rating-summary-placeholder').length, summaries: document.querySelectorAll('.resident-business-card .rating-summary:not(.rating-summary-placeholder)').length, ratingFunction: typeof window.nargisRatingSummaries, homeFunction: typeof window.nargisHomeFeed, hook: window.__nargisRatingDiagnostics || null, demoStored: localStorage.getItem('nargis-demo'), text: document.querySelector('.resident-business-card')?.innerText }));
+      process.stdout.write('RATING DEBUG ' + JSON.stringify({ observed, ratingDebug, pageErrors, browserLogs }) + '\\n');
+      throw error;
+    }
+    const ratingCardHeightAfter = await page.locator('.resident-business-card').first().evaluate(el => el.getBoundingClientRect().height);
+    assert.ok(Math.abs(ratingCardHeightAfter - ratingCardHeightBefore) <= 1, 'resident card height must not shift when delayed rating summaries appear: ' + ratingCardHeightBefore + ' -> ' + ratingCardHeightAfter);
+    assert.ok(observed.ratingRequestFinishedAt >= observed.ratingRequestStartedAt && observed.ratingRequestStartedAt > 0, 'rating summary request must be delayed and measured');
+    process.stdout.write('RATING LAYOUT ' + JSON.stringify({ residentContentMs, before: ratingCardHeightBefore, after: ratingCardHeightAfter, delta: ratingCardHeightAfter - ratingCardHeightBefore, requestMs: observed.ratingRequestFinishedAt - observed.ratingRequestStartedAt }) + '\\n');
     await page.waitForFunction(() => document.querySelectorAll('.resident-category-grid button').length > 0, null, { timeout: 10000 });
 
     assert.ok(observed.publicReads.some(x => x.table === 'app_sections'), 'public sections GET should succeed with expired session');
@@ -271,16 +304,19 @@ async function residentColdHomeBudget(browser) {
     await page.waitForFunction(() => document.querySelectorAll('.resident-category-grid button').length > 0, null, { timeout: 10000 });
     await sleep(900);
     const coldHomeRequests = requests.slice();
-    assert.ok(coldHomeRequests.length <= 5, 'authenticated cold home must stay within five home-data requests: ' + coldHomeRequests.join(','));
-    assert.equal(new Set(coldHomeRequests).size, coldHomeRequests.length, 'authenticated cold home must request each data endpoint once: ' + coldHomeRequests.join(','));
-    assert.ok(coldHomeRequests.includes('/rest/v1/app_sections'), 'sections are part of the cold home request budget');
-    assert.ok(coldHomeRequests.includes('/rest/v1/businesses'), 'home feed is part of the cold home request budget');
-    assert.ok(coldHomeRequests.includes('/rest/v1/rpc/business_rating_summaries'), 'rating summaries should be loaded once');
-    assert.ok(coldHomeRequests.includes('/rest/v1/ad_campaigns_v1'), 'home ads catalogue should be loaded once');
-    assert.ok(coldHomeRequests.includes('/rest/v1/rpc/ad_delivery_load_v2'), 'one delivery-load read should cover the bounded campaign set');
-    assert.ok(!coldHomeRequests.includes('/rest/v1/home_ad_slots'), 'legacy HomeAds fallback must not issue a second ads request');
+    const coreHomeRequests = coldHomeRequests.filter(path => path !== '/rest/v1/entity_photos');
+    const coldPhotoRequests = coldHomeRequests.filter(path => path === '/rest/v1/entity_photos');
+    assert.ok(coreHomeRequests.length <= 5, 'authenticated cold home must stay within five core home-data requests: ' + coreHomeRequests.join(','));
+    assert.equal(new Set(coreHomeRequests).size, coreHomeRequests.length, 'authenticated cold home must request each core data endpoint once: ' + coreHomeRequests.join(','));
+    assert.ok(coldPhotoRequests.length <= 1, 'visible business photos must be fetched in at most one cold-home batch: ' + coldPhotoRequests.join(','));
+    assert.ok(coreHomeRequests.includes('/rest/v1/app_sections'), 'sections are part of the cold home request budget');
+    assert.ok(coreHomeRequests.includes('/rest/v1/businesses'), 'home feed is part of the cold home request budget');
+    assert.ok(coreHomeRequests.includes('/rest/v1/rpc/business_rating_summaries'), 'rating summaries should be loaded once');
+    assert.ok(coreHomeRequests.includes('/rest/v1/ad_campaigns_v1'), 'home ads catalogue should be loaded once');
+    assert.ok(coreHomeRequests.includes('/rest/v1/rpc/ad_delivery_load_v2'), 'one delivery-load read should cover the bounded campaign set');
+    assert.ok(!coreHomeRequests.includes('/rest/v1/home_ad_slots'), 'legacy HomeAds fallback must not issue a second ads request');
     assert.ok(authUserCalls <= 1, 'the session user endpoint should be verified at most once per session');
-    assert.ok(coldHomeRequests.length + authUserCalls <= 6, 'cold home total including auth verification must not exceed six requests');
+    assert.ok(coreHomeRequests.length + authUserCalls <= 6, 'core cold home total including auth verification must not exceed six requests');
     const photoCallsBefore = requests.filter(path => path === '/rest/v1/entity_photos').length;
     const photoIds = ['00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004'];
     await page.evaluate(async ids => {
@@ -359,6 +395,8 @@ async function residentGuestAds(browser) {
     await context.close();
   }
 }
+
+
 
 async function businessStartup(browser) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
