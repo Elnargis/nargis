@@ -63,6 +63,9 @@ CREATE TABLE nargis_private.admin_control_audit(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id uuid,target_type text,target_id uuid,
  action text,reason text,before_state jsonb,after_state jsonb,created_at timestamptz DEFAULT now()
 );
+CREATE TABLE nargis_private.account_control_audit(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id uuid,actor_id uuid,suspended boolean,reason text,created_at timestamptz DEFAULT now()
+);
 INSERT INTO nargis_private.admin_control_audit(actor_id,target_type,target_id,action,reason) VALUES
  ('51000000-0000-0000-0000-000000000001','account','51000000-0000-0000-0000-000000000009','fixture','synthetic audit row');
 CREATE TABLE public.businesses(
@@ -128,7 +131,7 @@ BEGIN
 END $$;
 CREATE TRIGGER business_active_actor_guard BEFORE INSERT OR UPDATE OR DELETE ON public.businesses
 FOR EACH ROW EXECUTE FUNCTION nargis_private.require_active_actor();
-CREATE TRIGGER verification_active_actor_guard BEFORE INSERT OR UPDATE OR DELETE ON public.business_verifications
+CREATE TRIGGER verification_active_actor_guard BEFORE INSERT OR UPDATE OR DELETE ON public.verification_details
 FOR EACH ROW EXECUTE FUNCTION nargis_private.require_active_actor();
 CREATE FUNCTION nargis_private.guard_business_admin_control_fields() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -230,8 +233,48 @@ RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT na
 
 
 CREATE FUNCTION nargis_private.set_account_control(p_user uuid,p_suspended boolean,p_reason text,p_revision bigint)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-BEGIN RETURN nargis_private.set_account_control_v2(p_user,p_suspended,p_reason,p_revision,NULL); END $$;
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+DECLARE target_email text; old_revision bigint; old_state boolean;
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=auth.uid()) THEN
+  RAISE EXCEPTION 'not authorized' USING ERRCODE='42501';
+ END IF;
+ IF p_user IS NULL OR p_user=auth.uid() OR p_suspended IS NULL OR p_revision IS NULL OR p_revision<0
+  OR p_reason IS NULL OR char_length(trim(p_reason)) NOT BETWEEN 5 AND 500 THEN RAISE EXCEPTION 'invalid decision'; END IF;
+ SELECT lower(u.email) INTO target_email FROM auth.users u WHERE u.id=p_user FOR UPDATE;
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=p_user)
+  OR EXISTS(SELECT 1 FROM nargis_private.owner_invitation i WHERE i.email=target_email) THEN
+  RAISE EXCEPTION 'protected account' USING ERRCODE='42501';
+ END IF;
+ SELECT c.revision,c.suspended INTO old_revision,old_state FROM nargis_private.account_controls c WHERE c.user_id=p_user;
+ IF coalesce(old_revision,0)<>p_revision OR coalesce(old_state,false)=p_suspended THEN RETURN false; END IF;
+ INSERT INTO nargis_private.account_controls(user_id,suspended,reason,revision)
+ VALUES(p_user,p_suspended,trim(p_reason),1)
+ ON CONFLICT(user_id) DO UPDATE SET suspended=excluded.suspended,reason=excluded.reason,
+ revision=nargis_private.account_controls.revision+1,changed_at=now();
+ INSERT INTO nargis_private.account_control_audit(user_id,actor_id,suspended,reason)
+ VALUES(p_user,auth.uid(),p_suspended,trim(p_reason));
+ RETURN true;
+END $;
+CREATE FUNCTION public.set_account_control(p_user uuid,p_suspended boolean,p_reason text,p_revision bigint)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+ SELECT nargis_private.set_account_control(p_user,p_suspended,p_reason,p_revision) $;
+
+CREATE FUNCTION nargis_private.account_control_history(p_user uuid,p_offset integer)
+RETURNS TABLE(suspended boolean,reason text,created_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=auth.uid()) THEN
+  RAISE EXCEPTION 'not authorized' USING ERRCODE='42501';
+ END IF;
+ IF p_user IS NULL OR p_offset IS NULL OR p_offset NOT BETWEEN 0 AND 240000 THEN RAISE EXCEPTION 'invalid query'; END IF;
+ RETURN QUERY SELECT a.suspended,a.reason,a.created_at FROM nargis_private.account_control_audit a
+ WHERE a.user_id=p_user ORDER BY a.created_at DESC,a.id DESC LIMIT 25 OFFSET p_offset;
+END $;
+CREATE FUNCTION public.account_control_history(p_user uuid,p_offset integer)
+RETURNS TABLE(suspended boolean,reason text,created_at timestamptz)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+ SELECT * FROM nargis_private.account_control_history(p_user,p_offset) $;
 
 CREATE FUNCTION nargis_private.begin_account_auth_control_v1(
  p_action text,p_user uuid,p_reason text,p_revision bigint,p_suspended_until timestamptz,p_current_banned_until timestamptz)
@@ -461,10 +504,6 @@ BEGIN
  ELSE UPDATE public.business_verifications SET status='pending' WHERE business_id=p_business; END IF;
  RETURN true;
 END $$;
-CREATE FUNCTION public.submit_verification(p_business uuid,p_method text,p_note text,p_revision bigint)
-RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
- SELECT nargis_private.submit_verification(p_business,p_method,p_note,p_revision) $$;
-
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE uid uuid:=auth.uid(); owner_uid uuid; r nargis_private.admin_access_requests_v5%ROWTYPE; target_state text;
@@ -524,7 +563,7 @@ GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_ac
  nargis_private.set_admin_role_v1(uuid,boolean,text),
  nargis_private.set_account_control_v2(uuid,boolean,text,bigint,timestamptz),
  nargis_private.set_account_deleted_v1(uuid,boolean,text,bigint),
- nargis_private.set_account_control(uuid,boolean,text,bigint),
+ nargis_private.set_account_control(uuid,boolean,text,bigint),nargis_private.account_control_history(uuid,integer),
  nargis_private.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  nargis_private.v5_decide_admin(uuid,text,text,bigint),nargis_private.submit_verification(uuid,text,text,bigint),
  nargis_growth_private.notice_permission_set_v2(uuid,boolean),nargis_growth_private.notice_permissions_read_v2(),
@@ -535,7 +574,7 @@ GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_ac
 GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestamptz,bigint),
  public.set_admin_role_v1(uuid,boolean,text),
  public.set_account_control_v2(uuid,boolean,text,bigint,timestamptz),
- public.set_account_deleted_v1(uuid,boolean,text,bigint),
+ public.set_account_deleted_v1(uuid,boolean,text,bigint),public.set_account_control(uuid,boolean,text,bigint),public.account_control_history(uuid,integer),
  public.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  public.admin_accounts_control_v1(text,integer),public.admin_accounts_control_v2(text,integer),public.admin_accounts(text,integer),
  public.admin_businesses_control_v1(text,integer),public.admin_control_audit_v1(integer,text,uuid),public.v5_admin_access_list(integer),
@@ -623,7 +662,7 @@ def main():
            "SELECT suspended FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
           ("set_account_deleted", "SELECT public.set_account_deleted_v1(%s,true,'matrix account delete test',0)",(TARGET,),
            "SELECT deleted_at IS NOT NULL FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
-          ("legacy_set_account_control", "SELECT nargis_private.set_account_control(%s,true,'legacy wrapper test',0)",(TARGET,),
+          ("legacy_set_account_control", "SELECT public.set_account_control(%s,true,'legacy wrapper test',0)",(TARGET,),
            "SELECT suspended FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
           ("begin_account_auth_control", "SELECT public.begin_account_auth_control_v1('suspend',%s,'auth sync session test',0,NULL,NULL)",(TARGET,),
            "SELECT auth_sync_pending FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
@@ -631,6 +670,8 @@ def main():
            "SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=%s)",(TARGET,)),
           ("owner_set_business_pause", "SELECT public.set_business_pause(%s,true,1)",(OWN_BIZ,),
            "SELECT paused FROM public.businesses WHERE id=%s",(OWN_BIZ,)),
+          ("account_control_history_read", "SELECT EXISTS(SELECT 1 FROM public.account_control_history(%s,0))",(TARGET,),
+           "SELECT count(*)>0 FROM nargis_private.account_control_audit WHERE user_id=%s",(TARGET,)),
           ("admin_accounts_control_v1_read", "SELECT EXISTS(SELECT 1 FROM public.admin_accounts_control_v1('',0))",(),
            "SELECT count(*)>0 FROM auth.users",()),
           ("admin_accounts_control_v2_read", "SELECT EXISTS(SELECT 1 FROM public.admin_accounts_control_v2('',0))",(),
@@ -649,7 +690,7 @@ def main():
            "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(ADMIN,)),
           ("admin_claim_trial_award", "SELECT pg_typeof(nargis_growth_private.claim_trial_v2(%s,%s))='void'::regtype",(TRIAL_REQUEST,TRIAL_CAMPAIGN),
            "SELECT EXISTS(SELECT 1 FROM nargis_growth_private.trial_awards_v2 WHERE request_id=%s)",(TRIAL_REQUEST,)),
-          ("owner_submit_verification", "SELECT public.submit_verification(%s,'public_store','owner verification evidence test',0)",(BIZ,),
+          ("owner_submit_verification", "SELECT nargis_private.submit_verification(%s,'public_store','owner verification evidence test',0)",(BIZ,),
            "SELECT EXISTS(SELECT 1 FROM public.business_verifications WHERE business_id=%s)",(BIZ,)),
           ("notice_permission_grant", "SELECT public.notice_permission_set_v2(%s,true)",(TARGET,),
            "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(TARGET,)),
