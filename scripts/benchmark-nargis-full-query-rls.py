@@ -195,7 +195,7 @@ QUERIES = [
   FROM offers o JOIN businesses b ON b.id=o.business_id
   WHERE o.status='approved' AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz
   AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz AND b.status='approved' AND NOT b.paused
-  AND b.area_id=5 AND b.category_id=10 AND o.title ILIKE '%title 1%'
+  AND b.area_id=5 AND b.category_id=10 AND o.title ILIKE '%%title 1%%'
   ORDER BY o.created_at DESC,o.id ASC LIMIT 25""","params":()},
  {"name":"global_offers_authenticated_public","role":"authenticated","uid":OTHER_OWNER,
   "sql":"""SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,o.starts_at,o.ends_at,o.status,o.created_at,
