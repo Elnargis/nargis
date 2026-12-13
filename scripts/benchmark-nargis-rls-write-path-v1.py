@@ -76,7 +76,7 @@ INSERT INTO nargis_private.account_controls VALUES ('10000000-0000-0000-0000-000
 INSERT INTO businesses(id,owner_id,status,name) VALUES
  ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','approved','owner one private'),
  ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','approved','owner two private'),
- ('30000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003','approved','public business');
+ ('30000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000006','approved','public business');
 INSERT INTO business_directory_sections VALUES ('30000000-0000-0000-0000-000000000003','directory');
 INSERT INTO offers(id,business_id,title,description,starts_at,ends_at,status) VALUES
  ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','owner one active','fixture',now()-interval '1 day',now()+interval '1 day','approved'),
