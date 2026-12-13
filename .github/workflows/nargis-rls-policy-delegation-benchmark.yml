@@ -1,4 +1,4 @@
-name: NARGIS PostgreSQL 17 RLS Policy Delegation Benchmark
+name: NARGIS PostgreSQL 17 RLS Policy Delegation Security Benchmark
 
 on:
   push:
@@ -22,9 +22,9 @@ permissions:
 
 jobs:
   rls-policy-delegation:
-    name: Compare direct joins vs businesses-RLS delegation
+    name: Adversarial RLS delegation tests on PostgreSQL 17
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:17
@@ -41,7 +41,7 @@ jobs:
           --health-retries 12
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nargis_benchmark
-      BENCHMARK_OUTPUT: artifacts/nargis-rls-policy-delegation-v1.json
+      BENCHMARK_OUTPUT: artifacts/nargis-rls-policy-delegation-v2.json
       BENCHMARK_REPEATS: '5'
     steps:
       - name: Checkout isolated benchmark source
@@ -55,37 +55,39 @@ jobs:
           python-version: '3.12'
       - name: Install pinned PostgreSQL client
         run: python -m pip install --disable-pip-version-check 'psycopg[binary]==3.2.3'
-      - name: Run policy comparison on ephemeral PostgreSQL 17
+      - name: Run adversarial policy comparison on ephemeral PostgreSQL 17
         run: python scripts/benchmark-nargis-rls-policy-delegation-v1.py
-      - name: Publish benchmark summary
-        if: always() && hashFiles('artifacts/nargis-rls-policy-delegation-v1.json') != ''
+      - name: Publish security and performance summary
+        if: always() && hashFiles('artifacts/nargis-rls-policy-delegation-v2.json') != ''
         run: |
           python - <<'PY'
           import json, os
           from pathlib import Path
-          d=json.loads(Path('artifacts/nargis-rls-policy-delegation-v1.json').read_text())
-          rows=['## RLS policy delegation benchmark','',
+          d=json.loads(Path('artifacts/nargis-rls-policy-delegation-v2.json').read_text())
+          rows=['## RLS delegation adversarial benchmark','',
                 f"- PostgreSQL **{d['postgresql']}**; fixture **{d['fixture']}**",
-                f"- Rollback confirmed: **{d['safety']['rollback']}**; tenant checks: **{len(d['tenant_isolation'])}**",
-                f"- Exact ordered result IDs identical across five principals: **{all(x['ordered_ids_identical'] for x in d['result_equivalence_summary'])}**",'',
-                '| Policy shape | Principal | Warm median ms | Shared buffers | Temp blocks | Rows |',
-                '|---|---|---:|---:|---:|---:|']
+                f"- Scenarios: **{len(d['scenarios'])}**; principals: **{len(d['principals'])}**",
+                f"- Exact ordered global-offers results compared: **{d['result_equivalence_summary']['contexts_compared']}**; identical: **{d['result_equivalence_summary']['ordered_ids_identical']}**",
+                f"- Tenant access checks: **{d['result_equivalence_summary']['tenant_checks_passed']} / {d['result_equivalence_summary']['tenant_checks']} passed**",
+                f"- Transaction rollback: **{d['safety']['rollback']}**; no app policy/query/migration changes.",
+                '', '| Policy | Principal | Warm median ms | Shared buffers | Temp blocks |',
+                '|---|---|---:|---:|---:|']
           for x in d['strategies']:
-            rows.append(f"| {x['policy']} | {x['principal']} | {x['warm_median_ms']} | {x['warm_median_shared_buffers']} | {x['warm_median_temp_blocks']} | {x['rows_returned']} |")
-          rows += ['', '### Tenant isolation','',
-                   '| Policy shape | Principal | Tenant | Business rows | Offer rows |',
-                   '|---|---|---|---:|---:|']
+            rows.append(f"| {x['policy']} | {x['principal']} | {x['warm_median_ms']} | {x['warm_median_shared_buffers']} | {x['warm_median_temp_blocks']} |")
+          rows += ['', '### Scenario / principal access matrix','',
+                   '| Policy | Scenario | Principal | Target | Business visible | Offers visible |',
+                   '|---|---|---|---|---:|---:|']
           for x in d['tenant_isolation']:
-            rows.append(f"| {x['policy']} | {x['principal']} | {x['target']} | {x['business_rows']} | {x['offer_rows']} |")
-          rows += ['', 'Raw artifact contains full EXPLAIN ANALYZE BUFFERS node details and ordered IDs.']
+            rows.append(f"| {x['policy']} | {x['scenario']} | {x['principal']} | {x['target']} | {x['business_visible']} | {x['offers_visible']} |")
+          rows += ['', 'Raw artifact retains ordered IDs, plan-node loops/rows/buffers, and all access checks.']
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
             f.write('\n'.join(rows)+'\n')
           PY
-      - name: Upload raw plans and isolation results
-        if: always() && hashFiles('artifacts/nargis-rls-policy-delegation-v1.json') != ''
+      - name: Upload raw plans and adversarial access matrix
+        if: always() && hashFiles('artifacts/nargis-rls-policy-delegation-v2.json') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: nargis-rls-policy-delegation-postgres17
-          path: artifacts/nargis-rls-policy-delegation-v1.json
+          name: nargis-rls-policy-delegation-adversarial-postgres17
+          path: artifacts/nargis-rls-policy-delegation-v2.json
           if-no-files-found: error
           retention-days: 30
