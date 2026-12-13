@@ -177,7 +177,7 @@ CREATE FUNCTION public.set_business_control_v1(
  p_business uuid,p_action text,p_reason text,p_until timestamptz,p_revision bigint
 ) RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
  SELECT nargis_private.set_business_control_v1(p_business,p_action,p_reason,p_until,p_revision)
-$;
+$$;
 
 ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
 CREATE POLICY businesses_authenticated_read ON public.businesses FOR SELECT TO authenticated
