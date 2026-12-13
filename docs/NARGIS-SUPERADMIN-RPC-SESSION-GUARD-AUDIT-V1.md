@@ -2,18 +2,18 @@
 
 **Branch:** `work/nargis-performance-optimization-v1`  
 **PR:** [#14](https://github.com/abdelrahmanalaaegy/nargis/pull/14) — open, draft, unmerged  
-**Verified source commit:** `252bb0226eaf34d90bb6d2bc030fda4e1b928f94`  
-**PostgreSQL run:** [GitHub Actions #49068040330](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068040330) — workflow success  
-**Artifact:** `nargis-superadmin-session-guard-postgres17`, ID `16657310570`  
+**Verified source commit:** `01ef98608c9f5c800de2a9c407b1a24e3fd56596`  
+**PostgreSQL run:** [GitHub Actions #49068387256](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068387256) — workflow success  
+**Artifact:** `nargis-superadmin-session-guard-postgres17`, ID `16656637216`  
 **Engine:** PostgreSQL 17.12
 
 ## Finding
 
-The existing restrictive active-session policy correctly blocks direct table updates when the caller's `auth.sessions` row has been revoked. However, the tested super-admin business-control path is a `SECURITY DEFINER` function that checks `auth.uid()` and `nargis_private.v5_is_super_admin()`, but does not call `nargis_private.is_account_access_allowed(..., session_id)`.
+The existing restrictive active-session policy correctly blocks direct table updates when the caller's `auth.sessions` row has been revoked. However, the tested API-facing `public.set_business_control_v1` wrapper is `SECURITY INVOKER` and delegates to a `SECURITY DEFINER` function that checks `auth.uid()` and `nargis_private.v5_is_super_admin()`, but does not call `nargis_private.is_account_access_allowed(..., session_id)`.
 
 The current `v5_is_super_admin()` predicate relies on the owner invitation, admin membership, verified Google identity, and account-control state. It does not validate the JWT session against `auth.sessions`. The administrative business-control trigger also relies on that same super-admin predicate.
 
-Because the function executes with its definer's privileges, the table's restrictive RLS session policy does not protect the function's internal business UPDATE. In the isolated PostgreSQL test, the trigger accepted the update because the stale JWT still satisfied `v5_is_super_admin()`.
+The public wrapper is granted to `authenticated`; it forwards to the private SECURITY DEFINER implementation. Because the implementation executes with its definer's privileges, the table's restrictive RLS session policy does not protect its internal business UPDATE. In the isolated PostgreSQL test, the trigger accepted the update because the stale JWT still satisfied `v5_is_super_admin()`.
 
 ## Evidence from the isolated PostgreSQL 17.12 run
 
@@ -35,7 +35,7 @@ The detector reports `security_gap_found: true`. Transaction rollback completed.
 - `supabase/migrations/20261211122705_nargis_business_control_null_action_guard.sql` and `20261211123040_nargis_superadmin_audit_and_restore_fix.sql`: define/replace `nargis_private.set_business_control_v1`; the function checks the super-admin predicate but not the active session.
 - `supabase/migrations/20261211123210_nargis_business_admin_fields_guard.sql`: the business admin-fields trigger delegates authorization to `v5_is_super_admin()`.
 
-The function is granted to the `authenticated` database role, and the private schema has authenticated usage in the migration history. Whether the same path is reachable through the project's PostgREST API depends on the deployed exposed-schema configuration; that configuration was not available in this repository review. The SQL-role-level permission and the SECURITY DEFINER bypass are reproduced.
+The migration creates `public.set_business_control_v1(...)` as a SECURITY INVOKER wrapper and grants EXECUTE to `authenticated`; the private implementation is also granted to that role, and the private schema has authenticated usage. The harness now calls the public wrapper—not only the private function—so it reproduces the same API-facing function shape. The deployed PostgREST schema configuration was not inspected, but the public wrapper is in the standard Supabase API schema.
 
 ## Recommendation
 
@@ -45,9 +45,21 @@ Next safe step: inventory every authenticated-executable `SECURITY DEFINER` admi
 
 This report records a confirmed SQL-role-level session-check gap for the tested business-control function; it does not claim every admin RPC is exploitable or that the path is externally reachable over PostgREST without confirming exposed schemas.
 
+
+
+## Initial authenticated admin-RPC inventory
+
+A source-level pass over the super-admin/control migrations found additional authenticated-executable SECURITY DEFINER admin functions (or public SECURITY INVOKER wrappers that call them) without an explicit `is_account_access_allowed(auth.uid(), session_id)` check in the function body:
+
+- Account/admin writes: `set_account_control_v2`, `set_account_deleted_v1`, `set_admin_role_v1`, `set_business_control_v1`, and `begin_account_auth_control_v1`.
+- Sensitive admin reads: `admin_accounts_control_v1/v2`, `admin_businesses_control_v1`, and `admin_control_audit_v1`.
+- V5 admin-access decision path: `v5_decide_admin`.
+
+The list is an initial inventory from the reviewed migration definitions, not proof that every listed function is exploitable. The tested business-control path is now reproduced through its public wrapper. Each remaining function needs a focused caller/session/privilege test before deciding the exact remediation scope.
+
 ## Reproduction
 
 - Harness: `scripts/benchmark-nargis-superadmin-session-guard-v1.py`
 - Workflow: `.github/workflows/nargis-superadmin-session-guard-audit.yml`
-- Run: [#49068040330](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068040330)
-- Artifact: `nargis-superadmin-session-guard-postgres17` (`16657310570`)
+- Run: [#49068387256](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068387256)
+- Artifact: `nargis-superadmin-session-guard-postgres17` (`16656637216`)
