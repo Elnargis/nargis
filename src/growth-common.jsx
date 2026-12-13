@@ -5,6 +5,22 @@ export const packageCopy={reach:'ظهور في الرئيسية لسكان ال�
 export const mediaTypes=['image/jpeg','image/png','image/webp','image/gif','video/mp4'];
 export const fmt=n=>n==null?'السعر بعد المراجعة':new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(n))+' ج.م';
 export const day=x=>new Date(x).toLocaleString('ar-EG');
-export function useLoad(ready,loader,version){const [data,set]=useState({state:'loading'});useEffect(()=>{if(!ready)return;let live=true;loader().then(r=>{if(live)set(r)}).catch(()=>{if(live)set({state:'error'})});return()=>{live=false}},[ready,version]);return data}
+export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=0){
+ const readCache=()=>cacheKey&&typeof window!=='undefined'?window.nargisAdminReadCacheGet?.(cacheKey)||null:null;
+ const [data,set]=useState(()=>readCache()||{state:'loading'}),[cacheRevision,setCacheRevision]=useState(0);
+ useEffect(()=>{if(!cacheKey)return;const invalidate=()=>setCacheRevision(x=>x+1);window.addEventListener('nargis-data-cache-invalidated',invalidate);window.addEventListener('nargis-auth-changed',invalidate);return()=>{window.removeEventListener('nargis-data-cache-invalidated',invalidate);window.removeEventListener('nargis-auth-changed',invalidate)}},[cacheKey]);
+ useEffect(()=>{
+  if(!ready)return;
+  let live=true,timer;
+  const cached=readCache();
+  const onUpdated=e=>{if(live&&e.detail?.key===cacheKey&&e.detail?.data)set(e.detail.data)};
+  if(cacheKey)window.addEventListener('nargis-admin-data-updated',onUpdated);
+  const task=Promise.resolve().then(loader);
+  const guarded=Number.isFinite(timeoutMs)&&timeoutMs>0?Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('ADMIN_READ_TIMEOUT')),timeoutMs)})]):task;
+  guarded.then(r=>{if(live)set(r)}).catch(()=>{if(live&&!cached)set({state:'error'})}).finally(()=>clearTimeout(timer));
+  return()=>{live=false;clearTimeout(timer);if(cacheKey)window.removeEventListener('nargis-admin-data-updated',onUpdated)};
+ },[ready,version,cacheKey,timeoutMs,cacheRevision]);
+ return data;
+}
 export function Gate({data,retry}){return <section className="resident-empty">{data.state==='loading'?'جاري التحميل…':data.state==='signed-out'?<a className="btn" href="#account">تسجيل الدخول</a>:data.state==='unauthorized'?'الإدارة فقط':<><p>تعذر تحميل البيانات</p><button className="btn secondary" onClick={retry}>حاول مرة تانية</button></>}</section>}
 export function Frame({back,title,description,children}){return <main className="smart-page ad-center growth-page"><a className="form-back" href={back}>‹ رجوع</a><div className="ad-center-intro"><h1>{title}</h1><p>{description}</p></div>{children}</main>}
