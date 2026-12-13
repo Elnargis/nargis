@@ -13,6 +13,7 @@ ADMIN="51000000-0000-0000-0000-000000000001"
 TARGET="51000000-0000-0000-0000-000000000009"
 OWNER="51000000-0000-0000-0000-000000000010"
 CLAIMANT="51000000-0000-0000-0000-000000000011"
+CLAIM_SESSION="52000000-0000-0000-0000-000000000011"
 SESSION="52000000-0000-0000-0000-000000000001"
 OTHER_SESSION="52000000-0000-0000-0000-000000000009"
 BIZ="53000000-0000-0000-0000-000000000001"
@@ -506,18 +507,40 @@ def main():
             row.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
             report["matrix"].append(row)
             actor(c,ADMIN,sid)
-        # One-time first-admin claim: invitation is unclaimed and no admin exists.
-        c.execute("RESET ROLE")
-        c.execute("DELETE FROM public.admin_members")
-        c.execute("UPDATE nargis_private.owner_invitation SET claimed_by=NULL,claimed_at=NULL,email='first-owner@example.test' WHERE singleton")
-        c.execute("DELETE FROM auth.sessions WHERE user_id=%s",(CLAIMANT,))
-        actor(c,CLAIMANT,None)
-        claim=attempt(c,"claim_first_admin_missing_session","SELECT public.claim_first_admin()",(),
-          "SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=%s)",(CLAIMANT,))
-        report["claim_first_admin"]={**claim,"expected_accepted":False,"session_case":"missing_session_claim"}
-        report["security_gaps"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])
-        report["unexpected_valid_rejections"]=sum(1 for x in report["matrix"] if x["session_case"]=="valid" and not x["accepted"])
-        report["confirmed_gap_cases"]=[x for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"]]
+        # First-admin bootstrap is tested independently for every session/account state.
+        claim_cases=[]
+        for scenario,sid,mutation in scenarios:
+          clear_actor(c)
+          c.execute("DELETE FROM public.admin_members")
+          c.execute("UPDATE nargis_private.owner_invitation SET claimed_by=NULL,claimed_at=NULL,email='first-owner@example.test' WHERE singleton")
+          c.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(CLAIMANT,))
+          c.execute("UPDATE auth.users SET banned_until=NULL WHERE id=%s",(CLAIMANT,))
+          c.execute("DELETE FROM auth.sessions WHERE user_id=%s",(CLAIMANT,))
+          claim_sid=CLAIM_SESSION
+          if mutation=="none" and sid==SESSION:
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(CLAIM_SESSION,CLAIMANT))
+          elif mutation=="delete":
+            pass
+          elif mutation=="expire":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,now()-interval '1 minute')",(CLAIM_SESSION,CLAIMANT))
+          elif mutation=="ban":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(CLAIM_SESSION,CLAIMANT))
+            c.execute("UPDATE auth.users SET banned_until=now()+interval '1 day' WHERE id=%s",(CLAIMANT,))
+          elif mutation=="suspend":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(CLAIM_SESSION,CLAIMANT))
+            c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(CLAIMANT,))
+          elif sid==OTHER_SESSION:
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(OTHER_SESSION,TARGET))
+            claim_sid=OTHER_SESSION
+          actor(c,CLAIMANT,None if scenario=="missing_session_claim" else claim_sid)
+          claim=attempt(c,"claim_first_admin","SELECT public.claim_first_admin()",(),
+            "SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=%s)",(CLAIMANT,))
+          claim.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
+          claim_cases.append(claim)
+        report["claim_first_admin"]=claim_cases
+        report["security_gaps"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])+sum(1 for x in claim_cases if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])
+        report["unexpected_valid_rejections"]=sum(1 for x in report["matrix"] if x["session_case"]=="valid" and not x["accepted"])+sum(1 for x in claim_cases if x["session_case"]=="valid" and not x["accepted"])
+        report["confirmed_gap_cases"]=[x for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"]]+[x for x in claim_cases if x["session_case"]!="valid" and x["accepted"] and x["side_effect"]]
         report["safety"]["rollback"]=True
         conn.rollback()
       OUT.parent.mkdir(parents=True,exist_ok=True)
