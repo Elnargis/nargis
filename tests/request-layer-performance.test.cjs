@@ -113,7 +113,13 @@ test('home ads fetch one bounded full candidate set and keep ranking client-side
  const fn=ref.slice(ref.indexOf('window.nargisSmartAdList=async function'),ref.indexOf('window.nargisSmartAdCreative=async function'));
  assert.match(fn,/limit:'1000',offset:'0'/);
  assert.equal((fn.match(/api\.rest\('ad_campaigns_v1'/g)||[]).length,1);
- assert.match(fn,/api\.rpc\('ad_delivery_load_v2'/);
+ assert.match(fn,/api\.rest\('rpc\/ad_delivery_load_v2'/);
+ assert.doesNotMatch(fn,/api\.rpc\(/);
+ assert.match(fn,/if\(batch\.length>=1000\)throw Error\('كتالوج الإعلانات تجاوز حد التحميل'\)/);
+ const catalogueRead=fn.indexOf("api.rest('ad_campaigns_v1'");
+ const overflowGuard=fn.indexOf("if(batch.length>=1000)");
+ const deliveryRead=fn.indexOf("api.rest('rpc/ad_delivery_load_v2'");
+ assert.ok(catalogueRead>=0&&catalogueRead<overflowGuard&&overflowGuard<deliveryRead,'overflow guard must follow catalogue read and precede delivery-load read');
  const smart=fs.readFileSync('src/smart-ads-ui.jsx','utf8');
  assert.match(smart,/Date\.now\(\)-cached\.time<60000/);
  assert.match(smart,/identity\+'\|'\+ids\.join\(','\)/);
@@ -164,7 +170,7 @@ test('only verified read-only RPCs are retryable and UI-gating memo TTL stays at
 
 
 test('successful writes invalidate UI-gating RPC memo without retrying or caching writes',()=>{
- assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;nargisDispatchDataCacheInvalidatedV1\(path\);\}/);
+ assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;\}/);
  assert.match(source,/memoEpoch===rpcMemoEpoch/);
  assert.match(source,/memoTtl=nargisRpcMemoTtl\(name\)/);
  assert.match(source,/if\(!nargisIsReadOnlyRpc\(name\)\)return execute\(\)/);
@@ -185,7 +191,7 @@ test('successful writes invalidate GET and RPC memo maps and block stale reads f
  assert.equal(helpers.nargisCanStoreRequestCache('user-a','user-a',4,5),false,'pre-write read must not refill cache');
  assert.equal(helpers.nargisCanStoreRequestCache('user-a','user-a',5,5),true,'current read may populate cache');
  assert.equal(helpers.nargisCanStoreRequestCache('user-a','user-b',5,5),false,'another identity must not populate cache');
- assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;nargisDispatchDataCacheInvalidatedV1\(path\);\}/);
+ assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;\}/);
 });
 
 test('telemetry and notification read-state writes do not evict unrelated home caches',()=>{
