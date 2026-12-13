@@ -166,8 +166,12 @@ def main() -> None:
             if not result["postgresql_server_version"].startswith("17."):
                 raise RuntimeError("Benchmark must run on PostgreSQL 17")
 
-            cur.execute(DDL)
-            cur.execute(SEED)
+            for statement in DDL.split(';'):
+                if statement.strip():
+                    cur.execute(statement)
+            for statement in SEED.split(';'):
+                if statement.strip():
+                    cur.execute(statement)
             cur.execute("ANALYZE businesses")
             cur.execute("ANALYZE catalog_items")
             cur.execute("ANALYZE offers")
@@ -214,6 +218,17 @@ def main() -> None:
                             ), 3),
                         })
 
+            def capture_index_sizes() -> dict:
+                cur.execute("""
+                  SELECT c.relname, pg_relation_size(c.oid)
+                  FROM pg_class c
+                  WHERE c.relnamespace = pg_my_temp_schema()
+                    AND c.relkind = 'i'
+                  ORDER BY c.relname
+                """)
+                return dict(cur.fetchall())
+
+            result["index_sizes_bytes"]["single_column_baseline"] = capture_index_sizes()
             run_stage("single_column_baseline")
 
             cur.execute("CREATE INDEX businesses_owner_feed_idx ON businesses(owner_id, created_at DESC, id DESC)")
@@ -223,17 +238,8 @@ def main() -> None:
             cur.execute("ANALYZE catalog_items")
             cur.execute("ANALYZE offers")
 
+            result["index_sizes_bytes"]["with_composite_indexes"] = capture_index_sizes()
             run_stage("composite_index")
-
-            cur.execute("""
-              SELECT c.relname, pg_relation_size(c.oid)
-              FROM pg_class c
-              JOIN pg_namespace n ON n.oid = c.relnamespace
-              WHERE n.oid = pg_my_temp_schema()
-                AND c.relkind = 'i'
-              ORDER BY c.relname
-            """)
-            result["index_sizes_bytes"] = dict(cur.fetchall())
 
         conn.rollback()
         result["transaction_rolled_back"] = True
