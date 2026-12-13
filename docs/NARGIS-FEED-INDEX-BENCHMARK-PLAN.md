@@ -149,3 +149,18 @@ The composite indexes add storage and write-maintenance overhead. This benchmark
 - No Supabase connection was configured, no Supabase or production object/data was changed, and the benchmark transaction ended with `ROLLBACK`.
 
 **Decision:** keep all three composite indexes and all existing single-column indexes for now. The synthetic evidence supports the composite indexes for large ordered feeds, but a final redundancy decision requires exact full-column app query verification and representative authenticated workload evidence. Do not remove the baseline indexes from this result alone.
+
+
+## 9. Source-to-benchmark alignment audit (2026-12-13)
+
+A follow-up source review compared the exact adapters in `reference-ui.js`, the PostgREST query builder in `n03.js`, and the prior benchmark SQL. The detailed mapping and current SELECT RLS conditions are recorded in [docs/NARGIS-FEED-QUERY-ALIGNMENT.md](NARGIS-FEED-QUERY-ALIGNMENT.md).
+
+Key corrections to interpretation:
+
+- The business owner home feed and merchant catalog/offer management feeds use `created_at DESC, id DESC` and equality filters on `owner_id` or `business_id`; the corresponding composites match those key/order signatures.
+- Those actual queries select many non-index columns. The benchmark selected only `id`, the equality key, and `created_at`, so it did not measure the heap access cost of the real projections.
+- Public store catalog/offer requests use `created_at DESC, id ASC`, publication/availability or active-window filters, and an embedded `businesses!inner` join. The current composites use `id DESC`; they do not exactly match the requested mixed-direction order.
+- The global offers feed has no `business_id` equality filter, so `offers_business_feed_idx` is not a leading-key match for that workload.
+- The prior temporary-table harness did not reproduce parent-business joins, directory-section visibility, app-section state, admin membership, or RLS policies. Its 90 plans remain valid for the narrow synthetic key-only query it ran, not for the complete UI requests.
+
+**Decision remains unchanged:** retain the three composite indexes and the original single-column indexes; do not add, replace, or drop indexes based on the narrow benchmark. The next useful experiment is an isolated PostgreSQL 17 benchmark with full projections, exact public/owner query filters and parent joins, and separate anon/authenticated RLS contexts. No Supabase or production access is needed for that follow-up.
