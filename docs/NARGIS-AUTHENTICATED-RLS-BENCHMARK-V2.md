@@ -119,4 +119,4 @@ RLS visibility checks matched the fixture's intended tenant boundaries: anon/pub
 
 The separate exact-semantics join-order benchmark [#49085985072](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985072) compared businesses-first and offers-first for title/description, active-window, area/category filters, ordering and LIMIT 25. Ordered IDs were identical across all five principals, while offers-first was 17.8×–20.3× slower. Keep businesses-first.
 
-No application RLS policy, query, or index was changed by these benchmark runs. The policy-delegation experiment remains benchmark-only; it is not an approved migration.
+Raw artifact: nargis-authenticated-rls-v2-postgres17 (ID 16664720939).\n\nNo application RLS policy, query, or index was changed by these benchmark runs. The policy-delegation experiment remains benchmark-only; it is not an approved migration.
