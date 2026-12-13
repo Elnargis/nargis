@@ -11,7 +11,8 @@ test('active role home chunks preload in parallel with the legacy runtime',()=>{
  assert.match(main,/await roleHomeChunks/);
  assert.match(main,/Promise\.all\(\[import\('\.\/resident-discovery-v2\.css'\),import\('\.\/resident-directory-workspace\.jsx'\)\]\)/);
  assert.match(main,/import\('\.\/control-home-workspace\.jsx'\)/);
- assert.doesNotMatch(main,/import\('\.\/resident-directory-workspace\.jsx'\)/);
+ const homePreload=main.slice(main.indexOf('function preloadRoleHomeChunks'),main.indexOf('window.nargisReactShell'));
+ assert.doesNotMatch(homePreload,/resident-directory-workspace/);
 });
 
 test('directory search debounces input and prevents stale requests from fanning out',()=>{
