@@ -407,7 +407,7 @@ RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
 $$;
 
 CREATE FUNCTION nargis_private.submit_verification(p_business uuid,p_method text,p_note text,p_revision bigint)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE old_status text; old_revision bigint;
 BEGIN
  IF auth.uid() IS NULL OR EXISTS(SELECT 1 FROM nargis_private.account_controls c WHERE c.user_id=auth.uid() AND c.suspended) THEN
@@ -428,10 +428,10 @@ BEGIN
  IF old_status IS NULL THEN INSERT INTO public.business_verifications(business_id) VALUES(p_business);
  ELSE UPDATE public.business_verifications SET status='pending' WHERE business_id=p_business; END IF;
  RETURN true;
-END $;
+END $$;
 CREATE FUNCTION public.submit_verification(p_business uuid,p_method text,p_note text,p_revision bigint)
-RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
- SELECT nargis_private.submit_verification(p_business,p_method,p_note,p_revision) $;
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+ SELECT nargis_private.submit_verification(p_business,p_method,p_note,p_revision) $$;
 
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
