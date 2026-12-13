@@ -153,8 +153,8 @@ def walk(n):
 def summary(doc):
  root=doc[0]; nodes=list(walk(root["Plan"]))
  return {"planning_ms":root.get("Planning Time"),"execution_ms":root.get("Execution Time"),
- "shared_hit":sum(n.get("Shared Hit Blocks",0) for n in nodes),
- "shared_read":sum(n.get("Shared Read Blocks",0) for n in nodes),
+ "shared_hit":p.get("Shared Hit Blocks",0),
+ "shared_read":p.get("Shared Read Blocks",0),
  "rows_removed_by_filter":sum(n.get("Rows Removed by Filter",0) for n in nodes),
  "nodes":[{"type":n.get("Node Type"),"relation":n.get("Relation Name"),"index":n.get("Index Name"),
  "actual_rows":n.get("Actual Rows"),"loops":n.get("Actual Loops"),
