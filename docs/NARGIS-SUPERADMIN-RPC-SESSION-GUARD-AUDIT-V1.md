@@ -34,10 +34,11 @@ The detector reports `security_gap_found: true`. Transaction rollback completed.
 - `supabase/migrations/20261211123855_nargis_auth_ban_session_revocation_v1.sql`: defines `is_account_access_allowed` and adds restrictive session policies to RLS-enabled public tables.
 - `supabase/v5/001_admin_access_candidate.sql`: defines `v5_is_super_admin()`; it does not validate the session ID.
 - `supabase/migrations/20261211122436_nargis_superadmin_control_expiry_fix.sql`: current `v5_verified_google()` checks active account restrictions, but not `auth.sessions`.
+- `supabase/migrations/20261211122340_nargis_superadmin_control_v1.sql`: defines `nargis_private.set_admin_role_v1` and its authenticated `public.set_admin_role_v1` wrapper; it checks the super-admin predicate but not the active session.
 - `supabase/migrations/20261211122705_nargis_business_control_null_action_guard.sql` and `20261211123040_nargis_superadmin_audit_and_restore_fix.sql`: define/replace `nargis_private.set_business_control_v1`; the function checks the super-admin predicate but not the active session.
 - `supabase/migrations/20261211123210_nargis_business_admin_fields_guard.sql`: the business admin-fields trigger delegates authorization to `v5_is_super_admin()`.
 
-The migration creates `public.set_business_control_v1(...)` as a SECURITY INVOKER wrapper and grants EXECUTE to `authenticated`; the private implementation is also granted to that role, and the private schema has authenticated usage. The harness now calls the public wrapper—not only the private function—so it reproduces the same API-facing function shape. The deployed PostgREST schema configuration was not inspected, but the public wrapper is in the standard Supabase API schema.
+The migrations create both `public.set_business_control_v1(...)` and `public.set_admin_role_v1(...)` as SECURITY INVOKER wrappers and grant EXECUTE to `authenticated`; their private implementations are also granted to that role, and the private schema has authenticated usage. The harness calls both public wrappers—not only the private functions—so it reproduces the API-facing function shapes. The deployed PostgREST schema configuration was not inspected, but both wrappers live in the standard Supabase `public` API schema.
 
 ## Recommendation
 
@@ -57,7 +58,7 @@ A source-level pass over the super-admin/control migrations found additional aut
 - Sensitive admin reads: `admin_accounts_control_v1/v2`, `admin_businesses_control_v1`, and `admin_control_audit_v1`.
 - V5 admin-access decision path: `v5_decide_admin`.
 
-The list is an initial inventory from the reviewed migration definitions, not proof that every listed function is exploitable. The tested business-control path is now reproduced through its public wrapper. Each remaining function needs a focused caller/session/privilege test before deciding the exact remediation scope.
+The list is an initial inventory from the reviewed migration definitions, not proof that every listed function is exploitable. The business-control and admin-role-grant paths are now reproduced through their public wrappers. Each remaining function needs a focused caller/session/privilege test before deciding the exact remediation scope.
 
 ## Reproduction
 
