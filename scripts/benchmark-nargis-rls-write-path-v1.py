@@ -250,11 +250,18 @@ def main():
         if not report["postgresql"].startswith("17."): raise RuntimeError("PostgreSQL 17 required")
         c.execute(DDL)
         report["read_matrix"].extend(read_matrix(c,"current"))
+        c.execute("SAVEPOINT current_write_tests")
         report["write_matrix"].extend(write_matrix(c,"current"))
         c.execute("RESET ROLE")
+        c.execute("ROLLBACK TO SAVEPOINT current_write_tests")
+        c.execute("RELEASE SAVEPOINT current_write_tests")
         apply_candidate(c)
         report["read_matrix"].extend(read_matrix(c,"candidate"))
+        c.execute("SAVEPOINT candidate_write_tests")
         report["write_matrix"].extend(write_matrix(c,"candidate"))
+        c.execute("RESET ROLE")
+        c.execute("ROLLBACK TO SAVEPOINT candidate_write_tests")
+        c.execute("RELEASE SAVEPOINT candidate_write_tests")
         by={x["principal"]:x["visible_offer_ids"] for x in report["read_matrix"] if x["strategy"]=="current"}
         cand={x["principal"]:x["visible_offer_ids"] for x in report["read_matrix"] if x["strategy"]=="candidate"}
         report["read_equivalence"]={"principals":len(by),"identical":by==cand}
