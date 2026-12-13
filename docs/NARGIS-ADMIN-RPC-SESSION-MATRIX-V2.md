@@ -160,7 +160,7 @@ No remediation migration is included in this PR update. This report is evidence 
 ## Remediation follow-up — implemented and verified
 
 The proposed active-session remediation has now been implemented in
-`supabase/migrations/20261213070000_nargis_authenticated_definer_session_guard_v1.sql`.
+`supabase/migrations/20261213075449_nargis_authenticated_definer_session_guard_v1.sql`.
 It guards the audited authenticated SECURITY DEFINER implementation boundaries,
 including legacy admin paths, owner business mutations, notification permission
 operations, trial/broadcast paths, and first-admin bootstrap. The V5 super-admin
