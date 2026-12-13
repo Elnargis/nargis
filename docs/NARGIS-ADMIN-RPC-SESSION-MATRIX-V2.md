@@ -155,3 +155,25 @@ No remediation migration is included in this PR update. This report is evidence 
 - Run: [#49075689831](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49075689831)
 - Artifact: nargis-admin-rpc-session-matrix-postgres17 (16660460571)
 - Earlier focused public-wrapper reproduction: [#49068571278](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068571278)
+
+
+## Remediation follow-up — implemented and verified
+
+The proposed active-session remediation has now been implemented in
+`supabase/migrations/20261213070000_nargis_authenticated_definer_session_guard_v1.sql`.
+It guards the audited authenticated SECURITY DEFINER implementation boundaries,
+including legacy admin paths, owner business mutations, notification permission
+operations, trial/broadcast paths, and first-admin bootstrap. The V5 super-admin
+predicate also now requires a valid active session.
+
+The exact migration was applied only inside an ephemeral PostgreSQL 17.12 CI
+database and rolled back. Final run #49079052711 passed all 154 checks:
+147 checks across 21 RPC paths and 7 session/account states, plus 7 first-admin
+bootstrap checks. There were zero invalid-session acceptances, zero confirmed
+unauthorized side effects, and zero unexpected valid-session rejections.
+
+Detailed implementation and limitations:
+`docs/NARGIS-ADMIN-RPC-SESSION-HARDENING-V1.md`.
+
+The migration has not been applied to Supabase. Do not publish the app until it
+is applied to the intended staging backend and deployment verification passes.
