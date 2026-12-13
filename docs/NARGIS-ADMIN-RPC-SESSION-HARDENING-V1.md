@@ -24,11 +24,11 @@ The matrix invokes the public RPC wrappers where present and the private-schema 
 
 ## Verification
 
-GitHub Actions run [#49079052711](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49079052711) completed successfully on PostgreSQL 17.12.
+GitHub Actions run [#49079474604](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49079474604) completed successfully on PostgreSQL 17.12.
 
-- 21 RPC paths × 7 session/account states = 147 matrix checks.
-- First-admin bootstrap tested separately across all 7 states = 7 checks.
-- 154 total checks.
+- 21 RPC paths × 9 session/account states = 189 matrix checks.
+- First-admin bootstrap tested separately across all 9 states = 9 checks.
+- 198 total checks.
 - Invalid-session acceptances: **0**.
 - Confirmed unauthorized side effects: **0**.
 - Unexpected valid-session rejections: **0**.
@@ -36,9 +36,9 @@ GitHub Actions run [#49079052711](https://github.com/abdelrahmanalaaegy/nargis/a
 - Transaction rollback: **confirmed**.
 - No Supabase or production connection was used.
 
-The seven states are valid active session, revoked session, expired session, missing session claim, mismatched session, auth-banned account, and suspended account.
+The nine states are valid active session, revoked session, expired session, missing session claim, mismatched session, auth-banned account, suspended account, deleted account, and auth-sync-pending account.
 
-Raw matrix artifact: `nargis-admin-rpc-session-matrix-postgres17` (ID `16661033756`, 30-day retention).
+Raw matrix artifact: `nargis-admin-rpc-session-matrix-postgres17` (ID `16660954867`, 30-day retention).
 
 The first CI attempt caught a syntax problem in the initial migration draft. The migration was rebuilt cleanly and the final run above passed. The successful run tested the corrected migration source.
 
