@@ -381,7 +381,7 @@ CREATE TABLE nargis_growth_private.trial_awards_v2(
  duration_days integer NOT NULL,activated boolean NOT NULL DEFAULT false
 );
 CREATE FUNCTION nargis_growth_private.claim_trial_v2(p_request uuid,p_campaign uuid)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE r public.ad_requests_v1%ROWTYPE;p public.ad_trial_policy_v2%ROWTYPE;c public.ad_campaigns_v1%ROWTYPE;
 BEGIN
  IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=auth.uid()) THEN
@@ -402,7 +402,7 @@ BEGIN
  END IF;
  INSERT INTO nargis_growth_private.trial_awards_v2(request_id,campaign_id,business_id,requester_id,duration_days)
  VALUES(r.id,c.id,r.business_id,r.requester_id,r.preferred_days);
-END $;
+END $$;
 
 CREATE TABLE nargis_growth_private.push_subscriptions_v1(user_id uuid,app_role text);
 INSERT INTO nargis_growth_private.push_subscriptions_v1 VALUES('51000000-0000-0000-0000-000000000009','resident');
