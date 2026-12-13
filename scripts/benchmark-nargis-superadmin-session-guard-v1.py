@@ -164,7 +164,12 @@ BEGIN
    'admin_paused_until',CASE WHEN p_action='pause' THEN p_until WHEN p_action='resume' THEN NULL ELSE b.admin_paused_until END,
    'deleted_at',CASE WHEN p_action='delete' THEN now() WHEN p_action='restore' THEN NULL ELSE b.admin_deleted_at END));
  RETURN true;
-END $$;
+END $;
+CREATE FUNCTION public.set_business_control_v1(
+ p_business uuid,p_action text,p_reason text,p_until timestamptz,p_revision bigint
+) RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+ SELECT nargis_private.set_business_control_v1(p_business,p_action,p_reason,p_until,p_revision)
+$;
 
 ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
 CREATE POLICY businesses_authenticated_read ON public.businesses FOR SELECT TO authenticated
@@ -177,7 +182,8 @@ CREATE POLICY nargis_active_session_guard ON public.businesses AS RESTRICTIVE FO
  WITH CHECK(nargis_private.is_account_access_allowed((SELECT auth.uid()),nullif(auth.jwt()->>'session_id','')::uuid));
 GRANT USAGE ON SCHEMA auth,nargis_private TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),nargis_private.is_account_access_allowed(uuid,uuid),
- nargis_private.set_business_control_v1(uuid,text,text,timestamptz,bigint) TO authenticated;
+ nargis_private.set_business_control_v1(uuid,text,text,timestamptz,bigint),
+ public.set_business_control_v1(uuid,text,text,timestamptz,bigint) TO authenticated;
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
 GRANT SELECT,UPDATE(name) ON public.businesses TO authenticated;
 """
@@ -202,7 +208,7 @@ def main():
         if not report["postgresql"].startswith("17."): raise RuntimeError("PostgreSQL 17 required")
         c.execute(DDL)
         set_actor(c,UID,SESSION)
-        c.execute("SELECT nargis_private.set_business_control_v1(%s,'pause','valid-session test',now()+interval '1 day',1)",(BIZ,))
+        c.execute("SELECT public.set_business_control_v1(%s,'pause','valid-session test',now()+interval '1 day',1)",(BIZ,))
         valid_rpc=bool(c.fetchone()[0])
         c.execute("RESET ROLE")
         c.execute("UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL WHERE id=%s",(BIZ,))
