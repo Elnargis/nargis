@@ -24,13 +24,6 @@ class RouteChunkBoundary extends React.Component {
 function LazyRoute({children}){return <RouteChunkBoundary><React.Suspense fallback={<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري التحميل…</section></main>}>{children}</React.Suspense></RouteChunkBoundary>;}
 installNavigation();
 const legacyScripts = ['legacy-runtime.js'];
-function preloadRoleHomeChunks(role){
-  if(role==='resident')return Promise.all([import('./resident-routes.jsx'),import('./resident-home-workspace.jsx')]);
-  if(role==='business')return Promise.all([import('./business-routes.jsx'),import('./business-home-workspace.jsx')]);
-  if(role==='control')return Promise.all([import('./control-routes.jsx'),import('./control-home-workspace.jsx')]);
-  return Promise.resolve([]);
-}
-
 window.nargisReactShell = true;
 
 const applications = {
@@ -287,8 +280,6 @@ function AppShell({entryRole}={}) {
       const rolePreload=document.querySelector('link[data-legacy-role]');
       const extra=rolePreload?.getAttribute('href');
       if(rolePreload&&(!extra||rolePreload.dataset.legacyRole!==role||!['business','control'].includes(role)))throw Error('Invalid role runtime preload');
-      // Fetch the active app's route and home chunks while the legacy runtime loads.
-      const roleHomeChunks=preloadRoleHomeChunks(role).then(()=>performance.mark('nargis-role-home-chunks-ready')).catch(()=>null);
       // Classic role declarations precede shared routing; they have no top-level side effects.
       for (const src of [...(extra?[extra]:[]),...legacyScripts]) {
         await new Promise((resolve, reject) => {
