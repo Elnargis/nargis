@@ -166,26 +166,26 @@ Key corrections to interpretation:
 **Decision remains unchanged:** retain the three composite indexes and the original single-column indexes; do not add, replace, or drop indexes based on the narrow benchmark. The next useful experiment is an isolated PostgreSQL 17 benchmark with full projections, exact public/owner query filters and parent joins, and separate anon/authenticated RLS contexts. No Supabase or production access is needed for that follow-up.
 
 
-## 2026-12-13 release-candidate rerun
+## 2026-12-13 final integration-branch rerun
 
-- Run: [#49085104778](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085104778)
+- Run: [#49085985028](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985028)
 - PostgreSQL 17.12; 5 warm repetitions; synthetic temporary tables only.
 - Dataset: 5,000 businesses, 50,000 catalog items, 20,000 offers.
-- Transaction ended with `ROLLBACK`; no Supabase or production connection.
+- Transaction rollback confirmed; no Supabase or production credentials/network access.
 
-| Table | Cohort | Single-column median | Composite median | Speedup | Buffers |
+| Table | Cohort | Single-column median | Composite median | Relative result | Buffers |
 |---|---|---:|---:|---:|---:|
-| businesses | high | 0.528 ms | 0.019 ms | 27.8× | 42 → 23 |
-| businesses | median | 0.023 ms | 0.014 ms | 1.6× | 11 → 11 |
-| businesses | small | 0.022 ms | 0.013 ms | 1.7× | 11 → 12 |
-| catalog_items | high | 0.188 ms | 0.011 ms | 17.1× | 14 → 4 |
-| catalog_items | median | 0.022 ms | 0.016 ms | 1.4× | 3 → 3 |
-| catalog_items | small | 0.014 ms | 0.007 ms | 2.0× | 4 → 4 |
-| offers | high | 0.079 ms | 0.011 ms | 7.2× | 6 → 3 |
-| offers | median | 0.030 ms | 0.019 ms | 1.6× | 29 → 29 |
-| offers | small | 0.011 ms | 0.005 ms | 2.2× | 3 → 3 |
+| businesses | high | 0.641 ms | 0.025 ms | 25.6× faster | 42 → 23 |
+| businesses | median | 0.026 ms | 0.026 ms | neutral | 11 → 11 |
+| businesses | small | 0.024 ms | 0.026 ms | 8% slower | 11 → 12 |
+| catalog_items | high | 0.217 ms | 0.021 ms | 10.3× faster | 14 → 4 |
+| catalog_items | median | 0.026 ms | 0.026 ms | neutral | 3 → 3 |
+| catalog_items | small | 0.017 ms | 0.026 ms | 1.5× slower | 4 → 4 |
+| offers | high | 0.090 ms | 0.027 ms | 3.3× faster | 6 → 3 |
+| offers | median | 0.035 ms | 0.041 ms | 18% slower | 29 → 29 |
+| offers | small | 0.014 ms | 0.018 ms | 28% slower | 3 → 3 |
 
-Composite index sizes in this fixture were approximately 0.30 MiB for businesses, 2.84 MiB for catalog_items, and 1.13 MiB for offers (about 3.12 MiB combined). The largest gains are in the high-cardinality cohorts; median/small cohorts see modest absolute improvements.
+Composite index sizes in this fixture were 311,296 bytes for businesses, 2,973,696 bytes for catalog_items, and 1,187,840 bytes for offers (about 3.12 MiB combined). The high-cardinality cohorts show clear benefits; median/small cohorts are neutral or slower, with very small absolute time differences.
 
-**Interpretation remains constrained by the source-alignment audit in section 9:** this benchmark selects narrow key/order projections and does not reproduce every column, embedded parent join, or mixed-direction public ordering in the real UI requests. It supports the owner/merchant equality-plus-order feed shape, but it does not prove the composites optimize public store or global-offers queries. No new index was added or removed from this rerun; keep the existing set pending a full-projection, exact-query benchmark.
-- Raw artifact: `nargis-feed-index-benchmark-postgres17` (ID `16663459399`).
+**Interpretation remains constrained by the source-alignment audit in section 9:** this benchmark selects narrow key/order projections and does not reproduce every column, embedded parent join, or mixed-direction public ordering in the real UI requests. It supports the owner/merchant equality-plus-order feed shape for high-volume cohorts, but does not prove the composites optimize public store or global-offers queries. The existing 20261213003021 index migration is already present in staging; this rerun adds/removes no indexes. Keep the current set pending a full-projection, exact-query benchmark.
+- Raw artifact: nargis-feed-index-benchmark-postgres17 (ID 16664301382).
