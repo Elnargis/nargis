@@ -178,6 +178,7 @@ CREATE POLICY nargis_active_session_guard ON public.businesses AS RESTRICTIVE FO
 GRANT USAGE ON SCHEMA auth,nargis_private TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),nargis_private.is_account_access_allowed(uuid,uuid),
  nargis_private.set_business_control_v1(uuid,text,text,timestamptz,bigint) TO authenticated;
+GRANT SELECT(user_id) ON public.admin_members TO authenticated;
 GRANT SELECT,UPDATE(name) ON public.businesses TO authenticated;
 """
 
