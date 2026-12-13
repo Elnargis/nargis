@@ -171,7 +171,7 @@ QUERIES = [
   b.id AS joined_business_id,b.name AS business_name,b.area_id,b.category_id,b.public_phone,b.status AS business_status
   FROM catalog_items ci JOIN businesses b ON b.id=ci.business_id
   WHERE ci.business_id=%s::uuid AND ci.status='approved' AND b.status='approved' AND NOT b.paused
-  AND b.area_id=5 AND b.category_id=10 AND ci.available=true
+  AND b.area_id=11 AND b.category_id=11 AND ci.available=true
   ORDER BY ci.created_at DESC,ci.id ASC LIMIT 25""","params":(TARGET_BIZ,)},
  {"name":"resident_store_offers_anon","role":"anon","uid":None,
   "sql":"""SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,o.starts_at,o.ends_at,o.status,o.created_at,
@@ -179,7 +179,7 @@ QUERIES = [
   FROM offers o JOIN businesses b ON b.id=o.business_id
   WHERE o.business_id=%s::uuid AND o.status='approved' AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz
   AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz AND b.status='approved' AND NOT b.paused
-  AND b.area_id=5 AND b.category_id=10
+  AND b.area_id=11 AND b.category_id=11
   ORDER BY o.created_at DESC,o.id ASC LIMIT 25""","params":(TARGET_BIZ,)},
  {"name":"resident_store_offers_authenticated_public","role":"authenticated","uid":OTHER_OWNER,
   "sql":"""SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,o.starts_at,o.ends_at,o.status,o.created_at,
@@ -187,7 +187,7 @@ QUERIES = [
   FROM offers o JOIN businesses b ON b.id=o.business_id
   WHERE o.business_id=%s::uuid AND o.status='approved' AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz
   AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz AND b.status='approved' AND NOT b.paused
-  AND b.area_id=5 AND b.category_id=10
+  AND b.area_id=11 AND b.category_id=11
   ORDER BY o.created_at DESC,o.id ASC LIMIT 25""","params":(TARGET_BIZ,)},
  {"name":"global_offers_anon","role":"anon","uid":None,
   "sql":"""SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,o.starts_at,o.ends_at,o.status,o.created_at,
@@ -195,7 +195,7 @@ QUERIES = [
   FROM offers o JOIN businesses b ON b.id=o.business_id
   WHERE o.status='approved' AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz
   AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz AND b.status='approved' AND NOT b.paused
-  AND b.area_id=5 AND b.category_id=10 AND o.title ILIKE '%%%title 1%%%'
+  AND b.area_id=11 AND b.category_id=11 AND o.title ILIKE '%%title 1%%'
   ORDER BY o.created_at DESC,o.id ASC LIMIT 25""","params":()},
  {"name":"global_offers_authenticated_public","role":"authenticated","uid":OTHER_OWNER,
   "sql":"""SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,o.starts_at,o.ends_at,o.status,o.created_at,
@@ -203,7 +203,7 @@ QUERIES = [
   FROM offers o JOIN businesses b ON b.id=o.business_id
   WHERE o.status='approved' AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz
   AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz AND b.status='approved' AND NOT b.paused
-  AND b.area_id=5 AND b.category_id=10 AND o.title ILIKE '%%title 1%%'
+  AND b.area_id=11 AND b.category_id=11 AND o.title ILIKE '%%title 1%%'
   ORDER BY o.created_at DESC,o.id ASC LIMIT 25""","params":()},
  {"name":"merchant_catalog_owner_full_rls","role":"authenticated","uid":OWNER,
   "sql":"""SELECT id,business_id,kind,name,description,price,available,status,created_at
