@@ -623,10 +623,13 @@ CREATE TABLE public.community_posts(id uuid PRIMARY KEY,owner_id uuid,status tex
 
 CREATE FUNCTION nargis_growth_private.accept_quote_v1(p_id uuid,p_price numeric)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('accept_quote_v1'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('accept_quote_v1');
+END $probe$;
 CREATE FUNCTION nargis_growth_private.merchant_demand_v2(p_business uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN PERFORM nargis_private._record_definer_probe('merchant_demand_v2'); RETURN jsonb_build_object('ok',true); END $probe$;
+BEGIN
+ PERFORM nargis_private._record_definer_probe('merchant_demand_v2'); RETURN jsonb_build_object('ok',true); END $probe$;
 CREATE FUNCTION nargis_growth_private.merchant_search_interest_v2(p_business uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
 BEGIN PERFORM nargis_private._record_definer_probe('merchant_search_interest_v2'); RETURN jsonb_build_object('ok',true); END $probe$;
