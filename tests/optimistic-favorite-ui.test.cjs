@@ -20,5 +20,5 @@ test('favorite UI rolls back on signed-out, invalid, or failed mutations', () =>
 
 test('favorite action remains protected against duplicate clicks while pending', () => {
   assert.match(save, /if\(busy\|\|saved\)return/);
-  assert.match(save, /disabled=\{busy\|\|saved\}/);
+  assert.match(save, /disabled\s*=\s*\{\s*busy\s*\|\|\s*saved\s*\}/);
 });
