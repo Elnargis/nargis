@@ -100,7 +100,7 @@ A follow-up migration has now been added at `supabase/migrations/20261213080000_
 - Revokes direct authenticated execution of the internal `v5_verified_google` helper.
 - Fails the migration if any authenticated-executable PL/pgSQL SECURITY DEFINER function in scope remains unguarded.
 
-The PostgreSQL 17 harness was expanded to apply V1 and V2 in an ephemeral database and exercise 21 additional paths across the same nine session/account states (42 paths × 9 states = 378 matrix cases, plus 9 first-admin bootstrap cases). The expanded CI run is pending; no pass is claimed until its result and logs are inspected. The SQL replacement bodies and grants still require review against the full migration chain and live catalog before staging application.
+The PostgreSQL 17 harness was expanded to apply V1 and V2 in an ephemeral database and exercise 22 additional paths across the same nine session/account states (43 paths × 9 states = 387 matrix cases, plus 9 first-admin bootstrap cases). The expanded PostgreSQL 17 CI run passed: 387 matrix cases, zero invalid-session acceptances, zero valid-session unexpected rejections, and zero unauthorized side effects; all 9 first-admin cases were included. The SQL replacement bodies and grants still require review against the full migration chain and live catalog before staging application.
 
 ## Remediation requirements
 
