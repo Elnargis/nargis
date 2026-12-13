@@ -252,6 +252,7 @@ def main():
       "CREATE INDEX offers_public_order_candidate_idx ON offers(business_id,created_at DESC,id ASC)",
       "CREATE INDEX offers_global_order_candidate_idx ON offers(status,created_at DESC,id ASC)"])]
    for stage,ddl in stages:
+    cur.execute("RESET ROLE")
     for stmt in ddl: cur.execute(stmt)
     if ddl:
      cur.execute("ANALYZE businesses; ANALYZE catalog_items; ANALYZE offers")
