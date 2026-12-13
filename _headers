@@ -6,7 +6,7 @@
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://bgvexegmjzzwjnovikqx.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
 
 # HTML entry points and root must revalidate so deployments become visible immediately.
-/ 
+/
   Cache-Control: no-cache
 
 /*.html
