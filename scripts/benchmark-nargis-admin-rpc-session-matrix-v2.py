@@ -14,6 +14,7 @@ TARGET="51000000-0000-0000-0000-000000000009"
 OWNER="51000000-0000-0000-0000-000000000010"
 CLAIMANT="51000000-0000-0000-0000-000000000011"
 CLAIM_SESSION="52000000-0000-0000-0000-000000000011"
+OWNER_SESSION="52000000-0000-0000-0000-000000000010"
 SESSION="52000000-0000-0000-0000-000000000001"
 OTHER_SESSION="52000000-0000-0000-0000-000000000009"
 BIZ="53000000-0000-0000-0000-000000000001"
@@ -72,6 +73,8 @@ CREATE TABLE public.businesses(
  admin_deleted_previous_admin_paused boolean,admin_deleted_previous_admin_paused_until timestamptz,
  paused boolean NOT NULL DEFAULT false,review_reason text,name text NOT NULL,created_at timestamptz DEFAULT now()
 );
+CREATE TABLE public.business_verifications(business_id uuid PRIMARY KEY,status text,review_revision bigint NOT NULL DEFAULT 0);
+CREATE TABLE public.verification_details(business_id uuid PRIMARY KEY,method text NOT NULL,note text NOT NULL,updated_at timestamptz DEFAULT now());
 INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
  ('51000000-0000-0000-0000-000000000001','abdelrahmanalaaegy@gmail.com',now()),
  ('51000000-0000-0000-0000-000000000009','target-admin@example.test',now()),
@@ -124,6 +127,8 @@ BEGIN
  IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
 END $$;
 CREATE TRIGGER business_active_actor_guard BEFORE INSERT OR UPDATE OR DELETE ON public.businesses
+FOR EACH ROW EXECUTE FUNCTION nargis_private.require_active_actor();
+CREATE TRIGGER verification_active_actor_guard BEFORE INSERT OR UPDATE OR DELETE ON public.business_verifications
 FOR EACH ROW EXECUTE FUNCTION nargis_private.require_active_actor();
 CREATE FUNCTION nargis_private.guard_business_admin_control_fields() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -401,6 +406,33 @@ RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
  SELECT nargis_growth_private.broadcast_v2(p_audience,p_area,p_category,p_title,p_body,p_sound,p_destination,p_send_at,p_preview,p_purpose,p_image_path)
 $$;
 
+CREATE FUNCTION nargis_private.submit_verification(p_business uuid,p_method text,p_note text,p_revision bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+DECLARE old_status text; old_revision bigint;
+BEGIN
+ IF auth.uid() IS NULL OR EXISTS(SELECT 1 FROM nargis_private.account_controls c WHERE c.user_id=auth.uid() AND c.suspended) THEN
+  RAISE EXCEPTION 'not authorized' USING ERRCODE='42501';
+ END IF;
+ IF p_method IS NULL OR p_method NOT IN ('public_contact','public_store','professional_reference')
+  OR p_note IS NULL OR char_length(trim(p_note)) NOT BETWEEN 10 AND 500 OR p_revision IS NULL THEN
+  RAISE EXCEPTION 'invalid evidence';
+ END IF;
+ PERFORM 1 FROM public.businesses b WHERE b.id=p_business AND b.owner_id=auth.uid()
+  AND b.status='approved' AND NOT b.paused FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'not authorized' USING ERRCODE='42501'; END IF;
+ SELECT v.status,v.review_revision INTO old_status,old_revision FROM public.business_verifications v
+ WHERE v.business_id=p_business FOR UPDATE;
+ IF coalesce(old_revision,0)<>p_revision OR (old_status IS NOT NULL AND old_status NOT IN ('pending','rejected')) THEN RETURN false; END IF;
+ INSERT INTO public.verification_details(business_id,method,note) VALUES(p_business,p_method,trim(p_note))
+ ON CONFLICT(business_id) DO UPDATE SET method=excluded.method,note=excluded.note,updated_at=now();
+ IF old_status IS NULL THEN INSERT INTO public.business_verifications(business_id) VALUES(p_business);
+ ELSE UPDATE public.business_verifications SET status='pending' WHERE business_id=p_business; END IF;
+ RETURN true;
+END $;
+CREATE FUNCTION public.submit_verification(p_business uuid,p_method text,p_note text,p_revision bigint)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+ SELECT nargis_private.submit_verification(p_business,p_method,p_note,p_revision) $;
+
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE uid uuid:=auth.uid(); owner_uid uuid; r nargis_private.admin_access_requests_v5%ROWTYPE; target_state text;
@@ -462,7 +494,7 @@ GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_ac
  nargis_private.set_account_deleted_v1(uuid,boolean,text,bigint),
  nargis_private.set_account_control(uuid,boolean,text,bigint),
  nargis_private.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
- nargis_private.v5_decide_admin(uuid,text,text,bigint),
+ nargis_private.v5_decide_admin(uuid,text,text,bigint),nargis_private.submit_verification(uuid,text,text,bigint),
  nargis_growth_private.notice_permission_set_v2(uuid,boolean),nargis_growth_private.notice_permissions_read_v2(),
  nargis_growth_private.claim_trial_v2(uuid,uuid),nargis_growth_private.broadcast_v2(text,text,text,text,text,boolean,text,timestamptz,boolean,text,text),
  nargis_private.admin_accounts_control_v2(text,integer),nargis_private.admin_accounts(text,integer),
@@ -475,7 +507,7 @@ GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestam
  public.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  public.admin_accounts_control_v1(text,integer),public.admin_accounts_control_v2(text,integer),public.admin_accounts(text,integer),
  public.admin_businesses_control_v1(text,integer),public.admin_control_audit_v1(integer,text,uuid),public.v5_admin_access_list(integer),
- public.v5_decide_admin(uuid,text,text,bigint),public.notice_permission_set_v2(uuid,boolean),public.notice_permissions_read_v2(),
+ public.v5_decide_admin(uuid,text,text,bigint),public.submit_verification(uuid,text,text,bigint),public.notice_permission_set_v2(uuid,boolean),public.notice_permissions_read_v2(),
  public.smart_broadcast_v2(text,text,text,text,text,boolean,text,timestamptz,boolean,text,text),
  public.set_business_pause(uuid,boolean,bigint),public.claim_first_admin() TO authenticated;
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
@@ -585,6 +617,8 @@ def main():
            "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(ADMIN,)),
           ("admin_claim_trial_award", "SELECT pg_typeof(nargis_growth_private.claim_trial_v2(%s,%s))='void'::regtype",(TRIAL_REQUEST,TRIAL_CAMPAIGN),
            "SELECT EXISTS(SELECT 1 FROM nargis_growth_private.trial_awards_v2 WHERE request_id=%s)",(TRIAL_REQUEST,)),
+          ("owner_submit_verification", "SELECT public.submit_verification(%s,'public_store','owner verification evidence test',0)",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM public.business_verifications WHERE business_id=%s)",(BIZ,)),
           ("notice_permission_grant", "SELECT public.notice_permission_set_v2(%s,true)",(TARGET,),
            "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(TARGET,)),
           ("notice_permission_revoke", "SELECT public.notice_permission_set_v2(%s,false)",(TARGET,),
