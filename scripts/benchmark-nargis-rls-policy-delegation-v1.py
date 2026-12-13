@@ -132,6 +132,7 @@ def main():
             # policy inside this transaction and measure the candidate.
             for policy_name in ("current_direct_correlated_joins", "candidate_delegate_to_businesses_rls"):
                 if policy_name == "candidate_delegate_to_businesses_rls":
+                    cur.execute("RESET ROLE")
                     cur.execute("DROP POLICY offers_authenticated_read ON offers")
                     cur.execute(CANDIDATE_POLICY)
 
