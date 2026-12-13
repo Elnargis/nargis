@@ -49,18 +49,22 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Check out main baseline (private-repository safe)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          path: baseline-main
+          persist-credentials: false
       - name: Build main baseline and performance branch with isolated configuration
         env:
           NARGIS_PHONE_STAGING: '1'
           NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
           NARGIS_PHONE_STAGING_KEY: sb_publishable_CI_ONLY_NOT_A_REAL_KEY_000000
         run: |
-          git fetch --no-tags origin main:refs/remotes/origin/main
-          git worktree add /tmp/nargis-main-baseline refs/remotes/origin/main
-          ln -s "$GITHUB_WORKSPACE/node_modules" /tmp/nargis-main-baseline/node_modules
-          npm --prefix /tmp/nargis-main-baseline run build
-          mv /tmp/nargis-main-baseline/dist /tmp/nargis-main-dist
-          git worktree remove --force /tmp/nargis-main-baseline
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$GITHUB_WORKSPACE/baseline-main/node_modules"
+          npm --prefix "$GITHUB_WORKSPACE/baseline-main" run build
+          mv "$GITHUB_WORKSPACE/baseline-main/dist" /tmp/nargis-main-dist
+          rm -rf "$GITHUB_WORKSPACE/baseline-main"
           npm run build
       - run: npm test
       - name: Install isolated browser test runner
