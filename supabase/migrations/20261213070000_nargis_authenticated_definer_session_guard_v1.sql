@@ -77,7 +77,55 @@ declare
   r record;
   v_definition text;
   v_patched text;
-  v_pattern constant text := E'(?im)^([ \\t]*BEGIN[ \\t]*)$';
+  v_pattern constant text := '(?im)^([[:blank:]]*BEGIN[[:blank:]]*)
+  v_guard constant text := E'BEGIN\n  PERFORM nargis_private.require_active_session();';
+begin
+  for r in
+    select p.oid, n.nspname, p.proname
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    join pg_language l on l.oid = p.prolang
+    where p.prokind = 'f'
+      and p.prosecdef
+      and l.lanname = 'plpgsql'
+      and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      and not (n.nspname = 'nargis_private' and p.proname = 'require_active_session')
+    order by n.nspname, p.proname, p.oid
+  loop
+    v_definition := pg_get_functiondef(r.oid);
+
+    if position('PERFORM nargis_private.require_active_session();' in v_definition) = 0 then
+      v_patched := regexp_replace(v_definition, v_pattern, v_guard, 'i');
+      if v_patched = v_definition then
+        raise exception 'Could not inject session guard into %.% (OID %)',
+          r.nspname, r.proname, r.oid;
+      end if;
+      execute v_patched;
+    end if;
+  end loop;
+
+  -- Fail closed if any authenticated PL/pgSQL SECURITY DEFINER entry point
+  -- was missed by the injection pass.
+  if exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    join pg_language l on l.oid = p.prolang
+    where p.prokind = 'f'
+      and p.prosecdef
+      and l.lanname = 'plpgsql'
+      and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      and not (n.nspname = 'nargis_private' and p.proname = 'require_active_session')
+      and position('PERFORM nargis_private.require_active_session();' in pg_get_functiondef(p.oid)) = 0
+  ) then
+    raise exception 'An authenticated PL/pgSQL SECURITY DEFINER function remains without the active-session guard';
+  end if;
+end
+$migration$;
+
+comment on function nargis_private.require_active_session() is
+  'Fails closed unless the authenticated JWT session is present, active, owned by auth.uid(), and the account is allowed.';
+;
   v_guard constant text := E'BEGIN\\n  PERFORM nargis_private.require_active_session();';
 begin
   for r in
