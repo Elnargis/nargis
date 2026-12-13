@@ -1,0 +1,96 @@
+name: NARGIS PostgreSQL 17 Feed Index Benchmark
+
+on:
+  push:
+    branches:
+      - work/nargis-performance-optimization-v1
+    paths:
+      - '.github/workflows/nargis-feed-index-benchmark.yml'
+      - 'scripts/benchmark-nargis-feed-indexes.py'
+
+permissions:
+  contents: read
+
+jobs:
+  feed-index-benchmark:
+    name: Synthetic feed index benchmark (PostgreSQL 17)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nargis_benchmark
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_benchmark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nargis_benchmark
+      BENCHMARK_OUTPUT: artifacts/nargis-feed-index-benchmark.json
+    steps:
+      - name: Check out the approved performance branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: work/nargis-performance-optimization-v1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install isolated PostgreSQL client
+        run: python -m pip install --disable-pip-version-check 'psycopg[binary]==3.2.3'
+
+      - name: Verify ephemeral PostgreSQL 17 and run synthetic benchmark
+        run: |
+          python scripts/benchmark-nargis-feed-indexes.py
+
+      - name: Add measured comparison to the Actions summary
+        if: always() && hashFiles('artifacts/nargis-feed-index-benchmark.json') != ''
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads(Path('artifacts/nargis-feed-index-benchmark.json').read_text())
+          lines = [
+              '## NARGIS feed index benchmark',
+              '',
+              f"- PostgreSQL: **{data['postgresql_server_version']}**",
+              f"- Synthetic rows: businesses {data['datasets']['businesses']:,}; catalog_items {data['datasets']['catalog_items']:,}; offers {data['datasets']['offers']:,}",
+              f"- Transaction rollback confirmed: **{data.get('transaction_rolled_back', False)}**",
+              '- No Supabase or production credentials/network access were configured.',
+              '',
+              '| Table | Cohort | Baseline warm median (ms) | Composite warm median (ms) | Baseline buffers | Composite buffers | Composite index used |',
+              '|---|---:|---:|---:|---:|---:|---|',
+          ]
+          by_key = {(w['table'], w['cohort'], w['stage']): w for w in data['workloads']}
+          for table in ('businesses', 'catalog_items', 'offers'):
+              for cohort in ('high', 'median', 'small'):
+                  base = by_key[(table, cohort, 'single_column_baseline')]
+                  comp = by_key[(table, cohort, 'composite_index')]
+                  used = sorted({name for sample in comp['samples'] for name in sample['summary']['index_names']})
+                  lines.append(
+                      f"| {table} | {cohort} | {base['warm_median_execution_time_ms']:.3f} | "
+                      f"{comp['warm_median_execution_time_ms']:.3f} | {base['warm_median_shared_buffers']} | "
+                      f"{comp['warm_median_shared_buffers']} | {', '.join(used) or 'No index scan'} |"
+                  )
+          lines += ['', 'Raw JSON plans and index-size measurements are attached as the workflow artifact.']
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
+              f.write('\n'.join(lines) + '\n')
+          PY
+
+      - name: Upload raw EXPLAIN plans and measurements
+        if: always() && hashFiles('artifacts/nargis-feed-index-benchmark.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nargis-feed-index-benchmark-postgres17
+          path: artifacts/nargis-feed-index-benchmark.json
+          if-no-files-found: error
+          retention-days: 30
