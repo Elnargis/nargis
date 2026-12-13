@@ -12,7 +12,7 @@ DSN=os.environ["DATABASE_URL"]
 OUT=Path(os.environ.get("BENCHMARK_OUTPUT","artifacts/nargis-global-offers-join-order-v1.json"))
 REPEATS=int(os.environ.get("BENCHMARK_REPEATS","5"))
 NOW="2026-12-13 12:00:00+00"
-SEARCH="%title 1%"
+SEARCH="title 1"
 
 # This is the current N03 global-offers projection and predicate set:
 # offer status/window, joined business status/pause/area/category,
@@ -25,7 +25,8 @@ BASELINE_SQL="""SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_pr
  AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz
  AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz
  AND b.status='approved' AND NOT b.paused AND b.area_id=11 AND b.category_id=11
- AND (o.title ILIKE '%title 1%' OR o.description ILIKE '%title 1%')
+ AND (o.title ILIKE '%title%' OR o.description ILIKE '%title%')
+ AND (o.title ILIKE '%1%' OR o.description ILIKE '%1%')
  ORDER BY o.created_at DESC,o.id ASC LIMIT 25"""
 
 # Same result columns, predicates, search, ordering and limit.
