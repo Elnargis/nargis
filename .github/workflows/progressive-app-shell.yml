@@ -1,7 +1,7 @@
 name: NARGIS Progressive App Shell
 on:
   push:
-    branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2, work/nargis-resident-hardening-v1, integration/nargis-quality-v1]
+    branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2, work/nargis-resident-hardening-v1, integration/nargis-quality-v1, work/nargis-performance-optimization-v1]
     paths:
       - '.github/workflows/progressive-app-shell.yml'
       - 'src/**'
@@ -16,6 +16,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'vite.config.js'
+  workflow_dispatch:
   pull_request:
     branches: [work/nargis-performance-repair-v1, work/nargis-performance-fix-v2, main]
     paths:
