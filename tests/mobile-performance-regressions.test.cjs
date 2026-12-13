@@ -4,17 +4,11 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 
-test('active role home chunks preload in parallel with the legacy runtime',()=>{
+test('directory styles and route chunk load in parallel only when the directory opens',()=>{
  const main=read('src/main.jsx');
- assert.match(main,/function preloadRoleHomeChunks\(role\)/);
- assert.match(main,/preloadRoleHomeChunks\(role\)/);
- assert.match(main,/const roleHomeChunks=preloadRoleHomeChunks\(role\)\.then/);
  assert.match(main,/Promise\.all\(\[import\('\.\/resident-discovery-v2\.css'\),import\('\.\/resident-directory-workspace\.jsx'\)\]\)/);
- assert.match(main,/import\('\.\/control-home-workspace\.jsx'\)/);
- const homePreload=main.slice(main.indexOf('function preloadRoleHomeChunks'),main.indexOf('window.nargisReactShell'));
- assert.doesNotMatch(homePreload,/resident-directory-workspace/);
+ assert.doesNotMatch(main,/preloadRoleHomeChunks/);
 });
-
 test('directory search debounces input and prevents stale requests from fanning out',()=>{
  const directory=read('src/resident-directory-workspace.jsx');
  const reference=read('reference-ui.js');
