@@ -72,7 +72,7 @@ jobs:
           rows += ['', '| First-admin claim | Session case | Accepted | Side effect | Expected accepted |','|---|---|---:|---:|---:|']
           for c in d['claim_first_admin']:
             rows.append(f"| claim_first_admin | {c['session_case']} | {c['accepted']} | {c['side_effect']} | {c['expected_accepted']} |")
-                   '', 'Synthetic identities only; ephemeral PostgreSQL; transaction rolled back; no Supabase/production/app migration changes.']
+          rows += ['', 'Synthetic identities only; ephemeral PostgreSQL; transaction rolled back; no Supabase/production/app migration changes.']
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write('\n'.join(rows)+'\n')
           PY
       - name: Upload raw matrix
