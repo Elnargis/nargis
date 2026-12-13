@@ -753,7 +753,7 @@ def reset_admin_state(cur):
 def main():
     report={"generated_at":datetime.now(timezone.utc).isoformat(),"postgresql":None,"matrix":[],"claim_first_admin":None,
       "safety":{"ephemeral_only":True,"synthetic_only":True,"supabase_used":False,"production_used":False,
-       "application_policy_changed":False,"migration_changed":False,"migration_applied_ephemerally":False,"rollback":False}}
+       "application_policy_changed":False,"migration_changed":False,"migration_applied_ephemerally":False,"expanded_migration_applied_ephemerally":False,"rollback":False}}
     conn=psycopg.connect(DSN)
     try:
       with conn.cursor() as c:
@@ -765,6 +765,9 @@ def main():
         migration_path=Path("supabase/migrations/20261213070000_nargis_authenticated_definer_session_guard_v1.sql")
         c.execute(migration_path.read_text(encoding="utf-8"))
         report["safety"]["migration_applied_ephemerally"]=True
+        expanded_migration_path=Path("supabase/migrations/20261213080000_nargis_complete_authenticated_definer_session_guard_v2.sql")
+        c.execute(expanded_migration_path.read_text(encoding="utf-8"))
+        report["safety"]["expanded_migration_applied_ephemerally"]=True
         scenarios=[
           ("valid",SESSION,"none"),
           ("revoked",SESSION,"delete"),
@@ -878,6 +881,71 @@ def main():
             row.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
             report["matrix"].append(row)
             actor(c,ADMIN,sid)
+        # Expanded authenticated SECURITY DEFINER implementations and public wrappers.
+        expanded_endpoints=[
+          ("accept_quote_v1","SELECT nargis_growth_private.accept_quote_v1(%s,%s)",(TRIAL_REQUEST,0),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("accept_quote_v1",)),
+          ("merchant_demand_v2","SELECT nargis_growth_private.merchant_demand_v2(%s)",(OWN_BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("merchant_demand_v2",)),
+          ("merchant_search_interest_v2","SELECT nargis_growth_private.merchant_search_interest_v2(%s)",(OWN_BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("merchant_search_interest_v2",)),
+          ("push_register_v1","SELECT nargis_growth_private.push_register_v1('resident','https://push.example.test','p256dh','auth',true)",(),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("push_register_v1",)),
+          ("open_smart_notice_v2","SELECT nargis_growth_private.open_smart_notice_v2(%s,'resident')",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("open_smart_notice_v2",)),
+          ("reserve_notice_image_v2","SELECT nargis_growth_private.reserve_notice_image_v2('image/png')",(),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("reserve_notice_image_v2",)),
+          ("merchant_metrics","SELECT nargis_private.merchant_metrics(%s)",(OWN_BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("merchant_metrics",)),
+          ("change_post_lifecycle","SELECT nargis_private.change_post_lifecycle(%s,'close',1)",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("change_post_lifecycle",)),
+          ("can_appeal","SELECT nargis_private.can_appeal('business',%s,1)",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("can_appeal",)),
+          ("submit_business_rating","SELECT nargis_private.submit_business_rating(%s,5,'fixture rating')",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("submit_business_rating",)),
+          ("business_rating_feedback","SELECT nargis_private.business_rating_feedback(%s,0)",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("business_rating_feedback",)),
+          ("business_rating_quality_metrics","SELECT nargis_private.business_rating_quality_metrics(%s)",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("business_rating_quality_metrics",)),
+          ("v5_request_admin","SELECT nargis_private.v5_request_admin()",(),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("v5_request_admin",)),
+          ("v5_admin_access_status","SELECT nargis_private.v5_admin_access_status()",(),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("v5_admin_access_status",)),
+          ("reply_business_rating_public_wrapper","SELECT public.reply_business_rating(%s,%s,'fixture owner reply')",(BIZ,OWNER),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("reply_business_rating",)),
+          ("moderate_business_rating_public_wrapper","SELECT public.moderate_business_rating(%s,%s,'approved')",(BIZ,OWNER),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("moderate_business_rating",)),
+          ("record_personal_search_interest_public_wrapper","SELECT public.record_personal_search_interest_v1(ARRAY['food'],'business',%s)",(BIZ,),
+           "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",("record_personal_search_interest_v1",)),
+          ("notice_can_send_v2","SELECT nargis_growth_private.notice_can_send_v2()",(),
+           "SELECT false",()),
+          ("my_account_control","SELECT count(*)>=0 FROM nargis_private.my_account_control()",(),
+           "SELECT false",()),
+          ("merchant_campaigns_v1","SELECT count(*)>=0 FROM nargis_growth_private.merchant_campaigns_v1()",(),
+           "SELECT false",()),
+          ("ad_admin_campaigns_read_v1","SELECT count(*)>=0 FROM nargis_growth_private.ad_admin_campaigns_read_v1(2001,0)",(),
+           "SELECT false",()),
+          ("broadcast_stats_v2","SELECT count(*)>=0 FROM nargis_growth_private.broadcast_stats_v2(ARRAY['56000000-0000-0000-0000-000000000001']::uuid[])",(),
+           "SELECT false",()),
+        ]
+        for scenario,sid,mutation in scenarios:
+          reset_admin_state(c)
+          if mutation=="delete": c.execute("DELETE FROM auth.sessions WHERE id=%s",(SESSION,))
+          elif mutation=="expire": c.execute("UPDATE auth.sessions SET not_after=now()-interval '1 minute' WHERE id=%s",(SESSION,))
+          elif mutation=="ban": c.execute("UPDATE auth.users SET banned_until=now()+interval '1 day' WHERE id=%s",(ADMIN,))
+          elif mutation=="suspend": c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(ADMIN,))
+          elif mutation=="delete_account": c.execute("INSERT INTO nargis_private.account_controls(user_id,deleted_at,revision) VALUES(%s,now(),1)",(ADMIN,))
+          elif mutation=="sync_pending": c.execute("INSERT INTO nargis_private.account_controls(user_id,auth_sync_pending,revision) VALUES(%s,true,1)",(ADMIN,))
+          if mutation=="none" and sid==OTHER_SESSION:
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,not_after=NULL",(OTHER_SESSION,TARGET))
+          for name,sql,args,probe,probe_args in expanded_endpoints:
+            clear_actor(c)
+            c.execute("DELETE FROM nargis_private.definer_probe_effects")
+            actor(c,ADMIN,sid)
+            row=attempt(c,name,sql,args,probe,probe_args)
+            row.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
+            report["matrix"].append(row)
+
         # First-admin bootstrap is tested independently for every session/account state.
         claim_cases=[]
         for scenario,sid,mutation in scenarios:
@@ -928,7 +996,7 @@ def main():
        "unexpected_invalid_acceptances":report["unexpected_invalid_acceptances"],
        "claim_first_admin":report["claim_first_admin"],"confirmed_gap_cases":report["confirmed_gap_cases"],
        "safety":report["safety"]},indent=2))
-      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"]:
+      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"] or not report["safety"]["expanded_migration_applied_ephemerally"]:
         raise RuntimeError("session-guard regression, migration application, or rollback failure")
     finally:
       conn.close()
