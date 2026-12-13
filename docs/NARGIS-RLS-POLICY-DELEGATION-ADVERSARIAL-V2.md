@@ -107,20 +107,20 @@ Recommendation: retain the current policy, preserve the candidate as a benchmark
 The raw artifact retains all ordered IDs, per-principal visibility checks, EXPLAIN plan-node loops/rows-removed/buffer data, and warm-median summaries.
 
 
-## 2026-12-13 release-candidate rerun
+## 2026-12-13 final integration-branch rerun
 
-- Run: [#49085141614](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085141614)
+- Run: [#49085985079](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985079)
 - PostgreSQL 17.12; 10 strategies; 49 result contexts; 784 adversarial tenant checks; transaction rollback confirmed.
 - All ordered result IDs were identical and all 784 tenant checks matched expectations.
 
 | Principal | Current direct correlated joins | Candidate delegate-to-businesses RLS | Change |
 |---|---:|---:|---:|
-| anon | 25.641 ms | 28.618 ms | 11.6% slower |
-| authenticated public non-owner | 92.087 ms | 83.714 ms | 9.1% faster |
-| authenticated owner 1 | 94.178 ms | 85.544 ms | 9.2% faster |
-| authenticated owner 2 | 92.778 ms | 82.863 ms | 10.7% faster |
-| authenticated admin | 97.145 ms | 82.249 ms | 15.3% faster |
+| anon | 32.266 ms | 36.755 ms | 13.9% slower |
+| authenticated public non-owner | 120.368 ms | 112.999 ms | 6.1% faster |
+| authenticated owner 1 | 124.278 ms | 116.629 ms | 6.2% faster |
+| authenticated owner 2 | 124.191 ms | 114.374 ms | 7.9% faster |
+| authenticated admin | 127.417 ms | 112.257 ms | 11.9% faster |
 
-Authenticated shared-buffer work also fell by approximately 26.5%–33.8%; anon buffers were effectively unchanged. The anon path regressed slightly.
+Authenticated shared-buffer work fell from 35,123 to 23,235 for public non-owners, 39,540 to 26,415 for owner 1, 35,228 to 23,317 for owner 2, and 36,866 to 27,105 for admin. Anon buffers were effectively unchanged (23,220 → 23,233).
 
-**Decision remains: benchmark-only; do not change the live policy.** The experiment covers SELECT visibility and ordered result equivalence in a synthetic fixture. It does not certify every live policy, write path, trigger, grant, or JWT/session edge. The separate write-path equivalence run [#49085153606](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085153606) passed 8/8 read contexts and 9/9 write outcomes, but that still does not replace a complete live dependency review.
+Raw artifact: nargis-rls-policy-delegation-adversarial-postgres17 (ID 16664691083).\n\n**Decision remains: benchmark-only; do not change the live policy.** The candidate is modestly faster for authenticated roles but slower for anon. The experiment covers SELECT visibility and ordered result equivalence in a synthetic fixture. It does not certify every live policy, write path, trigger, grant, or JWT/session edge. The separate write-path equivalence run [#49085985035](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985035) passed 8/8 read contexts and 9/9 write outcomes, but that still does not replace a complete live dependency review.

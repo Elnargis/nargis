@@ -26,7 +26,7 @@ The matrix invokes the public RPC wrappers where present and the private-schema 
 
 The initial 21-path/198-case verification is historical and superseded by the complete 49-path matrix.
 
-Latest release-candidate run: [#49085092130](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085092130), PostgreSQL 17.12.
+Latest release-candidate run: [#49085985103](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985103), PostgreSQL 17.12.
 
 - 49 authenticated RPC paths × 9 session/account states = **441 matrix checks**.
 - First-admin bootstrap: **9 checks**.
@@ -41,7 +41,7 @@ Latest release-candidate run: [#49085092130](https://github.com/abdelrahmanalaae
 
 The exact V1/V2 migrations were also applied to the dedicated staging Supabase project. The migration ledger records versions 20261213075449 and 20261213075457, and repository filenames have been aligned to those versions. Staging catalog verification found 49 authenticated-executable PL/pgSQL SECURITY DEFINER functions: 47 guarded and only the two intended anonymous telemetry exceptions unguarded. Six representative guarded RPCs rejected a synthetic authenticated JWT with no session_id; four anonymous public-read endpoints remained callable.
 
-Raw matrix artifact: `nargis-admin-rpc-session-matrix-postgres17` (ID `16663354797`).
+Raw matrix artifact: `nargis-admin-rpc-session-matrix-postgres17` (ID `16664078510`).
 
 ## Scope limitations and deployment gate
 

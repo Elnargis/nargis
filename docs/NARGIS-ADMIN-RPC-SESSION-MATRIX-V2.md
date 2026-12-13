@@ -1,9 +1,9 @@
 # NARGIS Admin RPC Active-Session Security Audit — V2
 
-**Current candidate branch:** `integration/nargis-final-release-candidate-v1`  
+**Current candidate branch:** `integration/nargis-final-hardening-v1`  
 **Integration PRs:** #14, #15, #16, and #17 merged into the temporary integration branch only; `main` and the deployment branch remain unchanged.  
-**Current PostgreSQL run:** [GitHub Actions #49085092130](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085092130) — success  
-**Current artifact:** `nargis-admin-rpc-session-matrix-postgres17`, ID `16663354797`  
+**Current PostgreSQL run:** [GitHub Actions #49085985103](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985103) — success  
+**Current artifact:** `nargis-admin-rpc-session-matrix-postgres17`, ID `16664078510`  
 **Engine:** PostgreSQL 17.12
 
 ## Historical initial finding (pre-remediation, 21-path / 7-state matrix)
@@ -202,7 +202,7 @@ supersedes the earlier 7-state/154-check remediation verification.
 
 ## Current post-remediation verification — complete inventory
 
-Latest run: [#49085092130](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085092130), PostgreSQL 17.12, exact release-candidate checkout.
+Latest run: [#49085985103](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985103), PostgreSQL 17.12, exact release-candidate checkout.
 
 - **49 authenticated RPC paths × 9 session/account states = 441 checks.**
 - First-admin bootstrap across the same 9 states: **9 checks**.

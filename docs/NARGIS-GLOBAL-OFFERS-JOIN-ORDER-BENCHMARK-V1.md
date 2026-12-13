@@ -86,11 +86,11 @@ Harness: `scripts/benchmark-nargis-global-offers-join-order-v1.py`
 Raw artifact: `nargis-global-offers-join-order-postgres17` (`16655291073`)
 
 
-## 2026-12-13 release-candidate rerun
+## 2026-12-13 final integration-branch rerun
 
-The benchmark was rerun from the release-candidate branch after correcting workflow checkout so the job tests the exact candidate commit (rather than a hard-coded performance branch).
+The benchmark was rerun on the merged integration branch after correcting workflow checkout so the job tests the exact branch commit (not a hard-coded historical performance branch).
 
-- Run: [#49085129366](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085129366)
+- Run: [#49085985072](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985072)
 - PostgreSQL: 17.12, ephemeral service container; transaction rollback confirmed.
 - Fixture: 12,000 businesses, 500,000 catalog items, 250,000 offers; five warm repetitions per strategy and principal.
 - The current businesses-first query and offers-first candidate returned the same ordered 25 IDs for all five principals.
@@ -98,13 +98,13 @@ The benchmark was rerun from the release-candidate branch after correcting workf
 
 | Principal | Businesses-first median | Offers-first median | Offers-first slowdown | Shared buffers: businesses-first → offers-first |
 |---|---:|---:|---:|---:|
-| anon | 35.370 ms | 703.478 ms | 19.9× | 23,104 → 485,458 |
-| authenticated public non-owner | 134.457 ms | 3,039.785 ms | 22.6× | 34,967 → 2,266,932 |
-| authenticated requested owner | 144.056 ms | 3,233.994 ms | 22.4× | 39,348 → 2,393,804 |
-| authenticated other owner | 144.649 ms | 3,054.690 ms | 21.1× | 35,054 → 2,267,531 |
-| admin | 145.650 ms | 3,190.421 ms | 21.9× | 36,686 → 2,390,386 |
+| anon | 44.362 ms | 787.302 ms | 17.8× | 23,104 → 485,458 |
+| authenticated public non-owner | 178.150 ms | 3,412.552 ms | 19.2× | 34,967 → 2,266,932 |
+| authenticated requested owner | 184.230 ms | 3,702.527 ms | 20.1× | 39,348 → 2,393,804 |
+| authenticated other owner | 175.188 ms | 3,558.440 ms | 20.3× | 35,054 → 2,267,531 |
+| admin | 179.929 ms | 3,607.193 ms | 20.1× | 36,686 → 2,390,386 |
 
 The businesses-first plans used zero temporary blocks in these warm medians. The offers-first owner/admin plans spilled to temporary blocks (3,084 and 3,147 respectively).
 
-**Final decision unchanged: keep businesses-first; reject offers-first.** This is a strong synthetic PostgreSQL 17 result, not a production latency guarantee. No app query, RLS policy, index, or database migration was changed by this benchmark.
-- Raw artifact: `nargis-global-offers-join-order-postgres17` (ID `16663963039`).
+**Final decision: keep businesses-first; reject offers-first.** The offers-first candidate is about 18×–20× slower while producing identical ordered results. This is a synthetic PostgreSQL 17 result, not a production latency guarantee. No app query, RLS policy, index, or database migration was changed by this benchmark.
+- Raw artifact: nargis-global-offers-join-order-postgres17 (ID 16665084227).
