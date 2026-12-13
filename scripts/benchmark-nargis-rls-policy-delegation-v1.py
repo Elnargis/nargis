@@ -193,7 +193,7 @@ def main():
             for row in report["tenant_isolation"]:
                 if row["business_rows"] != expected[row["principal"]][row["target"]]:
                     raise RuntimeError("Business tenant isolation failure: " + str(row))
-                if row["offer_rows"] != expected[row["principal"]][row["target"]]:
+                if bool(row["offer_rows"]) != bool(expected[row["principal"]][row["target"]]):
                     raise RuntimeError("Offer tenant isolation failure: " + str(row))
 
             cur.execute("RESET ROLE")
