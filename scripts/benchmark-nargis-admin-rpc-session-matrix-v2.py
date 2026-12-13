@@ -311,8 +311,14 @@ def attempt(cur, label, sql, args, probe_sql, probe_args=()):
     side_effect=bool(probe_row[0]) if probe_row is not None else False
     return {"rpc":label,"accepted":accepted,"side_effect":side_effect,"error":error}
 
-def reset_admin_state(cur):
+def clear_actor(cur):
     cur.execute("RESET ROLE")
+    cur.execute("SELECT set_config('request.jwt.claim.sub','',true)")
+    cur.execute("SELECT set_config('request.jwt.claims','{}',true)")
+    cur.execute("SELECT set_config('request.jwt.claim.role','',true)")
+
+def reset_admin_state(cur):
+    clear_actor(cur)
     cur.execute("UPDATE auth.users SET banned_until=NULL WHERE id=%s",(ADMIN,))
     cur.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(ADMIN,))
     cur.execute("DELETE FROM auth.sessions WHERE user_id=%s",(ADMIN,))
@@ -369,7 +375,7 @@ def main():
           actor(c,ADMIN,sid)
           for name,sql,args,probe,probe_args in endpoints:
             # Reset all endpoint side effects before each independent attempt.
-            c.execute("RESET ROLE")
+            clear_actor(c)
             c.execute("DELETE FROM public.admin_members WHERE user_id=%s",(TARGET,))
             c.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,))
             c.execute("INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,revision) VALUES(%s,'pending',1) ON CONFLICT(user_id) DO UPDATE SET state='pending',revision=1",(TARGET,))
