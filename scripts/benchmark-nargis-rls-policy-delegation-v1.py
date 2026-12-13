@@ -236,6 +236,7 @@ def main():
                     cur.execute(CANDIDATE_POLICY)
 
                 for scenario in SCENARIOS:
+                    cur.execute("RESET ROLE")
                     apply_scenario(cur, scenario)
                     for principal, role, claim in PRINCIPALS:
                         set_principal(cur, role, claim)
