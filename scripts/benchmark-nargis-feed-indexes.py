@@ -121,6 +121,9 @@ def summarize(explain_doc: list) -> dict:
     root = explain_doc[0]
     plan = root["Plan"]
     nodes = list(walk(plan))
+    scan_nodes = [n for n in nodes if n.get("Node Type") in {
+        "Seq Scan", "Index Scan", "Index Only Scan", "Bitmap Heap Scan"
+    }]
     return {
         "planning_time_ms": root.get("Planning Time"),
         "execution_time_ms": root.get("Execution Time"),
@@ -129,11 +132,12 @@ def summarize(explain_doc: list) -> dict:
         "index_names": [n.get("Index Name") for n in nodes if n.get("Index Name")],
         "sort_methods": [n.get("Sort Method") for n in nodes if n.get("Sort Method")],
         "sort_space_types": [n.get("Sort Space Type") for n in nodes if n.get("Sort Space Type")],
-        "actual_rows": plan.get("Actual Rows"),
-        "shared_hit_blocks": sum(n.get("Shared Hit Blocks", 0) for n in nodes),
-        "shared_read_blocks": sum(n.get("Shared Read Blocks", 0) for n in nodes),
-        "local_hit_blocks": sum(n.get("Local Hit Blocks", 0) for n in nodes),
-        "local_read_blocks": sum(n.get("Local Read Blocks", 0) for n in nodes),
+        "returned_rows": plan.get("Actual Rows"),
+        "scan_rows": sum(n.get("Actual Rows", 0) * n.get("Actual Loops", 1) for n in scan_nodes),
+        "shared_hit_blocks": plan.get("Shared Hit Blocks", 0),
+        "shared_read_blocks": plan.get("Shared Read Blocks", 0),
+        "local_hit_blocks": plan.get("Local Hit Blocks", 0),
+        "local_read_blocks": plan.get("Local Read Blocks", 0),
     }
 
 
@@ -212,8 +216,9 @@ def main() -> None:
                             "index_under_test": workload["index"],
                             "samples": samples,
                             "warm_median_execution_time_ms": round(statistics.median(warm_times), 3),
-                            "warm_median_shared_buffers": round(statistics.median(
-                                s["summary"]["shared_hit_blocks"] + s["summary"]["shared_read_blocks"]
+                            "warm_median_total_buffers": round(statistics.median(
+                                s["summary"]["shared_hit_blocks"] + s["summary"]["shared_read_blocks"] +
+                                s["summary"]["local_hit_blocks"] + s["summary"]["local_read_blocks"]
                                 for s in samples[1:]
                             ), 3),
                         })
@@ -229,6 +234,14 @@ def main() -> None:
                 return dict(cur.fetchall())
 
             result["index_sizes_bytes"]["single_column_baseline"] = capture_index_sizes()
+            cur.execute("""
+              SELECT c.relname, pg_relation_size(c.oid)
+              FROM pg_class c
+              WHERE c.relnamespace = pg_my_temp_schema()
+                AND c.relkind = 'r'
+              ORDER BY c.relname
+            """)
+            result["table_sizes_bytes"] = dict(cur.fetchall())
             run_stage("single_column_baseline")
 
             cur.execute("CREATE INDEX businesses_owner_feed_idx ON businesses(owner_id, created_at DESC, id DESC)")
