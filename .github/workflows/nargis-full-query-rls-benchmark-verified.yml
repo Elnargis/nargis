@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/nargis-full-query-rls-benchmark-verified.yml'
       - 'scripts/benchmark-nargis-full-query-rls.py'
+      - 'scripts/benchmark-nargis-authenticated-rls-v2.py'
   workflow_dispatch:
 
 permissions:
