@@ -195,8 +195,8 @@ QUERIES = [
   FROM offers o JOIN businesses b ON b.id=o.business_id
   WHERE o.status='approved' AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz
   AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz AND b.status='approved' AND NOT b.paused
-  AND b.area_id=11 AND b.category_id=11 AND o.title ILIKE '%%title 1%%'
-  ORDER BY o.created_at DESC,o.id ASC LIMIT 25""","params":()},
+  AND b.area_id=11 AND b.category_id=11 AND (o.title ILIKE '%%title 1%%' OR o.description ILIKE '%%title 1%%')
+  ORDER BY o.created_at DESC,o.id ASC LIMIT 24""","params":()},
  {"name":"global_offers_authenticated_public","role":"authenticated","uid":OTHER_OWNER,
   "sql":"""SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,o.starts_at,o.ends_at,o.status,o.created_at,
   b.id AS joined_business_id,b.name AS business_name,b.area_id,b.category_id,b.public_phone,b.status AS business_status
@@ -222,7 +222,7 @@ def summarize(doc):
  return {"planning_ms":root.get("Planning Time"),"execution_ms":root.get("Execution Time"),
  "root":p.get("Node Type"),"nodes":[n.get("Node Type") for n in nodes],
  "indexes":sorted({n["Index Name"] for n in nodes if n.get("Index Name")}),
- "sorts":[{"method":n.get("Sort Method"),"space":n.get("Sort Space Used"),"type":n.get("Sort Space Type")} for n in nodes if n.get("Node Type")=="Sort"],
+ "sorts":[{"node_type":n.get("Node Type"),"method":n.get("Sort Method"),"sort_key":n.get("Sort Key"),"presorted_key":n.get("Presorted Key"),"space":n.get("Sort Space Used"),"space_type":n.get("Sort Space Type")} for n in nodes if n.get("Node Type") in ("Sort","Incremental Sort")],
  "shared_hit":sum(n.get("Shared Hit Blocks",0) for n in nodes),"shared_read":sum(n.get("Shared Read Blocks",0) for n in nodes),
  "temp_read":sum(n.get("Temp Read Blocks",0) for n in nodes),"temp_written":sum(n.get("Temp Written Blocks",0) for n in nodes),
  "rows_removed_by_filter":sum(n.get("Rows Removed by Filter",0) for n in scans),
@@ -279,7 +279,7 @@ def main():
        "samples":samples,"warm_median_execution_ms":median([s["summary"]["execution_ms"] for s in warm]),
        "warm_median_buffers":median([s["summary"]["shared_hit"]+s["summary"]["shared_read"] for s in warm]),
        "indexes_used":sorted({i for s in samples for i in s["summary"]["indexes"]}),
-       "sort_methods":sorted({srt["method"] or "unknown" for s in samples for srt in s["summary"]["sorts"]})})
+       "sort_methods":sorted({srt["method"] or srt["node_type"] or "unknown" for s in samples for srt in s["summary"]["sorts"]})})
    cur.execute("RESET ROLE")
   conn.rollback(); report["safety"]["rollback"]=True
  except Exception:
