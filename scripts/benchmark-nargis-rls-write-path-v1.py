@@ -61,8 +61,8 @@ CREATE TABLE business_directory_sections(
  business_id uuid NOT NULL,section_id text NOT NULL,PRIMARY KEY(business_id,section_id)
 );
 CREATE TABLE offers(
- id uuid PRIMARY KEY,business_id uuid NOT NULL,title text NOT NULL,description text NOT NULL,
- starts_at timestamptz NOT NULL,ends_at timestamptz NOT NULL,status text NOT NULL
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),business_id uuid NOT NULL,title text NOT NULL,description text NOT NULL,
+ price numeric(12,2),old_price numeric(12,2),starts_at timestamptz NOT NULL,ends_at timestamptz NOT NULL,status text NOT NULL DEFAULT 'pending'
 );
 INSERT INTO app_sections VALUES ('directory',true),('offers',true);
 INSERT INTO admin_members VALUES ('10000000-0000-0000-0000-000000000004');
@@ -150,8 +150,8 @@ GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.jwt() TO authenticated;
 GRANT SELECT ON app_sections,business_directory_sections,businesses,offers TO anon,authenticated;
 GRANT SELECT ON admin_members TO authenticated;
-GRANT INSERT(business_id,title,description,starts_at,ends_at,status),
- UPDATE(title,description,starts_at,ends_at,status) ON offers TO authenticated;
+GRANT INSERT(business_id,title,description,price,old_price,starts_at,ends_at),
+ UPDATE(title,description,price,old_price,starts_at,ends_at,status) ON offers TO authenticated;
 """
 
 PRINCIPALS = [
@@ -213,11 +213,11 @@ def write_matrix(cur,strategy):
     out=[]
     set_principal(cur,"authenticated",U1,S1)
     out.append({"case":"owner_insert_own_pending","result":attempt(cur,
-      "INSERT INTO offers(id,business_id,title,description,starts_at,ends_at,status) VALUES (%s,%s,'new','fixture',now(),now()+interval '1 day','pending')",
-      ("40000000-0000-0000-0000-000000000010",B1),"success")})
+      "INSERT INTO offers(business_id,title,description,price,old_price,starts_at,ends_at) VALUES (%s,'new','fixture',10,20,now(),now()+interval '1 day')",
+      (B1,),"success")})
     out.append({"case":"owner_insert_foreign_business","result":attempt(cur,
-      "INSERT INTO offers(id,business_id,title,description,starts_at,ends_at,status) VALUES (%s,%s,'bad','fixture',now(),now()+interval '1 day','pending')",
-      ("40000000-0000-0000-0000-000000000011",B2),"blocked")})
+      "INSERT INTO offers(business_id,title,description,price,old_price,starts_at,ends_at) VALUES (%s,'bad','fixture',10,20,now(),now()+interval '1 day')",
+      (B2,),"blocked")})
     out.append({"case":"owner_update_own_to_pending","result":attempt(cur,
       "UPDATE offers SET status='pending' WHERE id=%s",(O1,),"success")})
     out.append({"case":"owner_update_foreign_offer","result":attempt(cur,
