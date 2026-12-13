@@ -319,7 +319,7 @@ RETURNS TABLE(user_id uuid,state text) LANGUAGE sql STABLE SECURITY INVOKER SET 
 
 
 CREATE FUNCTION nargis_growth_private.notice_permission_set_v2(p_user uuid,p_send boolean)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=auth.uid() AND can_manage) THEN
   RAISE EXCEPTION 'permission manager required' USING ERRCODE='42501';
@@ -333,9 +333,9 @@ BEGIN
  INSERT INTO nargis_growth_private.notification_permissions_v2(user_id,can_send)
  VALUES(p_user,p_send) ON CONFLICT(user_id) DO UPDATE SET can_send=excluded.can_send;
  RETURN true;
-END $;
+END $$;
 CREATE FUNCTION public.notice_permission_set_v2(p_user uuid,p_send boolean)
-RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $ SELECT nargis_growth_private.notice_permission_set_v2(p_user,p_send) $;
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_growth_private.notice_permission_set_v2(p_user,p_send) $$;
 
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
