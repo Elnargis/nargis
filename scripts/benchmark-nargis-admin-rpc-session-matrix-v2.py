@@ -211,6 +211,102 @@ END $$;
 CREATE FUNCTION public.set_account_deleted_v1(p_user uuid,p_deleted boolean,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.set_account_deleted_v1(p_user,p_deleted,p_reason,p_revision) $$;
 
+
+CREATE FUNCTION nargis_private.set_account_control(p_user uuid,p_suspended boolean,p_reason text,p_revision bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private.set_account_control_v2(p_user,p_suspended,p_reason,p_revision,NULL); END $;
+
+CREATE FUNCTION nargis_private.begin_account_auth_control_v1(
+ p_action text,p_user uuid,p_reason text,p_revision bigint,p_suspended_until timestamptz,p_current_banned_until timestamptz)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+DECLARE changed boolean; c nargis_private.account_controls%ROWTYPE; is_restricted boolean; restriction_until timestamptz;
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ IF p_action NOT IN ('suspend','unsuspend','archive','restore','sync') OR p_user IS NULL OR p_user=auth.uid()
+  OR p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 5 AND 500
+  OR (p_action='suspend' AND p_suspended_until IS NOT NULL AND p_suspended_until<=now())
+  OR (p_action<>'suspend' AND p_suspended_until IS NOT NULL)
+  OR (p_current_banned_until IS NOT NULL AND p_current_banned_until<=now()) THEN
+  RAISE EXCEPTION 'invalid account auth control request' USING ERRCODE='22023';
+ END IF;
+ IF p_action='sync' THEN
+  SELECT * INTO c FROM nargis_private.account_controls WHERE user_id=p_user FOR UPDATE;
+  IF NOT FOUND OR NOT c.auth_sync_pending OR c.revision<>p_revision THEN RETURN jsonb_build_object('ok',false,'code','no_pending_sync'); END IF;
+ ELSE
+  IF p_action IN ('suspend','unsuspend') THEN
+   changed:=nargis_private.set_account_control_v2(p_user,p_action='suspend',p_reason,p_revision,
+    CASE WHEN p_action='suspend' THEN p_suspended_until ELSE NULL END);
+  ELSE
+   changed:=nargis_private.set_account_deleted_v1(p_user,p_action='archive',p_reason,p_revision);
+  END IF;
+  IF NOT changed THEN RETURN jsonb_build_object('ok',false,'code','stale_or_unchanged'); END IF;
+  SELECT * INTO c FROM nargis_private.account_controls WHERE user_id=p_user FOR UPDATE;
+  IF NOT c.auth_ban_managed THEN
+   UPDATE nargis_private.account_controls SET auth_ban_managed=true,auth_ban_previous_until=p_current_banned_until
+   WHERE user_id=p_user RETURNING * INTO c;
+  END IF;
+ END IF;
+ UPDATE nargis_private.account_controls SET auth_sync_pending=true WHERE user_id=p_user RETURNING * INTO c;
+ is_restricted:=c.deleted_at IS NOT NULL OR (c.suspended AND (c.suspended_until IS NULL OR c.suspended_until>now()));
+ restriction_until:=CASE WHEN c.deleted_at IS NOT NULL OR (c.suspended AND c.suspended_until IS NULL) THEN NULL
+  WHEN c.suspended AND c.suspended_until>now() THEN c.suspended_until ELSE NULL END;
+ RETURN jsonb_build_object('ok',true,'user_id',p_user,'action',p_action,'revision',c.revision,
+  'is_restricted',is_restricted,'restriction_until',restriction_until,
+  'previous_banned_until',c.auth_ban_previous_until,'auth_sync_pending',true);
+END $;
+
+CREATE FUNCTION public.begin_account_auth_control_v1(
+ p_action text,p_user uuid,p_reason text,p_revision bigint,p_suspended_until timestamptz,p_current_banned_until timestamptz)
+RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+ SELECT nargis_private.begin_account_auth_control_v1(p_action,p_user,p_reason,p_revision,p_suspended_until,p_current_banned_until) $;
+
+CREATE FUNCTION nargis_private.admin_accounts_control_v2(p_query text,p_offset integer)
+RETURNS TABLE(user_id uuid,email text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ RETURN QUERY SELECT u.id,u.email FROM auth.users u ORDER BY u.created_at DESC,u.id LIMIT 25 OFFSET greatest(0,p_offset);
+END $;
+CREATE FUNCTION public.admin_accounts_control_v2(p_query text,p_offset integer)
+RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_accounts_control_v2(p_query,p_offset) $;
+CREATE FUNCTION public.admin_accounts_control_v1(p_query text,p_offset integer)
+RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_accounts_control_v2(p_query,p_offset) $;
+
+CREATE FUNCTION nargis_private.admin_accounts(p_query text,p_offset integer)
+RETURNS TABLE(user_id uuid,email text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=auth.uid()) THEN RAISE EXCEPTION 'not authorized' USING ERRCODE='42501'; END IF;
+ RETURN QUERY SELECT u.id,u.email FROM auth.users u ORDER BY u.created_at DESC,u.id LIMIT 25 OFFSET greatest(0,p_offset);
+END $;
+CREATE FUNCTION public.admin_accounts(p_query text,p_offset integer)
+RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_accounts(p_query,p_offset) $;
+
+CREATE FUNCTION nargis_private.admin_businesses_control_v1(p_query text,p_offset integer)
+RETURNS TABLE(business_id uuid,name text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ RETURN QUERY SELECT b.id,b.name FROM public.businesses b ORDER BY b.created_at DESC,b.id LIMIT 25 OFFSET greatest(0,p_offset);
+END $;
+CREATE FUNCTION public.admin_businesses_control_v1(p_query text,p_offset integer)
+RETURNS TABLE(business_id uuid,name text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_businesses_control_v1(p_query,p_offset) $;
+
+CREATE FUNCTION nargis_private.admin_control_audit_v1(p_offset integer,p_target_type text DEFAULT NULL,p_target_id uuid DEFAULT NULL)
+RETURNS TABLE(id bigint,action text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ RETURN QUERY SELECT a.id,a.action FROM nargis_private.admin_control_audit a ORDER BY a.created_at DESC,a.id DESC LIMIT 50 OFFSET greatest(0,p_offset);
+END $;
+CREATE FUNCTION public.admin_control_audit_v1(p_offset integer,p_target_type text DEFAULT NULL,p_target_id uuid DEFAULT NULL)
+RETURNS TABLE(id bigint,action text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_control_audit_v1(p_offset,p_target_type,p_target_id) $;
+
+CREATE FUNCTION nargis_private.v5_admin_access_list(p_offset integer DEFAULT 0)
+RETURNS TABLE(user_id uuid,state text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ IF NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ RETURN QUERY SELECT r.user_id,r.state FROM nargis_private.admin_access_requests_v5 r ORDER BY r.requested_at DESC LIMIT 100 OFFSET greatest(0,p_offset);
+END $;
+CREATE FUNCTION public.v5_admin_access_list(p_offset integer DEFAULT 0)
+RETURNS TABLE(user_id uuid,state text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.v5_admin_access_list(p_offset) $;
+
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE uid uuid:=auth.uid(); owner_uid uuid; r nargis_private.admin_access_requests_v5%ROWTYPE; target_state text;
@@ -270,12 +366,17 @@ GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_ac
  nargis_private.set_admin_role_v1(uuid,boolean,text),
  nargis_private.set_account_control_v2(uuid,boolean,text,bigint,timestamptz),
  nargis_private.set_account_deleted_v1(uuid,boolean,text,bigint),
+ nargis_private.set_account_control(uuid,boolean,text,bigint),
+ nargis_private.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  nargis_private.v5_decide_admin(uuid,text,text,bigint),
  nargis_private.set_business_pause(uuid,boolean,bigint),nargis_private.claim_first_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestamptz,bigint),
  public.set_admin_role_v1(uuid,boolean,text),
  public.set_account_control_v2(uuid,boolean,text,bigint,timestamptz),
  public.set_account_deleted_v1(uuid,boolean,text,bigint),
+ public.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
+ public.admin_accounts_control_v1(text,integer),public.admin_accounts_control_v2(text,integer),public.admin_accounts(text,integer),
+ public.admin_businesses_control_v1(text,integer),public.admin_control_audit_v1(integer,text,uuid),public.v5_admin_access_list(integer),
  public.v5_decide_admin(uuid,text,text,bigint),
  public.set_business_pause(uuid,boolean,bigint),public.claim_first_admin() TO authenticated;
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
