@@ -1,6 +1,6 @@
 import { ResidentCommerceFilters } from './resident-commerce-filters.jsx';
 import {homeCategories,CommerceCategoryArt,ResidentApprovedBusinessCard} from './resident-catalog-shared.jsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {SmartPlacement,useSmartPlacements,recordSearchInterest} from './smart-ads-ui.jsx';
 import {useRatingSummaries,RatingStars} from './ratings.jsx';
 
@@ -18,6 +18,7 @@ export function createResidentDirectory(shared) {
     const [taxonomyState,setTaxonomyState]=useState('loading');
     const [taxonomyRetry,setTaxonomyRetry]=useState(0);
     const [result,setResult]=useState({state:'idle',items:[],hasMore:false,demo:false});
+    const previousQuery=useRef('');
     const [refresh,setRefresh]=useState(0);
     const [areaVersion,setAreaVersion]=useState(0);
     useEffect(()=>{const changed=()=>{setPage(0);window.nargisDirectoryUpdate?.({page:0});setRefresh(x=>x+1);};const visible=()=>{if(document.visibilityState==='visible')setRefresh(x=>x+1);};window.addEventListener('nargis-demo-change',changed);window.addEventListener('focus',changed);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('nargis-demo-change',changed);window.removeEventListener('focus',changed);document.removeEventListener('visibilitychange',visible);};},[]);
@@ -37,11 +38,17 @@ export function createResidentDirectory(shared) {
     useEffect(()=>{if(!active||!ready)return;let cancelled=false;setTaxonomyState('loading');Promise.resolve().then(()=>window.nargisDirectorySpecialties()).then(rows=>{if(!cancelled){setSpecialties(rows);setTaxonomyState('ready');}}).catch(()=>{if(!cancelled)setTaxonomyState('error');});return()=>{cancelled=true;};},[active,ready,taxonomyRetry]);
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisDirectoryPage!=='function')return;
-      let cancelled=false;setResult(old=>({...old,state:'loading'}));
+      let cancelled=false;
+      const delay=q.trim()&&q!==previousQuery.current?400:0;previousQuery.current=q;
+      setResult(old=>old.state==='ready'&&old.queryKey===q
+        ?{...old,refreshing:true,refreshError:false}
+        :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});
       const timer=window.setTimeout(()=>window.nargisDirectoryPage({q,cat,sort,page,area:document.getElementById('region')?.value||'all'})
-        .then(data=>{if(!cancelled)setResult({state:'ready',...data,queryKey:q});})
-        .catch(()=>{if(!cancelled)setResult({state:'error',items:[],hasMore:false,demo:false});}),180);
-      return()=>{cancelled=true;window.clearTimeout(timer);};
+        .then(data=>{if(!cancelled&&data)setResult({state:'ready',...data,queryKey:q,refreshing:false,refreshError:false});})
+        .catch(()=>{if(!cancelled)setResult(old=>old.state==='ready'&&old.queryKey===q
+          ?{...old,refreshing:false,refreshError:true}
+          :{state:'error',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});}),delay);
+      return()=>{cancelled=true;window.clearTimeout(timer);window.nargisCancelDirectoryPage?.();};
     },[active,ready,q,cat,sort,page,refresh,areaVersion]);
     useEffect(()=>{if(!active||!ready||!q.trim()||page!==0||result.state!=='ready'||result.demo||result.queryKey!==q)return;const timer=setTimeout(()=>recordSearchInterest(q),850);return()=>clearTimeout(timer);},[active,ready,q,page,result,areaVersion]);
     const ratings=useRatingSummaries(result.items,active&&ready&&result.state==='ready'&&!result.demo);
@@ -57,6 +64,8 @@ export function createResidentDirectory(shared) {
       <div className="commerce-result-toolbar"><h2>{q?'نتائج البحث عن «'+q+'»':'الأنشطة'}</h2><CommerceFilters cat={cat} sort={sort} filters={filters} specialties={specialties} taxonomyState={taxonomyState} retry={()=>setTaxonomyRetry(x=>x+1)} onApply={(value,order)=>{setCat(value);setSort(order);setPage(0);window.nargisDirectoryUpdate?.({q,cat:value,sort:order,page:0})}}/></div>
       {result.state==='ready'&&!result.demo&&<SmartPlacement placement={categoryMode?'A07':'A04'} match={directoryAds.ads[categoryMode?'A07':'A04']}/>}
       {result.state==='loading'?<div className="directory-result-grid" role="status" aria-label="جاري تحميل النتائج">{[0,1,2,3].map(i=><ContentSkeleton key={i}/>)}</div>:null}
+      {result.refreshing?<p className="directory-refresh-status" role="status">جاري تحديث النتائج…</p>:null}
+      {result.refreshError?<p className="directory-refresh-status" role="status">تعذر تحديث النتائج؛ بنعرض آخر نتائج متاحة.</p>:null}
       {result.state==='error'?<section className="role-home-message" role="status"><b>تعذر تحميل النتائج</b><p>راجع اتصال الإنترنت وحاول مرة أخرى.</p><button className="btn secondary" onClick={()=>setRefresh(x=>x+1)} type="button">حاول مرة تانية</button></section>:null}
       {result.state==='ready'&&result.listings?.length?<section className="v51-search-section"><h2>المنتجات والخدمات والعروض</h2><div className="v51-search-results">{result.listings.map((x,i)=><React.Fragment key={x.type+x.id}><article className="panel"><span className="tag">{x.type==='offer'?'عرض':'منتج أو خدمة'}</span><h3><a href={'#listing/'+x.type+'/'+x.id}>{x.title}</a></h3><p>{x.description}</p>{x.price!=null&&<strong>{new Intl.NumberFormat('ar-EG').format(x.price)} ج.م</strong>}<a className="btn secondary" href={'#store/'+x.businessId}>متوفر لدى {x.business}</a></article>{i===2&&!result.demo&&<SmartPlacement placement="A05" match={middle}/>}</React.Fragment>)}</div></section>:null}
       {result.state==='ready'&&result.items.length?<>{q&&<h2>محلات وأنشطة مطابقة</h2>}<div className="directory-result-grid">{result.items.map((row,index)=><React.Fragment key={`${row.demo?'demo-':''}${row.id}`}><ApprovedBusinessCard row={row} index={index} rating={ratings[row.id]}/>{index+(result.listings?.length||0)===2&&!result.demo&&<SmartPlacement placement="A05" match={middle}/>}</React.Fragment>)}</div></>:null}

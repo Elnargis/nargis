@@ -24,7 +24,6 @@ class RouteChunkBoundary extends React.Component {
 function LazyRoute({children}){return <RouteChunkBoundary><React.Suspense fallback={<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري التحميل…</section></main>}>{children}</React.Suspense></RouteChunkBoundary>;}
 installNavigation();
 const legacyScripts = ['legacy-runtime.js'];
-
 window.nargisReactShell = true;
 
 const applications = {
@@ -100,10 +99,10 @@ function ApprovedBusinessPhoto({businessId,index=0,className='',art='store'}) {
     if(!businessId||typeof window.nargisApprovedBusinessPhoto!=='function')return;
     const target=card.current;if(!target)return;let cancelled=false;
     const load=()=>window.nargisApprovedBusinessPhoto(businessId).then(src=>{if(!cancelled&&src)setPhoto({id:businessId,src});}).catch(()=>{});
-    if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}},{rootMargin:'120px'});observer.observe(target);return()=>{cancelled=true;observer.disconnect();};}
+    if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}},{rootMargin:'64px'});observer.observe(target);return()=>{cancelled=true;observer.disconnect();};}
     load();return()=>{cancelled=true;};
   },[businessId]);
-  if(photo?.id===businessId&&photo.src)return <img ref={card} className={className} src={photo.src} alt="" width="640" height="400" loading="lazy" decoding="async"/>;
+  if(photo?.id===businessId&&photo.src)return <img ref={card} className={className} src={photo.src} alt="" width="640" height="400" loading={index<3?'eager':'lazy'} fetchPriority={index<3?'high':'low'} decoding="async"/>;
   return <span ref={card} className={`${className} resident-business-photo-fallback tone-${index%6+1}`}><ReferenceCategoryArt name={art}/></span>;
 }
 function ContentSkeleton({kind='card'}) {
@@ -260,7 +259,7 @@ function AppShell({entryRole}={}) {
   const [installSlot,setInstallSlot]=useState(null);
   const app = applications[role];
   useEffect(()=>{if(role!=='resident')return;let cancelled=false;Promise.all([import('./resident-home.css'),import('./startup-community.css')]).then(()=>{if(!cancelled){performance.mark('nargis-resident-styles-ready');performance.measure('nargis-resident-react-shell-to-styles','nargis-react-shell-mounted','nargis-resident-styles-ready');setResidentStylesReady(true);}}).catch(()=>{if(!cancelled)setResidentStylesReady(true);});return()=>{cancelled=true;};},[role]);
-  useEffect(()=>{if(role!=='resident'||routeHash!=='#directory-ui')return;let cancelled=false;import('./resident-discovery-v2.css').then(()=>{if(!cancelled)setResidentDiscoveryStylesReady(true);}).catch(()=>{if(!cancelled)setResidentDiscoveryStylesReady(true);});return()=>{cancelled=true;};},[role,routeHash]);
+  useEffect(()=>{if(role!=='resident'||routeHash!=='#directory-ui')return;let cancelled=false;Promise.all([import('./resident-discovery-v2.css'),import('./resident-directory-workspace.jsx')]).then(()=>{if(!cancelled)setResidentDiscoveryStylesReady(true);}).catch(()=>{if(!cancelled)setResidentDiscoveryStylesReady(true);});return()=>{cancelled=true;};},[role,routeHash]);
   useEffect(()=>{window.dispatchEvent(new Event('nargis-react-shell-ready'));performance.mark('nargis-react-shell-mounted');},[]);
   useEffect(()=>{const changed=()=>setRouteHash(location.hash||'#'+app.start);window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[app.start]);
   useEffect(() => {
