@@ -9,6 +9,7 @@ test('active role home chunks preload in parallel with the legacy runtime',()=>{
  assert.match(main,/function preloadRoleHomeChunks\(role\)/);
  assert.match(main,/preloadRoleHomeChunks\(role\)/);
  assert.match(main,/await roleHomeChunks/);
+ assert.match(main,/Promise\.all\(\[import\('\.\/resident-discovery-v2\.css'\),import\('\.\/resident-directory-workspace\.jsx'\)\]\)/);
  assert.match(main,/import\('\.\/control-home-workspace\.jsx'\)/);
  assert.doesNotMatch(main,/import\('\.\/resident-directory-workspace\.jsx'\)/);
 });
