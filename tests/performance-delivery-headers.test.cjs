@@ -17,13 +17,14 @@ test('stable public images receive bounded caching with stale revalidation', () 
 
 test('versioned legacy runtime assets can be cached independently by their version query', () => {
   for (const file of ['legacy-runtime.js', 'legacy-business.js', 'legacy-control.js']) {
-    assert.match(headers, new RegExp(file.replace('.', '\\\.') + '[\\s\\S]*?max-age=31536000, immutable'));
+    assert.ok(headers.includes('/' + file + '\n  Cache-Control: public, max-age=31536000, immutable'), file);
   }
 });
 
 test('service worker and entry HTML always revalidate', () => {
   assert.match(headers, /\/sw\.js[\s\S]*?no-cache, no-store, must-revalidate/);
-  assert.match(headers, /\/\*[\s\S]*?Cache-Control: no-cache/);
+  assert.match(headers, /\/\*\.html[\s\S]*?Cache-Control: no-cache/);
+  assert.match(headers, /\/\s*\n  Cache-Control: no-cache/);
 });
 
 test('unused external Google Fonts preconnects are absent from all role entry points', () => {
