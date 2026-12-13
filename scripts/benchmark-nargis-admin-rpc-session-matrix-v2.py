@@ -758,7 +758,92 @@ GRANT EXECUTE ON FUNCTION nargis_growth_private.accept_quote_v1(uuid,numeric),
  nargis_private.change_post_lifecycle(uuid,text,bigint),nargis_private.can_appeal(text,uuid,bigint),
  nargis_private.submit_business_rating(uuid,integer,text),nargis_private.business_rating_feedback(uuid,integer),
  nargis_private.business_rating_quality_metrics(uuid),nargis_private.v5_request_admin(),
+
  nargis_private.v5_admin_access_status() TO authenticated;
+
+CREATE FUNCTION nargis_private.admin_queue_counts_fast_v1()
+RETURNS TABLE(entity_type text,total bigint)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ RETURN QUERY SELECT 'businesses'::text,0::bigint;
+END $probe$;
+CREATE FUNCTION public.admin_set_app_section_visibility(p_section_id text,p_enabled boolean,p_expected_revision bigint)
+RETURNS TABLE(id text,name text,is_enabled boolean,revision bigint,updated_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ PERFORM nargis_private._record_definer_probe('admin_set_app_section_visibility');
+ RETURN QUERY SELECT p_section_id,'Home'::text,p_enabled,p_expected_revision+1,now();
+END $probe$;
+CREATE FUNCTION public.get_business_directory_sections(p_business_id uuid)
+RETURNS TABLE(section_id text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ RETURN QUERY SELECT 'home'::text;
+END $probe$;
+CREATE FUNCTION public.save_business_directory_sections(p_business_id uuid,p_section_ids text[])
+RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
+BEGIN
+ PERFORM nargis_private._record_definer_probe('save_business_directory_sections');
+ RETURN cardinality(p_section_ids);
+END $probe$;
+
+CREATE FUNCTION nargis_growth_private.broadcast_v1(p_audience text,p_area text,p_category text,p_title text,p_body text,p_sound boolean,p_destination text,p_send_at timestamptz,p_preview boolean)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT nargis_growth_private.broadcast_v2(p_audience,p_area,p_category,p_title,p_body,p_sound,p_destination,p_send_at,p_preview,'general',null)
+$probe$;
+CREATE FUNCTION nargis_growth_private.can_upload_notice_image_v2(p_path text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT nargis_growth_private.notice_can_send_v2()
+    AND EXISTS(SELECT 1 FROM nargis_growth_private.notice_images_v2 WHERE path=p_path AND owner_id=auth.uid())
+$probe$;
+CREATE FUNCTION nargis_growth_private.push_public_key_v1()
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT 'fixture-public-key'::text WHERE auth.uid() IS NOT NULL
+$probe$;
+CREATE FUNCTION nargis_rating_internal.business_rating_summaries(p_business_ids uuid[])
+RETURNS TABLE(business_id uuid,average_stars numeric,rating_count bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT NULL::uuid,NULL::numeric,NULL::bigint WHERE false
+$probe$;
+CREATE FUNCTION nargis_rating_internal.business_rating_summary(p_business_id uuid)
+RETURNS TABLE(average_stars numeric,rating_count bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT NULL::numeric,NULL::bigint WHERE false
+$probe$;
+CREATE FUNCTION public.business_rating_public_comments(p_business_id uuid,p_limit integer DEFAULT 20)
+RETURNS TABLE(business_id uuid,business_name text,stars smallint,comment text,owner_reply text,updated_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT NULL::uuid,NULL::text,NULL::smallint,NULL::text,NULL::text,NULL::timestamptz WHERE false
+$probe$;
+CREATE FUNCTION nargis_ads_private.delivery_load_v2(p_ids uuid[])
+RETURNS TABLE(campaign_id uuid,placement_id text,load_bucket bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $probe$
+ SELECT NULL::uuid,NULL::text,NULL::bigint WHERE false
+$probe$;
+
+REVOKE ALL ON FUNCTION nargis_private.admin_queue_counts_fast_v1() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.admin_set_app_section_visibility(text,boolean,bigint) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.get_business_directory_sections(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.save_business_directory_sections(uuid,text[]) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.broadcast_v1(text,text,text,text,text,boolean,text,timestamptz,boolean) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.can_upload_notice_image_v2(text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.push_public_key_v1() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_rating_internal.business_rating_summaries(uuid[]) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_rating_internal.business_rating_summary(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.business_rating_public_comments(uuid,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_ads_private.delivery_load_v2(uuid[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION nargis_private.admin_queue_counts_fast_v1(),
+ public.admin_set_app_section_visibility(text,boolean,bigint),
+ public.get_business_directory_sections(uuid),
+ public.save_business_directory_sections(uuid,text[]),
+ nargis_growth_private.broadcast_v1(text,text,text,text,text,boolean,text,timestamptz,boolean),
+ nargis_growth_private.can_upload_notice_image_v2(text),
+ nargis_growth_private.push_public_key_v1() TO authenticated;
+GRANT EXECUTE ON FUNCTION nargis_rating_internal.business_rating_summaries(uuid[]),
+ nargis_rating_internal.business_rating_summary(uuid),
+ public.business_rating_public_comments(uuid,integer),
+ nargis_ads_private.delivery_load_v2(uuid[]) TO anon,authenticated;
 
 """
 
