@@ -69,8 +69,9 @@ jobs:
                 '', '| RPC | Session case | Accepted | Side effect | Expected accepted |','|---|---|---:|---:|---:|']
           for x in d['matrix']:
             rows.append(f"| {x['rpc']} | {x['session_case']} | {x['accepted']} | {x['side_effect']} | {x['expected_accepted']} |")
-          c=d['claim_first_admin']
-          rows += ['', f"- First-admin claim with missing session: accepted={c['accepted']}; side_effect={c['side_effect']}; expected accepted=false.",
+          rows += ['', '| First-admin claim | Session case | Accepted | Side effect | Expected accepted |','|---|---|---:|---:|---:|']
+          for c in d['claim_first_admin']:
+            rows.append(f"| claim_first_admin | {c['session_case']} | {c['accepted']} | {c['side_effect']} | {c['expected_accepted']} |")
                    '', 'Synthetic identities only; ephemeral PostgreSQL; transaction rolled back; no Supabase/production/app migration changes.']
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write('\n'.join(rows)+'\n')
           PY
