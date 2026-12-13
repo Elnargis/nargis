@@ -28,6 +28,8 @@ CREATE TABLE auth.users(id uuid PRIMARY KEY,email text NOT NULL,email_confirmed_
 CREATE TABLE auth.identities(user_id uuid NOT NULL,provider text NOT NULL);
 CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid NOT NULL,not_after timestamptz);
 CREATE TABLE public.admin_members(user_id uuid PRIMARY KEY);
+ALTER TABLE public.admin_members ENABLE ROW LEVEL SECURITY;
+CREATE POLICY admin_self_read ON public.admin_members FOR SELECT TO authenticated USING(user_id=(SELECT auth.uid()));
 CREATE TABLE nargis_private.account_controls(
  user_id uuid PRIMARY KEY,suspended boolean NOT NULL DEFAULT false,
  suspended_until timestamptz,deleted_at timestamptz
@@ -71,6 +73,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   AND (c.deleted_at IS NOT NULL OR (c.suspended AND (c.suspended_until IS NULL OR c.suspended_until>now()))))
 )
 $$;
+REVOKE ALL ON FUNCTION nargis_private.is_account_access_allowed(uuid,uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION nargis_private.is_account_access_allowed(uuid,uuid) TO authenticated;
 CREATE FUNCTION nargis_private.v5_is_super_admin() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT EXISTS(SELECT 1 FROM nargis_private.owner_invitation i
@@ -80,6 +84,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  AND nargis_private.v5_verified_google(u.id))
 $$;
 
+REVOKE ALL ON FUNCTION nargis_private.v5_verified_google(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION nargis_private.v5_verified_google(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION nargis_private.v5_is_super_admin() FROM PUBLIC,anon,authenticated;
 CREATE FUNCTION nargis_private.guard_business_admin_control_fields()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE is_super boolean;
@@ -107,6 +114,7 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
+REVOKE ALL ON FUNCTION nargis_private.guard_business_admin_control_fields() FROM PUBLIC,anon,authenticated;
 CREATE TRIGGER business_admin_control_fields_guard BEFORE INSERT OR UPDATE ON public.businesses
 FOR EACH ROW EXECUTE FUNCTION nargis_private.guard_business_admin_control_fields();
 
