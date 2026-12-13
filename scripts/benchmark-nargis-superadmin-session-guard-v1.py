@@ -227,7 +227,7 @@ def main():
         rpc_error=None
         c.execute("SAVEPOINT revoked_rpc_attempt")
         try:
-          c.execute("SELECT nargis_private.set_business_control_v1(%s,'pause','revoked-session test',now()+interval '1 day',1)",(BIZ,))
+          c.execute("SELECT public.set_business_control_v1(%s,'pause','revoked-session test',now()+interval '1 day',1)",(BIZ,))
           revoked_rpc=bool(c.fetchone()[0])
           c.execute("RELEASE SAVEPOINT revoked_rpc_attempt")
         except Exception as e:
