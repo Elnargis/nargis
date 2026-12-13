@@ -567,7 +567,7 @@ def main():
             c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(CLAIM_SESSION,CLAIMANT))
             c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(CLAIMANT,))
           elif sid==OTHER_SESSION:
-            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(OTHER_SESSION,TARGET))
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,not_after=NULL",(OTHER_SESSION,TARGET))
             claim_sid=OTHER_SESSION
           actor(c,CLAIMANT,None if scenario=="missing_session_claim" else claim_sid)
           claim=attempt(c,"claim_first_admin","SELECT public.claim_first_admin()",(),
