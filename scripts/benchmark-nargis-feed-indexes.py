@@ -188,6 +188,8 @@ def main() -> None:
                         value = key.replace("nargis-owner-", "").replace("nargis-business-", "")
                         prefix = "nargis-owner-" if table == "businesses" else "nargis-business-"
                         synthetic_uuid = f"md5('{prefix}{value}')::uuid"
+                        cur.execute(f"SELECT count(*) FROM {table} WHERE {column} = {synthetic_uuid}")
+                        matching_rows = cur.fetchone()[0]
                         sql = (
                             f"EXPLAIN (ANALYZE, BUFFERS, WAL, SETTINGS, SUMMARY, TIMING, FORMAT JSON) "
                             f"SELECT id, {column}, created_at FROM {table} "
@@ -211,7 +213,7 @@ def main() -> None:
                             "stage": stage,
                             "table": table,
                             "cohort": cohort,
-                            "expected_matching_rows": workload["expected_cardinality"][cohort],
+                            "expected_matching_rows": matching_rows,
                             "filter_column": column,
                             "index_under_test": workload["index"],
                             "samples": samples,
