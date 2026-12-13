@@ -2,3 +2,10 @@ node_modules/
 dist/
 playwright-report/
 test-results/
+
+# Never commit local environment files or development secrets.
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
