@@ -583,7 +583,7 @@ def main():
            "SELECT count(*)>0 FROM nargis_growth_private.notification_permissions_v2",()),
           ("admin_broadcast_preview", "SELECT public.smart_broadcast_v2('all','all',NULL,'session matrix','preview',true,'#notices',now(),true,'general',NULL) IS NOT NULL",(),
            "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(ADMIN,)),
-          ("admin_claim_trial_award", "SELECT nargis_growth_private.claim_trial_v2(%s,%s) IS NULL",(TRIAL_REQUEST,TRIAL_CAMPAIGN),
+          ("admin_claim_trial_award", "SELECT pg_typeof(nargis_growth_private.claim_trial_v2(%s,%s))='void'::regtype",(TRIAL_REQUEST,TRIAL_CAMPAIGN),
            "SELECT EXISTS(SELECT 1 FROM nargis_growth_private.trial_awards_v2 WHERE request_id=%s)",(TRIAL_REQUEST,)),
           ("notice_permission_grant", "SELECT public.notice_permission_set_v2(%s,true)",(TARGET,),
            "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(TARGET,)),
