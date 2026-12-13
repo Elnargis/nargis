@@ -86,26 +86,51 @@ Staging verification confirmed all three indexes exist. The staging sample is ve
 | Merchant feeds | Single-column indexes for owner/business lookup | Composite filter + sort indexes | Avoids a separate sort for matching feed query shapes as data grows; not benchmarked |
 | Google Fonts hints | Two unused preconnects per entry point | Removed from all three entries | Avoids unnecessary DNS/TLS connection work |
 
-**No measured Core Web Vitals, request timings, or production query timings are available in this pass.** No numeric speedup is claimed. Actual gains must be measured on representative devices and realistic data before/after rollout.
+### Controlled before/after browser benchmark
+
+GitHub Actions run `49047439114` compared the PR build against `main` on the same runner. Each role/variant was loaded three times and the median was used.
+
+Conditions: 360×800 viewport, simulated 4G (80 ms latency, 200 KiB/s download, 94 KiB/s upload), 4× CPU slowdown, service workers disabled, Supabase and external fonts blocked. This isolates cold frontend startup; it does not model Cloudflare edge caching or database latency.
+
+| App | React shell main → branch | Legacy ready main → branch | Transfer bytes main → branch |
+|---|---:|---:|---:|
+| Resident | 1,044.7 → 1,043.9 ms (-0.1%) | 1,428.6 → 1,426.0 ms (-0.2%) | 874,379 → 874,406 (0.0%) |
+| Business | 999.4 → 1,003.8 ms (+0.4%) | 1,340.5 → 1,338.5 ms (-0.1%) | 815,571 → 815,586 (0.0%) |
+| Control | 1,010.0 → 1,016.7 ms (+0.7%) | 1,352.7 → 1,353.0 ms (0.0%) | 822,746 → 822,761 (0.0%) |
+
+**Interpretation:** cold-start timings and transfer sizes are effectively unchanged and within run-to-run noise. This is expected: the main delivery optimization is long-lived browser caching for repeat visits, while this benchmark deliberately uses a no-store local static server and measures cold loads. It would be misleading to claim a cold-load speedup from these results.
+
+### Throttled role checks
+
+The Chromium role checks also ran with 4G and 4× CPU slowdown:
+
+- Resident primary cards: 2,312.8 ms; delayed rating response caused 0 px card-height change.
+- Business primary data visible: 2,308.7 ms; feed-to-visible interval 683 ms.
+- Control dashboard data visible: 2,386.5 ms; feed execution 350.3 ms; repeated-open maximum 137 ms.
+- Authenticated resident cold home: 5 core data requests, one auth verification, and one batched photo request.
+- Role-specific chunks loaded only for their owning app; directory/store/maintenance/offers remained deferred until their routes were opened.
+
+These are controlled CI-browser measurements, not field Core Web Vitals from physical Android devices. Supabase requests were mocked/blocked in the browser scenarios, so no backend query latency or index speedup is claimed.
 
 ## 5. Validation status
 
-- Static source assertions for cache policies, font hint removal, optimistic state/rollback, lazy image loading, search debounce, and migration contents: passed.
-- Syntax compilation of the three new Node test files: passed.
-- Staging migration: applied successfully; all three indexes verified.
-- Full `npm test`: not executed in this environment.
-- `npm run build`: not executed in this environment.
-- GitHub Actions status for the PR head currently reports no status checks.
-- Cloudflare preview deployment was not run; existing Pages projects have preview deployments disabled. No production deployment was attempted.
+- `npm ci`: passed in GitHub Actions.
+- Isolated main baseline build and performance-branch build: both passed.
+- `npm test`: **306 passed, 0 failed**.
+- Chromium shell/legacy readiness, resident recovery, business startup, role chunk isolation, CSS profiling, and admin data startup: passed for all three apps.
+- Main-vs-branch before/after benchmark under simulated 4G and 4× CPU: passed; results are recorded above and in the GitHub Actions job summary.
+- Staging migration: applied successfully; all three composite indexes verified.
+- The authenticated cold-home budget test now treats the single batched photo request separately from the five core data reads; the corrected browser suite passed.
+- Cloudflare preview deployment was not run because the linked Pages projects have preview deployments disabled. No production deployment or production configuration change was attempted.
 
 ## 6. Release checklist
 
-- [ ] Run `npm ci && npm test`.
-- [ ] Run the isolated staging build with the repository's explicit `NARGIS_PHONE_STAGING=1` configuration.
-- [ ] Run the full Playwright suite at 360 px and 390 px viewport widths.
+- [x] Run `npm ci && npm test` in GitHub Actions (306/306 tests passed).
+- [x] Run isolated main and performance-branch builds.
+- [x] Run the three-app Chromium suite under simulated 4G and 4× CPU.
+- [x] Compare main and performance branch cold startup using three samples per role.
 - [ ] Verify `Cache-Control` on a real Cloudflare preview response for HTML, `/build/*`, `/assets/*`, and versioned legacy runtime URLs.
-- [ ] Confirm browser cache hits on a warm repeat visit and compare transferred bytes.
-- [ ] Test on Slow 4G and Fast 3G, with CPU throttling at 4x and 6x.
+- [ ] Confirm browser cache hits on a warm repeat visit and compare transferred bytes through Cloudflare.
 - [ ] Capture LCP, INP, CLS, FCP, and TTFB on low-end Android devices.
 - [ ] Benchmark the three merchant feed queries against realistic staging data with `EXPLAIN (ANALYZE, BUFFERS)`.
 - [ ] Compare Supabase query latency and request diagnostics before/after with the same workload.
@@ -113,8 +138,7 @@ Staging verification confirmed all three indexes exist. The staging sample is ve
 
 ## 7. Recommended next steps
 
-1. Get a runnable CI/build environment and close all test/build failures.
-2. Validate response headers and repeat-visit transfer sizes on a preview deployment.
-3. Seed representative synthetic staging data and measure the composite feed indexes.
-4. Add privacy-safe Web Vitals RUM (Cloudflare Web Analytics or a small first-party endpoint) before setting numeric performance targets.
-5. Only then decide whether any additional caching, query, or infrastructure work is justified.
+1. Enable an isolated Cloudflare preview (with explicit approval) to verify the actual edge headers and warm-cache hit behavior; do not change production settings.
+2. Seed representative synthetic staging data and measure the composite feed indexes with query plans and realistic read volume.
+3. Add privacy-safe Web Vitals RUM before setting field-performance targets.
+4. Reassess further caching or infrastructure work only after those measurements.
