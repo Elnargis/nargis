@@ -25,6 +25,7 @@ CREATE ROLE authenticated NOLOGIN;
 CREATE ROLE service_role NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA nargis_private;
+CREATE SCHEMA nargis_growth_private;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
  SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
@@ -49,6 +50,12 @@ CREATE TABLE nargis_private.admin_access_requests_v5(
  decided_by uuid,reason text,revision bigint NOT NULL DEFAULT 1
 );
 CREATE TABLE nargis_private.admin_access_audit_v5(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id uuid,actor_id uuid,action text,reason text);
+CREATE TABLE nargis_growth_private.notification_permissions_v2(
+ user_id uuid PRIMARY KEY,can_manage boolean NOT NULL DEFAULT false,can_send boolean NOT NULL DEFAULT false
+);
+INSERT INTO nargis_growth_private.notification_permissions_v2(user_id,can_manage,can_send)
+VALUES ('51000000-0000-0000-0000-000000000001',true,true),
+ ('51000000-0000-0000-0000-000000000009',false,false);
 CREATE TABLE nargis_private.admin_control_audit(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id uuid,target_type text,target_id uuid,
  action text,reason text,before_state jsonb,after_state jsonb,created_at timestamptz DEFAULT now()
@@ -310,6 +317,26 @@ END $$;
 CREATE FUNCTION public.v5_admin_access_list(p_offset integer DEFAULT 0)
 RETURNS TABLE(user_id uuid,state text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM nargis_private.v5_admin_access_list(p_offset) $$;
 
+
+CREATE FUNCTION nargis_growth_private.notice_permission_set_v2(p_user uuid,p_send boolean)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=auth.uid() AND can_manage) THEN
+  RAISE EXCEPTION 'permission manager required' USING ERRCODE='42501';
+ END IF;
+ IF p_send IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=p_user) THEN
+  RAISE EXCEPTION 'invalid admin';
+ END IF;
+ IF NOT p_send AND EXISTS(SELECT 1 FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=p_user AND can_manage) THEN
+  RAISE EXCEPTION 'manager must retain sending access';
+ END IF;
+ INSERT INTO nargis_growth_private.notification_permissions_v2(user_id,can_send)
+ VALUES(p_user,p_send) ON CONFLICT(user_id) DO UPDATE SET can_send=excluded.can_send;
+ RETURN true;
+END $;
+CREATE FUNCTION public.notice_permission_set_v2(p_user uuid,p_send boolean)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $ SELECT nargis_growth_private.notice_permission_set_v2(p_user,p_send) $;
+
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE uid uuid:=auth.uid(); owner_uid uuid; r nargis_private.admin_access_requests_v5%ROWTYPE; target_state text;
@@ -362,7 +389,7 @@ END $$;
 CREATE FUNCTION public.claim_first_admin() RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.claim_first_admin() $$;
 
 -- API-equivalent grants from the migrations.
-GRANT USAGE ON SCHEMA auth,nargis_private TO authenticated;
+GRANT USAGE ON SCHEMA auth,nargis_private,nargis_growth_private TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_account_access_allowed(uuid,uuid),
  nargis_private.v5_verified_google(uuid),nargis_private.v5_is_super_admin(),
  nargis_private.set_business_control_v1(uuid,text,text,timestamptz,bigint),
@@ -372,6 +399,7 @@ GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_ac
  nargis_private.set_account_control(uuid,boolean,text,bigint),
  nargis_private.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  nargis_private.v5_decide_admin(uuid,text,text,bigint),
+ nargis_growth_private.notice_permission_set_v2(uuid,boolean),
  nargis_private.admin_accounts_control_v2(text,integer),nargis_private.admin_accounts(text,integer),
  nargis_private.admin_businesses_control_v1(text,integer),nargis_private.admin_control_audit_v1(integer,text,uuid),nargis_private.v5_admin_access_list(integer),
  nargis_private.set_business_pause(uuid,boolean,bigint),nargis_private.claim_first_admin() TO authenticated;
@@ -382,7 +410,7 @@ GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestam
  public.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  public.admin_accounts_control_v1(text,integer),public.admin_accounts_control_v2(text,integer),public.admin_accounts(text,integer),
  public.admin_businesses_control_v1(text,integer),public.admin_control_audit_v1(integer,text,uuid),public.v5_admin_access_list(integer),
- public.v5_decide_admin(uuid,text,text,bigint),
+ public.v5_decide_admin(uuid,text,text,bigint),public.notice_permission_set_v2(uuid,boolean),
  public.set_business_pause(uuid,boolean,bigint),public.claim_first_admin() TO authenticated;
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
 GRANT SELECT,INSERT,DELETE ON public.admin_members TO authenticated;
@@ -485,6 +513,10 @@ def main():
            "SELECT count(*)>0 FROM nargis_private.admin_control_audit",()),
           ("v5_admin_access_list_read", "SELECT EXISTS(SELECT 1 FROM public.v5_admin_access_list(0))",(),
            "SELECT count(*)>0 FROM nargis_private.admin_access_requests_v5",()),
+          ("notice_permission_grant", "SELECT public.notice_permission_set_v2(%s,true)",(TARGET,),
+           "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(TARGET,)),
+          ("notice_permission_revoke", "SELECT public.notice_permission_set_v2(%s,false)",(TARGET,),
+           "SELECT NOT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(TARGET,)),
         ]
         for scenario,sid,mutation in scenarios:
           reset_admin_state(c)
@@ -501,6 +533,11 @@ def main():
             c.execute("DELETE FROM public.admin_members WHERE user_id=%s",(TARGET,))
             c.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,))
             c.execute("INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,revision) VALUES(%s,'pending',1) ON CONFLICT(user_id) DO UPDATE SET state='pending',revision=1",(TARGET,))
+            c.execute("INSERT INTO nargis_growth_private.notification_permissions_v2(user_id,can_manage,can_send) VALUES(%s,false,false) ON CONFLICT(user_id) DO UPDATE SET can_manage=false,can_send=false",(TARGET,))
+            if name=="notice_permission_revoke":
+              c.execute("UPDATE nargis_growth_private.notification_permissions_v2 SET can_send=true WHERE user_id=%s",(TARGET,))
+            if name in ("notice_permission_grant","notice_permission_revoke"):
+              c.execute("INSERT INTO public.admin_members(user_id) VALUES(%s) ON CONFLICT DO NOTHING",(TARGET,))
             c.execute("UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL,admin_deleted_at=NULL,admin_deleted_by=NULL,admin_deleted_reason=NULL,paused=false,status='approved',review_revision=1 WHERE id IN (%s,%s)",(BIZ,OWN_BIZ))
             actor(c,ADMIN,sid)
             row=attempt(c,name,sql,args,probe,probe_args)
