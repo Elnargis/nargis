@@ -141,7 +141,7 @@ Post-migration catalog verification:
 - A staging transaction with a synthetic authenticated JWT missing `session_id` was rejected by six representative guarded RPC paths (admin section write/read, fast admin queue, broadcast compatibility wrapper, and notice-image permission); the transaction was rolled back.
 - Four public read endpoints were exercised under the actual `anon` database role and returned zero rows for non-existent IDs/empty batches: approved public comments, rating summaries, single-business rating summary, and ad delivery load. The transaction was rolled back.
 
-The 49-path × 9-state PostgreSQL 17 matrix passed in CI run [#49083242428](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49083242428), with 441 authenticated cases, zero invalid-session acceptances, zero unexpected valid-session rejections, zero unauthorized side effects, nine first-admin cases, six anonymous/public-read checks, one authenticated safe-read check, and the catalog assertions above.
+The 49-path × 9-state PostgreSQL 17 matrix passed in CI run [#49085092130](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085092130), with 441 authenticated cases, zero invalid-session acceptances, zero unexpected valid-session rejections, zero unauthorized side effects, nine first-admin cases, six anonymous/public-read checks, one authenticated safe-read check, and the catalog assertions above.
 
 ### Remaining Supabase advisor findings
 
