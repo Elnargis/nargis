@@ -47,12 +47,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Build against isolated staging-shaped configuration (no credentials)
+      - name: Build main baseline and performance branch with isolated configuration
         env:
           NARGIS_PHONE_STAGING: '1'
           NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
           NARGIS_PHONE_STAGING_KEY: sb_publishable_CI_ONLY_NOT_A_REAL_KEY_000000
-        run: npm run build
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git worktree add /tmp/nargis-main-baseline refs/remotes/origin/main
+          ln -s "$GITHUB_WORKSPACE/node_modules" /tmp/nargis-main-baseline/node_modules
+          npm --prefix /tmp/nargis-main-baseline run build
+          mv /tmp/nargis-main-baseline/dist /tmp/nargis-main-dist
+          git worktree remove --force /tmp/nargis-main-baseline
+          npm run build
       - run: npm test
       - name: Install isolated browser test runner
         run: npm install --no-save --package-lock=false playwright
@@ -64,3 +71,8 @@ jobs:
         run: node tests/browser/data-loading.browser.cjs
       - name: Profile role CSS usage and admin data startup in Chromium
         run: node tests/browser/role-performance.browser.cjs
+      - name: Compare main vs. performance branch under 4G and 4x CPU
+        run: node tests/browser/performance-comparison.browser.cjs /tmp/nargis-main-dist dist
+      - name: Publish before-after measurements in the job summary
+        if: always() && hashFiles('nargis-performance-comparison.json') != ''
+        run: cat nargis-performance-comparison.json >> "$GITHUB_STEP_SUMMARY"
