@@ -52,6 +52,8 @@ CREATE TABLE nargis_private.admin_control_audit(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id uuid,target_type text,target_id uuid,
  action text,reason text,before_state jsonb,after_state jsonb,created_at timestamptz DEFAULT now()
 );
+INSERT INTO nargis_private.admin_control_audit(actor_id,target_type,target_id,action,reason) VALUES
+ ('51000000-0000-0000-0000-000000000001','account','51000000-0000-0000-0000-000000000009','fixture','synthetic audit row');
 CREATE TABLE public.businesses(
  id uuid PRIMARY KEY,owner_id uuid NOT NULL,status text NOT NULL,review_revision bigint NOT NULL DEFAULT 1,
  admin_paused boolean NOT NULL DEFAULT false,admin_paused_until timestamptz,admin_pause_reason text,
@@ -369,6 +371,8 @@ GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_ac
  nargis_private.set_account_control(uuid,boolean,text,bigint),
  nargis_private.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  nargis_private.v5_decide_admin(uuid,text,text,bigint),
+ nargis_private.admin_accounts_control_v2(text,integer),nargis_private.admin_accounts(text,integer),
+ nargis_private.admin_businesses_control_v1(text,integer),nargis_private.admin_control_audit_v1(integer,text,uuid),nargis_private.v5_admin_access_list(integer),
  nargis_private.set_business_pause(uuid,boolean,bigint),nargis_private.claim_first_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestamptz,bigint),
  public.set_admin_role_v1(uuid,boolean,text),
@@ -460,10 +464,26 @@ def main():
            "SELECT suspended FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
           ("set_account_deleted", "SELECT public.set_account_deleted_v1(%s,true,'matrix account delete test',0)",(TARGET,),
            "SELECT deleted_at IS NOT NULL FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
+          ("legacy_set_account_control", "SELECT nargis_private.set_account_control(%s,true,'legacy wrapper test',0)",(TARGET,),
+           "SELECT suspended FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
+          ("begin_account_auth_control", "SELECT public.begin_account_auth_control_v1('suspend',%s,'auth sync session test',0,NULL,NULL)",(TARGET,),
+           "SELECT auth_sync_pending FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
           ("v5_decide_admin_approve", "SELECT public.v5_decide_admin(%s,'approve',NULL,1)",(TARGET,),
            "SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=%s)",(TARGET,)),
           ("owner_set_business_pause", "SELECT public.set_business_pause(%s,true,1)",(OWN_BIZ,),
            "SELECT paused FROM public.businesses WHERE id=%s",(OWN_BIZ,)),
+          ("admin_accounts_control_v1_read", "SELECT EXISTS(SELECT 1 FROM public.admin_accounts_control_v1('',0))",(),
+           "SELECT count(*)>0 FROM auth.users",()),
+          ("admin_accounts_control_v2_read", "SELECT EXISTS(SELECT 1 FROM public.admin_accounts_control_v2('',0))",(),
+           "SELECT count(*)>0 FROM auth.users",()),
+          ("legacy_admin_accounts_read", "SELECT EXISTS(SELECT 1 FROM public.admin_accounts('',0))",(),
+           "SELECT count(*)>0 FROM auth.users",()),
+          ("admin_businesses_control_read", "SELECT EXISTS(SELECT 1 FROM public.admin_businesses_control_v1('',0))",(),
+           "SELECT count(*)>0 FROM public.businesses",()),
+          ("admin_control_audit_read", "SELECT EXISTS(SELECT 1 FROM public.admin_control_audit_v1(0,NULL,NULL))",(),
+           "SELECT count(*)>0 FROM nargis_private.admin_control_audit",()),
+          ("v5_admin_access_list_read", "SELECT EXISTS(SELECT 1 FROM public.v5_admin_access_list(0))",(),
+           "SELECT count(*)>0 FROM nargis_private.admin_access_requests_v5",()),
         ]
         for scenario,sid,mutation in scenarios:
           reset_admin_state(c)
