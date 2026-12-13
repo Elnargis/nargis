@@ -4,12 +4,18 @@ on:
   push:
     branches:
       - work/nargis-performance-optimization-v1
+      - integration/nargis-final-hardening-v1
+      - integration/nargis-final-release-candidate-v1
+      - work/nargis-performance-repair-v1
     paths:
       - '.github/workflows/nargis-rls-write-path-equivalence.yml'
       - 'scripts/benchmark-nargis-rls-write-path-v1.py'
   pull_request:
     branches:
       - main
+      - integration/nargis-final-hardening-v1
+      - integration/nargis-final-release-candidate-v1
+      - work/nargis-performance-repair-v1
     paths:
       - '.github/workflows/nargis-rls-write-path-equivalence.yml'
       - 'scripts/benchmark-nargis-rls-write-path-v1.py'
@@ -45,7 +51,6 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: work/nargis-performance-optimization-v1
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
