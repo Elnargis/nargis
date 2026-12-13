@@ -68,9 +68,9 @@ test('business and control roles never read resident personal-interest notificat
 
 
 test('personal-interest notification reads and writes require an active authenticated session',()=>{
- assert.match(sessionGuardMigration,/CREATE POLICY nargis_active_session_guard[\\s\\S]*AS RESTRICTIVE[\\s\\S]*FOR ALL[\\s\\S]*TO authenticated/);
- assert.match(sessionGuardMigration,/USING[\\s\\S]*nargis_private\\.is_account_access_allowed/);
- assert.match(sessionGuardMigration,/WITH CHECK[\\s\\S]*nargis_private\\.is_account_access_allowed/);
+ assert.match(sessionGuardMigration,/CREATE POLICY nargis_active_session_guard[\s\S]*AS RESTRICTIVE[\s\S]*FOR ALL[\s\S]*TO authenticated/);
+ assert.match(sessionGuardMigration,/USING[\s\S]*nargis_private\.is_account_access_allowed/);
+ assert.match(sessionGuardMigration,/WITH CHECK[\s\S]*nargis_private\.is_account_access_allowed/);
  assert.match(sessionGuardMigration,/personal_interest_notifications_v1/);
  assert.match(sessionGuardMigration,/permissive = 'RESTRICTIVE'/);
 });
