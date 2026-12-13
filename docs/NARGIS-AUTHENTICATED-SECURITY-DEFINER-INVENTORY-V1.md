@@ -92,7 +92,7 @@ The exact public fields, tenant filtering, rate limiting, and write effects stil
 
 ## Candidate V2 remediation added to the PR branch
 
-A follow-up migration has now been added at `supabase/migrations/20261213080000_nargis_complete_authenticated_definer_session_guard_v2.sql`. It:
+A follow-up migration has now been added at `supabase/migrations/20261213075457_nargis_complete_authenticated_definer_session_guard_v2.sql`. It:
 - Injects the active-session guard into every authenticated-executable PL/pgSQL SECURITY DEFINER function across the application schemas, with explicit exceptions for anonymous `record_search_interest_v2` and `record_ad_event_v1` telemetry.
 - Also guards the private PL/pgSQL implementations behind the public rating-reply, rating-moderation, and personal-search-interest wrappers.
 - Rewrites the affected SQL SECURITY DEFINER read paths as guarded PL/pgSQL implementations while retaining their output columns and ordering.
