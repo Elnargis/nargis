@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""Isolated PostgreSQL 17 session matrix for authenticated NARGIS admin/business RPCs.
+All identities and rows are synthetic. No Supabase connection is used.
+"""
+import os, json
+from pathlib import Path
+from datetime import datetime, timezone
+import psycopg
+
+DSN=os.environ["DATABASE_URL"]
+OUT=Path(os.environ.get("BENCHMARK_OUTPUT","artifacts/nargis-admin-rpc-session-matrix-v2.json"))
+ADMIN="51000000-0000-0000-0000-000000000001"
+TARGET="51000000-0000-0000-0000-000000000009"
+OWNER="51000000-0000-0000-0000-000000000010"
+CLAIMANT="51000000-0000-0000-0000-000000000011"
+SESSION="52000000-0000-0000-0000-000000000001"
+OTHER_SESSION="52000000-0000-0000-0000-000000000009"
+BIZ="53000000-0000-0000-0000-000000000001"
+OWN_BIZ="53000000-0000-0000-0000-000000000002"
+
+DDL=r"""
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
+CREATE SCHEMA auth;
+CREATE SCHEMA nargis_private;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
+ SELECT coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$
+ SELECT nullif(current_setting('request.jwt.claim.role',true),'') $$;
+CREATE TABLE auth.users(id uuid PRIMARY KEY,email text NOT NULL,email_confirmed_at timestamptz,banned_until timestamptz,created_at timestamptz DEFAULT now());
+CREATE TABLE auth.identities(user_id uuid NOT NULL,provider text NOT NULL);
+CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid NOT NULL,not_after timestamptz);
+CREATE TABLE public.admin_members(user_id uuid PRIMARY KEY);
+ALTER TABLE public.admin_members ENABLE ROW LEVEL SECURITY;
+CREATE POLICY admin_self_read ON public.admin_members FOR SELECT TO authenticated USING(user_id=(SELECT auth.uid()));
+CREATE TABLE nargis_private.account_controls(
+ user_id uuid PRIMARY KEY,suspended boolean NOT NULL DEFAULT false,suspended_until timestamptz,
+ deleted_at timestamptz,deleted_reason text,reason text,revision bigint NOT NULL DEFAULT 0,
+ changed_at timestamptz DEFAULT now(),auth_sync_pending boolean NOT NULL DEFAULT false,
+ auth_ban_managed boolean NOT NULL DEFAULT false,auth_ban_previous_until timestamptz
+);
+CREATE TABLE nargis_private.owner_invitation(singleton boolean PRIMARY KEY,claimed_by uuid,claimed_at timestamptz,email text NOT NULL);
+CREATE TABLE nargis_private.admin_access_requests_v5(
+ user_id uuid PRIMARY KEY,state text NOT NULL,requested_at timestamptz DEFAULT now(),decided_at timestamptz,
+ decided_by uuid,reason text,revision bigint NOT NULL DEFAULT 1
+);
+CREATE TABLE nargis_private.admin_access_audit_v5(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id uuid,actor_id uuid,action text,reason text);
+CREATE TABLE nargis_private.admin_control_audit(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id uuid,target_type text,target_id uuid,
+ action text,reason text,before_state jsonb,after_state jsonb,created_at timestamptz DEFAULT now()
+);
+CREATE TABLE public.businesses(
+ id uuid PRIMARY KEY,owner_id uuid NOT NULL,status text NOT NULL,review_revision bigint NOT NULL DEFAULT 1,
+ admin_paused boolean NOT NULL DEFAULT false,admin_paused_until timestamptz,admin_pause_reason text,
+ admin_deleted_at timestamptz,admin_deleted_by uuid,admin_deleted_reason text,
+ admin_deleted_previous_status text,admin_deleted_previous_paused boolean,
+ admin_deleted_previous_admin_paused boolean,admin_deleted_previous_admin_paused_until timestamptz,
+ paused boolean NOT NULL DEFAULT false,review_reason text,name text NOT NULL,created_at timestamptz DEFAULT now()
+);
+INSERT INTO auth.users(id,email,email_confirmed_at) VALUES
+ ('51000000-0000-0000-0000-000000000001','abdelrahmanalaaegy@gmail.com',now()),
+ ('51000000-0000-0000-0000-000000000009','target-admin@example.test',now()),
+ ('51000000-0000-0000-0000-000000000010','business-owner@example.test',now()),
+ ('51000000-0000-0000-0000-000000000011','first-owner@example.test',now());
+INSERT INTO auth.identities VALUES
+ ('51000000-0000-0000-0000-000000000001','google'),
+ ('51000000-0000-0000-0000-000000000009','google'),
+ ('51000000-0000-0000-0000-000000000011','google');
+INSERT INTO auth.sessions VALUES
+ ('52000000-0000-0000-0000-000000000001','51000000-0000-0000-0000-000000000001',NULL),
+ ('52000000-0000-0000-0000-000000000009','51000000-0000-0000-0000-000000000009',NULL);
+INSERT INTO public.admin_members VALUES ('51000000-0000-0000-0000-000000000001');
+INSERT INTO nargis_private.owner_invitation VALUES (true,'51000000-0000-0000-0000-000000000001',now(),'abdelrahmanalaaegy@gmail.com');
+INSERT INTO public.businesses(id,owner_id,status,name) VALUES
+ ('53000000-0000-0000-0000-000000000001','51000000-0000-0000-0000-000000000010','approved','admin-control fixture'),
+ ('53000000-0000-0000-0000-000000000002','51000000-0000-0000-0000-000000000001','approved','owner-pause fixture');
+
+CREATE FUNCTION nargis_private.is_account_access_allowed(p_user uuid,p_session uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT p_user IS NOT NULL AND p_session IS NOT NULL
+ AND NOT EXISTS(SELECT 1 FROM nargis_private.account_controls c WHERE c.user_id=p_user AND
+  (c.auth_sync_pending OR c.deleted_at IS NOT NULL OR (c.suspended AND (c.suspended_until IS NULL OR c.suspended_until>now()))))
+ AND EXISTS(SELECT 1 FROM auth.users u WHERE u.id=p_user AND (u.banned_until IS NULL OR u.banned_until<=now()))
+ AND EXISTS(SELECT 1 FROM auth.sessions s WHERE s.id=p_session AND s.user_id=p_user AND (s.not_after IS NULL OR s.not_after>now()))
+$$;
+CREATE FUNCTION nargis_private.v5_verified_google(p_uid uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM auth.users u WHERE u.id=p_uid AND u.email_confirmed_at IS NOT NULL
+ AND EXISTS(SELECT 1 FROM auth.identities i WHERE i.user_id=u.id AND i.provider='google')
+ AND NOT EXISTS(SELECT 1 FROM nargis_private.account_controls c WHERE c.user_id=u.id
+  AND (c.deleted_at IS NOT NULL OR (c.suspended AND (c.suspended_until IS NULL OR c.suspended_until>now()))))
+) $$;
+CREATE FUNCTION nargis_private.v5_is_super_admin() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM nargis_private.owner_invitation i
+ JOIN auth.users u ON u.id=i.claimed_by JOIN public.admin_members a ON a.user_id=u.id
+ WHERE i.singleton AND i.claimed_at IS NOT NULL AND u.id=auth.uid()
+ AND lower(u.email)=i.email AND i.email='abdelrahmanalaaegy@gmail.com'
+ AND nargis_private.v5_verified_google(u.id))
+$$;
+CREATE FUNCTION nargis_private.require_active_actor() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM nargis_private.account_controls c
+  WHERE c.user_id=auth.uid() AND (c.auth_sync_pending OR c.deleted_at IS NOT NULL
+   OR (c.suspended AND (c.suspended_until IS NULL OR c.suspended_until>now())))) THEN
+  RAISE EXCEPTION 'account actions suspended' USING ERRCODE='42501';
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER business_active_actor_guard BEFORE INSERT OR UPDATE OR DELETE ON public.businesses
+FOR EACH ROW EXECUTE FUNCTION nargis_private.require_active_actor();
+CREATE FUNCTION nargis_private.guard_business_admin_control_fields() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE is_super boolean;
+BEGIN
+ IF auth.uid() IS NULL THEN RETURN NEW; END IF;
+ is_super:=nargis_private.v5_is_super_admin();
+ IF is_super THEN RETURN NEW; END IF;
+ IF NEW.admin_paused IS DISTINCT FROM OLD.admin_paused OR NEW.admin_paused_until IS DISTINCT FROM OLD.admin_paused_until
+  OR NEW.admin_pause_reason IS DISTINCT FROM OLD.admin_pause_reason OR NEW.admin_deleted_at IS DISTINCT FROM OLD.admin_deleted_at
+  OR NEW.admin_deleted_by IS DISTINCT FROM OLD.admin_deleted_by OR NEW.admin_deleted_reason IS DISTINCT FROM OLD.admin_deleted_reason THEN
+  RAISE EXCEPTION 'administrative business controls are read-only' USING ERRCODE='42501';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER business_admin_control_fields_guard BEFORE UPDATE ON public.businesses
+FOR EACH ROW EXECUTE FUNCTION nargis_private.guard_business_admin_control_fields();
+
+-- SECURITY DEFINER implementations copied in substance from the active migrations.
+CREATE FUNCTION nargis_private.set_business_control_v1(p_business uuid,p_action text,p_reason text,p_until timestamptz,p_revision bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE b public.businesses%ROWTYPE;
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ IF p_business IS NULL OR p_action IS NULL OR p_action NOT IN ('pause','resume','delete','restore')
+  OR p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 5 AND 500 OR p_revision IS NULL OR p_revision<1 THEN
+  RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023'; END IF;
+ SELECT * INTO b FROM public.businesses WHERE id=p_business FOR UPDATE;
+ IF NOT FOUND OR b.review_revision<>p_revision THEN RETURN false; END IF;
+ IF p_action='pause' THEN UPDATE public.businesses SET admin_paused=true,admin_paused_until=p_until,admin_pause_reason=btrim(p_reason) WHERE id=p_business;
+ ELSIF p_action='resume' THEN UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL WHERE id=p_business;
+ ELSIF p_action='delete' THEN UPDATE public.businesses SET admin_deleted_at=now(),admin_deleted_by=auth.uid(),admin_deleted_reason=btrim(p_reason),status='suspended',paused=true WHERE id=p_business;
+ ELSE UPDATE public.businesses SET admin_deleted_at=NULL,admin_deleted_by=NULL,admin_deleted_reason=NULL,status='approved',paused=false WHERE id=p_business;
+ END IF;
+ RETURN true;
+END $$;
+CREATE FUNCTION public.set_business_control_v1(p_business uuid,p_action text,p_reason text,p_until timestamptz,p_revision bigint)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.set_business_control_v1(p_business,p_action,p_reason,p_until,p_revision) $$;
+
+CREATE FUNCTION nargis_private.set_admin_role_v1(p_user uuid,p_granted boolean,p_reason text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE target_email text; owner_uid uuid; had_admin boolean;
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ IF p_user IS NULL OR p_user=auth.uid() OR p_granted IS NULL OR p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 5 AND 500 THEN RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023'; END IF;
+ SELECT claimed_by INTO owner_uid FROM nargis_private.owner_invitation WHERE singleton FOR UPDATE;
+ SELECT lower(email) INTO target_email FROM auth.users WHERE id=p_user FOR UPDATE;
+ IF NOT FOUND OR p_user=owner_uid OR EXISTS(SELECT 1 FROM nargis_private.owner_invitation WHERE email=target_email) THEN RAISE EXCEPTION 'protected account' USING ERRCODE='42501'; END IF;
+ IF p_granted AND NOT nargis_private.v5_verified_google(p_user) THEN RAISE EXCEPTION 'target not eligible' USING ERRCODE='42501'; END IF;
+ SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=p_user) INTO had_admin;
+ IF had_admin=p_granted THEN RETURN false; END IF;
+ IF p_granted THEN INSERT INTO public.admin_members(user_id) VALUES(p_user) ON CONFLICT DO NOTHING;
+ ELSE DELETE FROM public.admin_members WHERE user_id=p_user; END IF;
+ RETURN true;
+END $$;
+CREATE FUNCTION public.set_admin_role_v1(p_user uuid,p_granted boolean,p_reason text)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.set_admin_role_v1(p_user,p_granted,p_reason) $$;
+
+CREATE FUNCTION nargis_private.set_account_control_v2(p_user uuid,p_suspended boolean,p_reason text,p_revision bigint,p_suspended_until timestamptz)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE target_email text; old_revision bigint; old_state boolean; old_until timestamptz;
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ IF p_user IS NULL OR p_user=auth.uid() OR p_suspended IS NULL OR p_revision IS NULL OR p_revision<0 OR p_reason IS NULL
+  OR char_length(btrim(p_reason)) NOT BETWEEN 5 AND 500 THEN RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023'; END IF;
+ SELECT lower(u.email) INTO target_email FROM auth.users u WHERE u.id=p_user FOR UPDATE;
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=p_user)
+  OR EXISTS(SELECT 1 FROM nargis_private.owner_invitation i WHERE i.email=target_email OR i.claimed_by=p_user) THEN RAISE EXCEPTION 'protected account' USING ERRCODE='42501'; END IF;
+ SELECT c.revision,c.suspended,c.suspended_until INTO old_revision,old_state,old_until FROM nargis_private.account_controls c WHERE c.user_id=p_user FOR UPDATE;
+ IF coalesce(old_revision,0)<>p_revision OR (coalesce(old_state,false)=p_suspended AND old_until IS NOT DISTINCT FROM p_suspended_until) THEN RETURN false; END IF;
+ INSERT INTO nargis_private.account_controls(user_id,suspended,suspended_until,reason,revision)
+ VALUES(p_user,p_suspended,p_suspended_until,btrim(p_reason),1)
+ ON CONFLICT(user_id) DO UPDATE SET suspended=excluded.suspended,suspended_until=excluded.suspended_until,reason=excluded.reason,revision=nargis_private.account_controls.revision+1,changed_at=now();
+ RETURN true;
+END $$;
+CREATE FUNCTION public.set_account_control_v2(p_user uuid,p_suspended boolean,p_reason text,p_revision bigint,p_suspended_until timestamptz)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.set_account_control_v2(p_user,p_suspended,p_reason,p_revision,p_suspended_until) $$;
+
+CREATE FUNCTION nargis_private.set_account_deleted_v1(p_user uuid,p_deleted boolean,p_reason text,p_revision bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE target_email text; old_revision bigint; old_deleted timestamptz;
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ IF p_user IS NULL OR p_user=auth.uid() OR p_deleted IS NULL OR p_revision IS NULL OR p_revision<0 OR p_reason IS NULL
+  OR char_length(btrim(p_reason)) NOT BETWEEN 5 AND 500 THEN RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023'; END IF;
+ SELECT lower(u.email) INTO target_email FROM auth.users u WHERE u.id=p_user FOR UPDATE;
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=p_user)
+  OR EXISTS(SELECT 1 FROM nargis_private.owner_invitation i WHERE i.email=target_email OR i.claimed_by=p_user) THEN RAISE EXCEPTION 'protected account' USING ERRCODE='42501'; END IF;
+ SELECT c.revision,c.deleted_at INTO old_revision,old_deleted FROM nargis_private.account_controls c WHERE c.user_id=p_user FOR UPDATE;
+ IF coalesce(old_revision,0)<>p_revision OR (old_deleted IS NOT NULL)=p_deleted THEN RETURN false; END IF;
+ INSERT INTO nargis_private.account_controls(user_id,suspended,reason,revision,deleted_at,deleted_reason)
+ VALUES(p_user,false,btrim(p_reason),1,case when p_deleted then now() else null end,case when p_deleted then btrim(p_reason) else null end)
+ ON CONFLICT(user_id) DO UPDATE SET deleted_at=case when p_deleted then now() else null end,deleted_reason=case when p_deleted then btrim(p_reason) else null end,
+ reason=btrim(p_reason),revision=nargis_private.account_controls.revision+1,changed_at=now();
+ RETURN true;
+END $$;
+CREATE FUNCTION public.set_account_deleted_v1(p_user uuid,p_deleted boolean,p_reason text,p_revision bigint)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.set_account_deleted_v1(p_user,p_deleted,p_reason,p_revision) $$;
+
+CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE uid uuid:=auth.uid(); owner_uid uuid; r nargis_private.admin_access_requests_v5%ROWTYPE; target_state text;
+BEGIN
+ IF NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
+ SELECT claimed_by INTO owner_uid FROM nargis_private.owner_invitation WHERE singleton FOR UPDATE;
+ IF NOT nargis_private.v5_is_super_admin() OR p_user IS NULL OR p_user=owner_uid OR p_user=uid THEN RAISE EXCEPTION 'protected owner' USING ERRCODE='42501'; END IF;
+ IF p_action IS NULL OR p_action NOT IN ('approve','reject','revoke') OR p_revision IS NULL OR p_revision<1 THEN RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023'; END IF;
+ IF p_action IN ('reject','revoke') AND char_length(btrim(coalesce(p_reason,''))) NOT BETWEEN 5 AND 500 THEN RAISE EXCEPTION 'reason required' USING ERRCODE='22023'; END IF;
+ SELECT * INTO r FROM nargis_private.admin_access_requests_v5 WHERE user_id=p_user FOR UPDATE;
+ IF NOT FOUND OR r.revision<>p_revision THEN RETURN false; END IF;
+ IF p_action IN ('approve','reject') AND r.state<>'pending' THEN RETURN false; END IF;
+ IF p_action='approve' THEN
+  IF NOT nargis_private.v5_verified_google(p_user) THEN RAISE EXCEPTION 'target not eligible' USING ERRCODE='42501'; END IF;
+  INSERT INTO public.admin_members(user_id) VALUES(p_user) ON CONFLICT DO NOTHING; target_state:='approved';
+ ELSIF p_action='reject' THEN
+  IF EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=p_user) THEN RETURN false; END IF; target_state:='rejected';
+ ELSE
+  IF r.state<>'approved' THEN RETURN false; END IF; DELETE FROM public.admin_members WHERE user_id=p_user; target_state:='revoked';
+ END IF;
+ UPDATE nargis_private.admin_access_requests_v5 SET state=target_state,decided_at=now(),decided_by=uid,
+  reason=case when p_action='approve' then null else btrim(p_reason) end,revision=revision+1 WHERE user_id=p_user;
+ INSERT INTO nargis_private.admin_access_audit_v5(user_id,actor_id,action,reason) VALUES(p_user,uid,p_action,case when p_action='approve' then null else btrim(p_reason) end);
+ RETURN true;
+END $$;
+CREATE FUNCTION public.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.v5_decide_admin(p_user,p_action,p_reason,p_revision) $$;
+
+CREATE FUNCTION nargis_private.set_business_pause(p_business uuid,p_paused boolean,p_revision bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF auth.uid() IS NULL OR p_paused IS NULL THEN RAISE EXCEPTION 'not authorized' USING ERRCODE='42501'; END IF;
+ UPDATE public.businesses SET paused=p_paused WHERE id=p_business AND owner_id=auth.uid() AND status='approved'
+  AND review_revision=p_revision AND paused IS DISTINCT FROM p_paused;
+ RETURN FOUND;
+END $$;
+CREATE FUNCTION public.set_business_pause(p_business uuid,p_paused boolean,p_revision bigint)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.set_business_pause(p_business,p_paused,p_revision) $$;
+
+CREATE FUNCTION nargis_private.claim_first_admin() RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE uid uuid:=auth.uid();
+BEGIN
+ IF uid IS NULL THEN RETURN false; END IF;
+ UPDATE nargis_private.owner_invitation i SET claimed_by=uid,claimed_at=now()
+ WHERE i.singleton AND i.claimed_at IS NULL AND NOT EXISTS(SELECT 1 FROM public.admin_members)
+ AND EXISTS(SELECT 1 FROM auth.users u WHERE u.id=uid AND lower(u.email)=i.email AND u.email_confirmed_at IS NOT NULL);
+ IF NOT FOUND THEN RETURN false; END IF;
+ INSERT INTO public.admin_members(user_id) VALUES(uid) ON CONFLICT DO NOTHING; RETURN true;
+END $$;
+CREATE FUNCTION public.claim_first_admin() RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_private.claim_first_admin() $$;
+
+-- API-equivalent grants from the migrations.
+GRANT USAGE ON SCHEMA auth,nargis_private TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_account_access_allowed(uuid,uuid),
+ nargis_private.v5_verified_google(uuid),nargis_private.v5_is_super_admin(),
+ nargis_private.set_business_control_v1(uuid,text,text,timestamptz,bigint),
+ nargis_private.set_admin_role_v1(uuid,boolean,text),
+ nargis_private.set_account_control_v2(uuid,boolean,text,bigint,timestamptz),
+ nargis_private.set_account_deleted_v1(uuid,boolean,text,bigint),
+ nargis_private.v5_decide_admin(uuid,text,text,bigint),
+ nargis_private.set_business_pause(uuid,boolean,bigint),nargis_private.claim_first_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestamptz,bigint),
+ public.set_admin_role_v1(uuid,boolean,text),
+ public.set_account_control_v2(uuid,boolean,text,bigint,timestamptz),
+ public.set_account_deleted_v1(uuid,boolean,text,bigint),
+ public.v5_decide_admin(uuid,text,text,bigint),
+ public.set_business_pause(uuid,boolean,bigint),public.claim_first_admin() TO authenticated;
+GRANT SELECT(user_id) ON public.admin_members TO authenticated;
+GRANT SELECT,INSERT,DELETE ON public.admin_members TO authenticated;
+GRANT SELECT,UPDATE ON public.businesses TO authenticated;
+"""
+
+def actor(cur, uid, sid):
+    cur.execute("RESET ROLE")
+    claims={"sub":uid}
+    if sid is not None: claims["session_id"]=sid
+    cur.execute("SELECT set_config('request.jwt.claim.sub',%s,true)",(uid,))
+    cur.execute("SELECT set_config('request.jwt.claims',%s,true)",(json.dumps(claims),))
+    cur.execute("SELECT set_config('request.jwt.claim.role','authenticated',true)")
+    cur.execute("SET LOCAL ROLE authenticated")
+
+def attempt(cur, label, sql, args, probe_sql, probe_args=()):
+    cur.execute("RESET ROLE")
+    cur.execute("SAVEPOINT rpc_attempt")
+    error=None
+    accepted=False
+    try:
+        cur.execute(sql,args)
+        row=cur.fetchone()
+        accepted=bool(row[0]) if row else True
+        cur.execute("RELEASE SAVEPOINT rpc_attempt")
+    except Exception as exc:
+        cur.execute("ROLLBACK TO SAVEPOINT rpc_attempt")
+        cur.execute("RELEASE SAVEPOINT rpc_attempt")
+        error={"type":type(exc).__name__,"sqlstate":getattr(exc,"sqlstate",None)}
+    cur.execute(probe_sql,probe_args)
+    side_effect=bool(cur.fetchone()[0])
+    return {"rpc":label,"accepted":accepted,"side_effect":side_effect,"error":error}
+
+def reset_admin_state(cur):
+    cur.execute("RESET ROLE")
+    cur.execute("UPDATE auth.users SET banned_until=NULL WHERE id=%s",(ADMIN,))
+    cur.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(ADMIN,))
+    cur.execute("DELETE FROM auth.sessions WHERE user_id=%s",(ADMIN,))
+    cur.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,not_after=NULL",(SESSION,ADMIN))
+    cur.execute("DELETE FROM public.admin_members WHERE user_id=%s",(TARGET,))
+    cur.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,))
+    cur.execute("DELETE FROM nargis_private.admin_access_requests_v5 WHERE user_id=%s",(TARGET,))
+    cur.execute("INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,revision) VALUES(%s,'pending',1)",(TARGET,))
+    cur.execute("UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL,admin_deleted_at=NULL,admin_deleted_by=NULL,admin_deleted_reason=NULL,paused=false,status='approved',review_revision=1 WHERE id IN (%s,%s)",(BIZ,OWN_BIZ))
+
+def main():
+    report={"generated_at":datetime.now(timezone.utc).isoformat(),"postgresql":None,"matrix":[],"claim_first_admin":None,
+      "safety":{"ephemeral_only":True,"synthetic_only":True,"supabase_used":False,"production_used":False,
+       "application_policy_changed":False,"migration_changed":False,"rollback":False}}
+    conn=psycopg.connect(DSN)
+    try:
+      with conn.cursor() as c:
+        c.execute("SET LOCAL statement_timeout='60s'; SET LOCAL lock_timeout='5s'")
+        c.execute("SELECT current_setting('server_version')")
+        report["postgresql"]=c.fetchone()[0]
+        if not report["postgresql"].startswith("17."): raise RuntimeError("PostgreSQL 17 required")
+        c.execute(DDL)
+        scenarios=[
+          ("valid",SESSION,"none"),
+          ("revoked",SESSION,"delete"),
+          ("expired",SESSION,"expire"),
+          ("missing_session_claim",None,"none"),
+          ("mismatched_session",OTHER_SESSION,"none"),
+          ("auth_banned",SESSION,"ban"),
+          ("account_suspended",SESSION,"suspend"),
+        ]
+        endpoints=[
+          ("set_business_control", "SELECT public.set_business_control_v1(%s,'pause','matrix session test',now()+interval '1 day',1)",(BIZ,),
+           "SELECT admin_paused FROM public.businesses WHERE id=%s",(BIZ,)),
+          ("set_admin_role_grant", "SELECT public.set_admin_role_v1(%s,true,'matrix admin grant test')",(TARGET,),
+           "SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=%s)",(TARGET,)),
+          ("set_account_control_suspend", "SELECT public.set_account_control_v2(%s,true,'matrix account suspend test',0,NULL)",(TARGET,),
+           "SELECT suspended FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
+          ("set_account_deleted", "SELECT public.set_account_deleted_v1(%s,true,'matrix account delete test',0)",(TARGET,),
+           "SELECT deleted_at IS NOT NULL FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,)),
+          ("v5_decide_admin_approve", "SELECT public.v5_decide_admin(%s,'approve',NULL,1)",(TARGET,),
+           "SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=%s)",(TARGET,)),
+          ("owner_set_business_pause", "SELECT public.set_business_pause(%s,true,1)",(OWN_BIZ,),
+           "SELECT paused FROM public.businesses WHERE id=%s",(OWN_BIZ,)),
+        ]
+        for scenario,sid,mutation in scenarios:
+          reset_admin_state(c)
+          if mutation=="delete": c.execute("DELETE FROM auth.sessions WHERE id=%s",(SESSION,))
+          elif mutation=="expire": c.execute("UPDATE auth.sessions SET not_after=now()-interval '1 minute' WHERE id=%s",(SESSION,))
+          elif mutation=="ban": c.execute("UPDATE auth.users SET banned_until=now()+interval '1 day' WHERE id=%s",(ADMIN,))
+          elif mutation=="suspend": c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(ADMIN,))
+          if mutation=="none" and sid==OTHER_SESSION:
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,not_after=NULL",(OTHER_SESSION,TARGET))
+          actor(c,ADMIN,sid)
+          for name,sql,args,probe,probe_args in endpoints:
+            # Restore target/business state without changing the current JWT.
+            c.execute("RESET ROLE")
+            if name=="set_business_control": c.execute("UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL WHERE id=%s",(BIZ,))
+            elif name=="set_admin_role_grant" or name=="v5_decide_admin_approve":
+              c.execute("DELETE FROM public.admin_members WHERE user_id=%s",(TARGET,))
+              c.execute("INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,revision) VALUES(%s,'pending',1) ON CONFLICT(user_id) DO UPDATE SET state='pending',revision=1",(TARGET,))
+            elif name in ("set_account_control_suspend","set_account_deleted"):
+              c.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,))
+            elif name=="owner_set_business_pause": c.execute("UPDATE public.businesses SET paused=false WHERE id=%s",(OWN_BIZ,))
+            actor(c,ADMIN,sid)
+            row=attempt(c,name,sql,args,probe,probe_args)
+            row.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
+            report["matrix"].append(row)
+            actor(c,ADMIN,sid)
+        # One-time first-admin claim: invitation is unclaimed and no admin exists.
+        c.execute("RESET ROLE")
+        c.execute("DELETE FROM public.admin_members")
+        c.execute("UPDATE nargis_private.owner_invitation SET claimed_by=NULL,claimed_at=NULL,email='first-owner@example.test' WHERE singleton")
+        c.execute("DELETE FROM auth.sessions WHERE user_id=%s",(CLAIMANT,))
+        actor(c,CLAIMANT,None)
+        claim=attempt(c,"claim_first_admin_missing_session","SELECT public.claim_first_admin()",(),
+          "SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=%s)",(CLAIMANT,))
+        report["claim_first_admin"]={**claim,"expected_accepted":False,"session_case":"missing_session_claim"}
+        report["security_gaps"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])
+        report["unexpected_valid_rejections"]=sum(1 for x in report["matrix"] if x["session_case"]=="valid" and not x["accepted"])
+        report["confirmed_gap_cases"]=[x for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"]]
+        report["safety"]["rollback"]=True
+        conn.rollback()
+      OUT.parent.mkdir(parents=True,exist_ok=True)
+      OUT.write_text(json.dumps(report,indent=2),encoding="utf-8")
+      print(json.dumps({"postgresql":report["postgresql"],"matrix_cases":len(report["matrix"]),
+       "security_gaps":report["security_gaps"],"unexpected_valid_rejections":report["unexpected_valid_rejections"],
+       "claim_first_admin":report["claim_first_admin"],"confirmed_gap_cases":report["confirmed_gap_cases"],
+       "safety":report["safety"]},indent=2))
+      if report["unexpected_valid_rejections"] or not report["safety"]["rollback"]:
+        raise RuntimeError("valid-session regression or rollback failure")
+    finally:
+      conn.close()
+
+if __name__=="__main__": main()
