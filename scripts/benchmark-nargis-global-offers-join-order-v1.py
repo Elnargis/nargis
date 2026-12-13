@@ -39,7 +39,8 @@ OFFERS_FIRST_SQL="""WITH filtered_offers AS MATERIALIZED (
  WHERE o.status='approved'
  AND o.starts_at<='2026-12-13 12:00:00+00'::timestamptz
  AND o.ends_at>'2026-12-13 12:00:00+00'::timestamptz
- AND (o.title ILIKE '%title 1%' OR o.description ILIKE '%title 1%')
+ AND (o.title ILIKE '%title%' OR o.description ILIKE '%title%')
+ AND (o.title ILIKE '%1%' OR o.description ILIKE '%1%')
 )
  SELECT o.id,o.business_id,o.title,o.description,o.price,o.old_price,
  o.starts_at,o.ends_at,o.status,o.created_at,
