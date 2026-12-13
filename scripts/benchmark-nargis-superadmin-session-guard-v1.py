@@ -98,7 +98,7 @@ GRANT EXECUTE ON FUNCTION nargis_private.v5_verified_google(uuid) TO authenticat
 REVOKE ALL ON FUNCTION nargis_private.v5_is_super_admin() FROM PUBLIC,anon,authenticated;
 
 CREATE FUNCTION nargis_private.set_admin_role_v1(p_user uuid,p_granted boolean,p_reason text)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE target_email text; owner_uid uuid; had_admin boolean; target_state text;
 BEGIN
  IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN
@@ -134,13 +134,13 @@ BEGIN
  VALUES(auth.uid(),'admin_role',p_user,CASE WHEN p_granted THEN 'admin_grant' ELSE 'admin_revoke' END,
  btrim(p_reason),jsonb_build_object('is_admin',had_admin),jsonb_build_object('is_admin',p_granted));
  RETURN true;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION nargis_private.set_admin_role_v1(uuid,boolean,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION nargis_private.set_admin_role_v1(uuid,boolean,text) TO authenticated;
 CREATE FUNCTION public.set_admin_role_v1(p_user uuid,p_granted boolean,p_reason text)
-RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
  SELECT nargis_private.set_admin_role_v1(p_user,p_granted,p_reason)
-$;
+$$;
 REVOKE ALL ON FUNCTION public.set_admin_role_v1(uuid,boolean,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.set_admin_role_v1(uuid,boolean,text) TO authenticated;
 
