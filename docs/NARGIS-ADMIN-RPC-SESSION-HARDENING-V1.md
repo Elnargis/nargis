@@ -5,7 +5,7 @@
 Implemented on `work/nargis-performance-optimization-v1`. The migration is committed to the branch but has **not** been applied to Supabase, staging, or production. The only database application of the migration was inside an ephemeral PostgreSQL 17.12 CI service and was rolled back.
 
 Migration:
-`supabase/migrations/20261213070000_nargis_authenticated_definer_session_guard_v1.sql`
+`supabase/migrations/20261213075449_nargis_authenticated_definer_session_guard_v1.sql`
 
 ## Remediation
 
