@@ -578,7 +578,7 @@ GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestam
  public.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  public.admin_accounts_control_v1(text,integer),public.admin_accounts_control_v2(text,integer),public.admin_accounts(text,integer),
  public.admin_businesses_control_v1(text,integer),public.admin_control_audit_v1(integer,text,uuid),public.v5_admin_access_list(integer),
- public.v5_decide_admin(uuid,text,text,bigint),public.submit_verification(uuid,text,text,bigint),public.notice_permission_set_v2(uuid,boolean),public.notice_permissions_read_v2(),
+ public.v5_decide_admin(uuid,text,text,bigint),public.notice_permission_set_v2(uuid,boolean),public.notice_permissions_read_v2(),
  public.smart_broadcast_v2(text,text,text,text,text,boolean,text,timestamptz,boolean,text,text),
  public.set_business_pause(uuid,boolean,bigint),public.claim_first_admin() TO authenticated;
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
