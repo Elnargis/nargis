@@ -24,26 +24,29 @@ The matrix invokes the public RPC wrappers where present and the private-schema 
 
 ## Verification
 
-GitHub Actions run [#49079474604](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49079474604) completed successfully on PostgreSQL 17.12.
+The initial 21-path/198-case verification is historical and superseded by the complete 49-path matrix.
 
-- 21 RPC paths × 9 session/account states = 189 matrix checks.
-- First-admin bootstrap tested separately across all 9 states = 9 checks.
-- 198 total checks.
+Latest release-candidate run: [#49085092130](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085092130), PostgreSQL 17.12.
+
+- 49 authenticated RPC paths × 9 session/account states = **441 matrix checks**.
+- First-admin bootstrap: **9 checks**.
+- Anonymous/public-read allowlist: **6 checks**.
+- Authenticated safe-read allowlist: **1 check**.
+- Catalog privilege and SECURITY INVOKER assertions: **7 checks**.
 - Invalid-session acceptances: **0**.
-- Confirmed unauthorized side effects: **0**.
+- Unauthorized side effects: **0**.
 - Unexpected valid-session rejections: **0**.
-- Migration application in ephemeral PostgreSQL: **passed**.
-- Transaction rollback: **confirmed**.
-- No Supabase or production connection was used.
+- Anonymous allowlist, safe-read allowlist, and catalog assertion failures: **0**.
+- Ephemeral PostgreSQL migration transaction rollback: **confirmed**.
 
-The nine states are valid active session, revoked session, expired session, missing session claim, mismatched session, auth-banned account, suspended account, deleted account, and auth-sync-pending account.
+The exact V1/V2 migrations were also applied to the dedicated staging Supabase project. The migration ledger records versions 20261213075449 and 20261213075457, and repository filenames have been aligned to those versions. Staging catalog verification found 49 authenticated-executable PL/pgSQL SECURITY DEFINER functions: 47 guarded and only the two intended anonymous telemetry exceptions unguarded. Six representative guarded RPCs rejected a synthetic authenticated JWT with no session_id; four anonymous public-read endpoints remained callable.
 
-Raw matrix artifact: `nargis-admin-rpc-session-matrix-postgres17` (ID `16660954867`, 30-day retention).
-
-The first CI attempt caught a syntax problem in the initial migration draft. The migration was rebuilt cleanly and the final run above passed. The successful run tested the corrected migration source.
+Raw matrix artifact: `nargis-admin-rpc-session-matrix-postgres17` (ID `16663354797`).
 
 ## Scope limitations and deployment gate
 
-This is an isolated authorization reproduction using synthetic identities and the existing source-based RPC fixture. It is not a full replay of every Supabase migration and does not prove gateway behavior for banned/revoked JWTs before PostgREST reaches PostgreSQL.
+This remains an isolated authorization reproduction using synthetic identities and PostgreSQL 17.12. It does not prove gateway behavior for banned/revoked JWTs before PostgREST reaches PostgreSQL. The staging catalog and six negative smoke tests supplement the isolated matrix but do not replace a full authenticated end-to-end test with a real user session.
 
-The migration remains pending application to the NARGIS staging Supabase project. Do not publish the Pages application until the migration is applied to the intended backend and the deployed RPC behavior is verified. The Cloudflare Pages projects currently use `work/nargis-performance-repair-v1` as their production branch, while this work is on `work/nargis-performance-optimization-v1`; preview deployments are disabled. No Cloudflare project settings or deployments were changed by this task.
+The migration has been applied to the dedicated staging Supabase project only. No production Supabase project or production migration was changed.
+
+Cloudflare Pages projects `elnargis`, `nargis-business`, and `nargis-admin` still use `work/nargis-performance-repair-v1` as their production branch, and their Production environment variables point to the staging Supabase project. Preview deployments are disabled. Merging the release candidate into that branch would publish the applications publicly while connecting them to staging. Therefore no deployment-branch merge or Pages deployment has been performed; explicit confirmation or production-backend configuration is required first.
