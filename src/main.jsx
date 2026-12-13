@@ -24,6 +24,12 @@ class RouteChunkBoundary extends React.Component {
 function LazyRoute({children}){return <RouteChunkBoundary><React.Suspense fallback={<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري التحميل…</section></main>}>{children}</React.Suspense></RouteChunkBoundary>;}
 installNavigation();
 const legacyScripts = ['legacy-runtime.js'];
+function preloadRoleHomeChunks(role){
+  if(role==='resident')return Promise.all([import('./resident-routes.jsx'),import('./resident-home-workspace.jsx')]);
+  if(role==='business')return Promise.all([import('./business-routes.jsx'),import('./business-home-workspace.jsx')]);
+  if(role==='control')return Promise.all([import('./control-routes.jsx'),import('./control-home-workspace.jsx')]);
+  return Promise.resolve([]);
+}
 
 window.nargisReactShell = true;
 
@@ -100,10 +106,10 @@ function ApprovedBusinessPhoto({businessId,index=0,className='',art='store'}) {
     if(!businessId||typeof window.nargisApprovedBusinessPhoto!=='function')return;
     const target=card.current;if(!target)return;let cancelled=false;
     const load=()=>window.nargisApprovedBusinessPhoto(businessId).then(src=>{if(!cancelled&&src)setPhoto({id:businessId,src});}).catch(()=>{});
-    if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}},{rootMargin:'120px'});observer.observe(target);return()=>{cancelled=true;observer.disconnect();};}
+    if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}},{rootMargin:'64px'});observer.observe(target);return()=>{cancelled=true;observer.disconnect();};}
     load();return()=>{cancelled=true;};
   },[businessId]);
-  if(photo?.id===businessId&&photo.src)return <img ref={card} className={className} src={photo.src} alt="" width="640" height="400" loading="lazy" decoding="async"/>;
+  if(photo?.id===businessId&&photo.src)return <img ref={card} className={className} src={photo.src} alt="" width="640" height="400" loading={index<3?'eager':'lazy'} fetchPriority={index<3?'high':'low'} decoding="async"/>;
   return <span ref={card} className={`${className} resident-business-photo-fallback tone-${index%6+1}`}><ReferenceCategoryArt name={art}/></span>;
 }
 function ContentSkeleton({kind='card'}) {
@@ -281,6 +287,8 @@ function AppShell({entryRole}={}) {
       const rolePreload=document.querySelector('link[data-legacy-role]');
       const extra=rolePreload?.getAttribute('href');
       if(rolePreload&&(!extra||rolePreload.dataset.legacyRole!==role||!['business','control'].includes(role)))throw Error('Invalid role runtime preload');
+      // Fetch the active app's route and home chunks while the legacy runtime loads.
+      const roleHomeChunks=preloadRoleHomeChunks(role).then(()=>performance.mark('nargis-role-home-chunks-ready')).catch(()=>null);
       // Classic role declarations precede shared routing; they have no top-level side effects.
       for (const src of [...(extra?[extra]:[]),...legacyScripts]) {
         await new Promise((resolve, reject) => {
@@ -297,6 +305,7 @@ function AppShell({entryRole}={}) {
         });
         if (stopped) return;
       }
+      await roleHomeChunks;
       const root=document.getElementById('main');
       if(root)root.setAttribute('aria-busy','false');
       // Auth callbacks and the legacy role router may replace the hash during boot.
