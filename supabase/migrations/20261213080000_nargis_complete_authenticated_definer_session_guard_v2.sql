@@ -1,0 +1,319 @@
+-- NARGIS complete authenticated SECURITY DEFINER session guard V2.
+-- Extends the focused 21-RPC matrix remediation to the remaining authenticated
+-- SECURITY DEFINER implementations, including private callees behind public wrappers.
+-- Anonymous telemetry and intentionally public read functions remain explicitly exempt.
+
+BEGIN;
+
+-- These SQL SECURITY DEFINER functions were not covered by the PL/pgSQL-only
+-- injection in V1. Recreate them as PL/pgSQL and guard before evaluating data.
+CREATE OR REPLACE FUNCTION nargis_growth_private.notice_can_send_v2()
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  PERFORM nargis_private.require_active_session();
+  RETURN auth.uid() IS NOT NULL
+     AND EXISTS (
+       SELECT 1
+       FROM nargis_growth_private.notification_permissions_v2
+       WHERE user_id = auth.uid()
+         AND can_send
+     );
+END
+$function$;
+
+CREATE OR REPLACE FUNCTION nargis_private.my_account_control()
+RETURNS TABLE(suspended boolean, reason text)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  PERFORM nargis_private.require_active_session();
+  RETURN QUERY
+  SELECT c.suspended, c.reason
+  FROM nargis_private.account_controls c
+  WHERE c.user_id = auth.uid();
+END
+$function$;
+
+CREATE OR REPLACE FUNCTION nargis_growth_private.merchant_campaigns_v1()
+RETURNS TABLE(
+  campaign_id uuid,
+  title text,
+  placements text[],
+  starts_at timestamptz,
+  ends_at timestamptz,
+  enabled boolean,
+  approval_status text,
+  payment_status text,
+  impressions bigint,
+  clicks bigint
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  PERFORM nargis_private.require_active_session();
+  RETURN QUERY
+  SELECT
+    c.id,
+    c.title,
+    c.placements,
+    c.starts_at,
+    c.ends_at,
+    c.enabled,
+    c.approval_status,
+    c.payment_status,
+    COALESCE(s.impressions, 0)::bigint,
+    COALESCE(s.clicks, 0)::bigint
+  FROM public.ad_campaigns_v1 c
+  JOIN public.businesses b ON b.id = c.business_id
+  LEFT JOIN LATERAL (
+    SELECT sum(d.impressions) AS impressions, sum(d.clicks) AS clicks
+    FROM public.ad_daily_stats_v1 d
+    WHERE d.campaign_id = c.id
+  ) s ON true
+  WHERE auth.uid() IS NOT NULL
+    AND b.owner_id = auth.uid()
+  ORDER BY c.created_at DESC
+  LIMIT 100;
+END
+$function$;
+
+-- Preserve the existing set-based batch projection and exact pagination/order.
+CREATE OR REPLACE FUNCTION nargis_growth_private.ad_admin_campaigns_read_v1(
+  p_limit integer DEFAULT 2001,
+  p_offset integer DEFAULT 0
+)
+RETURNS SETOF jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  PERFORM nargis_private.require_active_session();
+  RETURN QUERY
+  WITH campaign_page AS MATERIALIZED (
+    SELECT c.*
+    FROM public.ad_campaigns_v1 c
+    ORDER BY c.created_at DESC, c.id ASC
+    LIMIT LEAST(GREATEST(COALESCE(p_limit, 2001), 1), 2001)
+    OFFSET GREATEST(COALESCE(p_offset, 0), 0)
+  ),
+  creative_rows AS (
+    SELECT cr.campaign_id,
+           jsonb_agg(jsonb_build_object(
+             'campaign_id', cr.campaign_id,
+             'media_type', cr.media_type
+           )) AS items
+    FROM public.ad_creatives_v1 cr
+    JOIN campaign_page cp ON cp.id = cr.campaign_id
+    GROUP BY cr.campaign_id
+  ),
+  booking_rows AS (
+    SELECT b.campaign_id,
+           jsonb_agg(jsonb_build_object(
+             'campaign_id', b.campaign_id,
+             'agreed_amount', b.agreed_amount,
+             'received_amount', b.received_amount,
+             'status', b.status,
+             'confirmed_at', b.confirmed_at,
+             'currency', b.currency
+           )) AS items
+    FROM public.ad_bookings_v1 b
+    JOIN campaign_page cp ON cp.id = b.campaign_id
+    GROUP BY b.campaign_id
+  )
+  SELECT jsonb_build_object(
+    'id', c.id,
+    'business_id', c.business_id,
+    'title', c.title,
+    'target_kind', c.target_kind,
+    'target_value', c.target_value,
+    'placements', c.placements,
+    'topics', c.topics,
+    'keywords', c.keywords,
+    'areas', c.areas,
+    'starts_at', c.starts_at,
+    'ends_at', c.ends_at,
+    'enabled', c.enabled,
+    'approval_status', c.approval_status,
+    'payment_status', c.payment_status,
+    'priority', c.priority,
+    'quality', c.quality,
+    'created_at', c.created_at,
+    'ad_creatives_v1', COALESCE(cr.items, '[]'::jsonb),
+    'ad_bookings_v1', COALESCE(br.items, '[]'::jsonb)
+  )
+  FROM campaign_page c
+  LEFT JOIN creative_rows cr ON cr.campaign_id = c.id
+  LEFT JOIN booking_rows br ON br.campaign_id = c.id
+  ORDER BY c.created_at DESC, c.id ASC;
+END
+$function$;
+
+-- Preserve the existing aggregate columns, state buckets, and selected-ID semantics.
+CREATE OR REPLACE FUNCTION nargis_growth_private.broadcast_stats_v2(p_ids uuid[])
+RETURNS TABLE(
+  broadcast_id uuid,
+  read_count bigint,
+  opened_count bigint,
+  push_pending bigint,
+  push_accepted bigint,
+  push_not_delivered bigint,
+  push_cancelled bigint
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+  PERFORM nargis_private.require_active_session();
+  RETURN QUERY
+  WITH selected_broadcasts AS MATERIALIZED (
+    SELECT b.id
+    FROM public.smart_broadcasts_v1 b
+    WHERE nargis_growth_private.notice_can_send_v2()
+      AND cardinality(p_ids) BETWEEN 1 AND 50
+      AND b.id = ANY(p_ids)
+  ),
+  inbox_counts AS (
+    SELECT n.broadcast_id,
+           count(*) FILTER (WHERE n.is_read) AS read_count,
+           count(*) FILTER (WHERE n.opened_at IS NOT NULL) AS opened_count
+    FROM public.smart_notice_inbox_v1 n
+    JOIN selected_broadcasts s ON s.id = n.broadcast_id
+    GROUP BY n.broadcast_id
+  ),
+  push_counts AS (
+    SELECT j.broadcast_id,
+           count(*) FILTER (WHERE j.state IN ('pending','leased')) AS pending,
+           count(*) FILTER (WHERE j.state = 'accepted') AS accepted,
+           count(*) FILTER (WHERE j.state = 'not_delivered') AS not_delivered,
+           count(*) FILTER (WHERE j.state = 'cancelled') AS cancelled
+    FROM nargis_growth_private.push_delivery_audit_v2 j
+    JOIN selected_broadcasts s ON s.id = j.broadcast_id
+    GROUP BY j.broadcast_id
+  )
+  SELECT s.id,
+         COALESCE(i.read_count, 0),
+         COALESCE(i.opened_count, 0),
+         COALESCE(p.pending, 0),
+         COALESCE(p.accepted, 0),
+         COALESCE(p.not_delivered, 0),
+         COALESCE(p.cancelled, 0)
+  FROM selected_broadcasts s
+  LEFT JOIN inbox_counts i ON i.broadcast_id = s.id
+  LEFT JOIN push_counts p ON p.broadcast_id = s.id;
+END
+$function$;
+
+-- v5_verified_google is an internal authorization helper. Its callers execute
+-- as the function owner; direct authenticated execution is unnecessary.
+REVOKE ALL ON FUNCTION nargis_private.v5_verified_google(uuid)
+  FROM PUBLIC, anon, authenticated;
+
+-- Patch every authenticated-executable PL/pgSQL SECURITY DEFINER function in
+-- the application schemas, not only a hand-maintained list of RPC names.
+-- Also patch private implementations called by public SECURITY DEFINER wrappers.
+DO $migration$
+DECLARE
+  r record;
+  v_definition text;
+  v_patched text;
+  v_pattern constant text := '(?im)^([[:blank:]]*BEGIN[[:blank:]]*)$';
+  v_guard constant text := E'BEGIN\n  PERFORM nargis_private.require_active_session();';
+  v_internal_callees constant text[] := ARRAY[
+    'reply_business_rating',
+    'moderate_business_rating',
+    'record_personal_search_interest_v1'
+  ];
+BEGIN
+  FOR r IN
+    SELECT p.oid, n.nspname, p.proname
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    JOIN pg_language l ON l.oid = p.prolang
+    WHERE p.prokind = 'f'
+      AND p.prosecdef
+      AND l.lanname = 'plpgsql'
+      AND p.prorettype <> 'trigger'::regtype
+      AND n.nspname IN ('nargis_private', 'nargis_growth_private', 'public')
+      AND p.proname <> 'record_search_interest_v2'
+      AND (
+        has_function_privilege('authenticated', p.oid, 'EXECUTE')
+        OR p.proname = ANY (v_internal_callees)
+      )
+    ORDER BY n.nspname, p.proname, p.oid
+  LOOP
+    v_definition := pg_get_functiondef(r.oid);
+    IF position('PERFORM nargis_private.require_active_session();' IN v_definition) = 0 THEN
+      v_patched := regexp_replace(v_definition, v_pattern, v_guard, 'i');
+      IF v_patched = v_definition THEN
+        RAISE EXCEPTION 'Could not inject active-session guard into %.% (OID %)',
+          r.nspname, r.proname, r.oid;
+      END IF;
+      EXECUTE v_patched;
+    END IF;
+  END LOOP;
+
+  -- Fail closed for every authenticated-executable PL/pgSQL SECURITY DEFINER
+  -- function in scope, including newly added functions. Anonymous telemetry is
+  -- the only named exception and remains separately tested.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    JOIN pg_language l ON l.oid = p.prolang
+    WHERE p.prokind = 'f'
+      AND p.prosecdef
+      AND l.lanname = 'plpgsql'
+      AND p.prorettype <> 'trigger'::regtype
+      AND n.nspname IN ('nargis_private', 'nargis_growth_private', 'public')
+      AND p.proname <> 'record_search_interest_v2'
+      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND position(
+        'PERFORM nargis_private.require_active_session();'
+        IN pg_get_functiondef(p.oid)
+      ) = 0
+  ) THEN
+    RAISE EXCEPTION 'An authenticated PL/pgSQL SECURITY DEFINER function remains without an active-session guard';
+  END IF;
+
+  -- The private callees behind these public SECURITY DEFINER wrappers must be
+  -- guarded even though their EXECUTE grant is intentionally revoked.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    JOIN pg_language l ON l.oid = p.prolang
+    WHERE p.prokind = 'f'
+      AND p.prosecdef
+      AND l.lanname = 'plpgsql'
+      AND p.prorettype <> 'trigger'::regtype
+      AND n.nspname IN ('nargis_private', 'nargis_growth_private')
+      AND p.proname = ANY (v_internal_callees)
+      AND position(
+        'PERFORM nargis_private.require_active_session();'
+        IN pg_get_functiondef(p.oid)
+      ) = 0
+  ) THEN
+    RAISE EXCEPTION 'A private SECURITY DEFINER callee behind a public wrapper remains unguarded';
+  END IF;
+END
+$migration$;
+
+COMMENT ON FUNCTION nargis_private.require_active_session() IS
+  'Fails closed unless the authenticated JWT session is present, active, owned by auth.uid(), and the account is allowed.';
+
+COMMIT;
