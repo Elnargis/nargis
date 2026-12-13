@@ -12,7 +12,7 @@ test('directory styles and route chunk load in parallel only when the directory 
 test('directory search debounces input and prevents stale requests from fanning out',()=>{
  const directory=read('src/resident-directory-workspace.jsx');
  const reference=read('reference-ui.js');
- assert.match(directory,/\}\),400\);/);
+ assert.match(directory,/const delay=q\.trim\(\)&&q!==previousQuery\.current\?400:0/);
  assert.match(directory,/nargisCancelDirectoryPage/);
  assert.match(directory,/refreshing:true/);
  assert.match(directory,/directory-refresh-status/);
