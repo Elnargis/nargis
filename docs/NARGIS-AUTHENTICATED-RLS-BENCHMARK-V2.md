@@ -101,22 +101,22 @@ This confirms that the expensive expansion is not simply a directory-wide visibl
 - No deployment.
 
 
-## 2026-12-13 release-candidate rerun
+## 2026-12-13 final integration-branch rerun
 
-- Run: [#49085116512](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085116512)
+- Run: [#49085985116](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985116)
 - PostgreSQL 17.12, ephemeral service container, 5 principal contexts, synthetic data, rollback verified.
 - Query-path medians (warm):
 
 | Principal | Catalog business-only | Catalog + region | Offers business-only | Offers + region | Global title/description offers |
 |---|---:|---:|---:|---:|---:|
-| anon | 11.306 ms | 10.726 ms | 4.544 ms | 4.551 ms | 19.104 ms |
-| authenticated public non-owner | 9.243 ms | 9.304 ms | 4.860 ms | 4.835 ms | 62.869 ms |
-| authenticated requested owner | 9.309 ms | 9.270 ms | 4.864 ms | 4.864 ms | 65.334 ms |
-| authenticated other owner | 9.364 ms | 9.258 ms | 4.834 ms | 4.830 ms | 64.298 ms |
-| admin | 9.447 ms | 9.223 ms | 4.848 ms | 4.814 ms | 64.854 ms |
+| anon | 3.291 ms | 3.228 ms | 8.460 ms | 8.323 ms | 38.326 ms |
+| authenticated public non-owner | 5.326 ms | 5.328 ms | 8.247 ms | 8.136 ms | 154.104 ms |
+| authenticated requested owner | 5.338 ms | 5.335 ms | 8.274 ms | 8.208 ms | 158.669 ms |
+| authenticated other owner | 5.347 ms | 5.378 ms | 8.262 ms | 8.192 ms | 156.193 ms |
+| admin | 5.265 ms | 5.345 ms | 8.195 ms | 8.177 ms | 159.025 ms |
 
 RLS visibility checks matched the fixture's intended tenant boundaries: anon/public non-owner saw the requested public business but no private businesses; an owner saw their own requested and other owned private business but not another owner's business; another owner saw only public requested content plus their own business; admin saw all. All ordered query results and access expectations passed.
 
-The separate exact-semantics join-order benchmark [#49085129366](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085129366) compared businesses-first and offers-first for title/description, active-window, area/category filters, ordering and LIMIT 25. Ordered IDs were identical across all five principals, while offers-first was 19.9×–22.6× slower. Keep businesses-first.
+The separate exact-semantics join-order benchmark [#49085985072](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085985072) compared businesses-first and offers-first for title/description, active-window, area/category filters, ordering and LIMIT 25. Ordered IDs were identical across all five principals, while offers-first was 17.8×–20.3× slower. Keep businesses-first.
 
-No application RLS policy, query, or index was changed by these benchmark runs. The policy-delegation experiment remains a benchmark-only candidate; it is not an approved migration.
+No application RLS policy, query, or index was changed by these benchmark runs. The policy-delegation experiment remains benchmark-only; it is not an approved migration.
