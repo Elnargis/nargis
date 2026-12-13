@@ -170,7 +170,7 @@ test('only verified read-only RPCs are retryable and UI-gating memo TTL stays at
 
 
 test('successful writes invalidate UI-gating RPC memo without retrying or caching writes',()=>{
- assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;\}/);
+ assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;nargisDispatchDataCacheInvalidatedV1\(path\);\}/);
  assert.match(source,/memoEpoch===rpcMemoEpoch/);
  assert.match(source,/memoTtl=nargisRpcMemoTtl\(name\)/);
  assert.match(source,/if\(!nargisIsReadOnlyRpc\(name\)\)return execute\(\)/);
@@ -191,7 +191,7 @@ test('successful writes invalidate GET and RPC memo maps and block stale reads f
  assert.equal(helpers.nargisCanStoreRequestCache('user-a','user-a',4,5),false,'pre-write read must not refill cache');
  assert.equal(helpers.nargisCanStoreRequestCache('user-a','user-a',5,5),true,'current read may populate cache');
  assert.equal(helpers.nargisCanStoreRequestCache('user-a','user-b',5,5),false,'another identity must not populate cache');
- assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;\}/);
+ assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;nargisDispatchDataCacheInvalidatedV1\(path\);\}/);
 });
 
 test('telemetry and notification read-state writes do not evict unrelated home caches',()=>{
