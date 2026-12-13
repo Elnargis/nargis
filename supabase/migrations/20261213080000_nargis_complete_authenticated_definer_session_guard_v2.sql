@@ -306,6 +306,16 @@ DECLARE
     'moderate_business_rating',
     'record_personal_search_interest_v1'
   ];
+  v_sql_safe_allowlist constant text[] := ARRAY[
+    'nargis_private.is_account_access_allowed',
+    'nargis_growth_private.broadcast_v1',
+    'nargis_growth_private.can_upload_notice_image_v2',
+    'nargis_growth_private.push_public_key_v1',
+    'nargis_rating_internal.business_rating_summaries',
+    'nargis_rating_internal.business_rating_summary',
+    'public.business_rating_public_comments',
+    'nargis_ads_private.delivery_load_v2'
+  ];
 BEGIN
   FOR r IN
     SELECT p.oid, n.nspname, p.proname
@@ -378,6 +388,25 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'A private SECURITY DEFINER callee behind a public wrapper remains unguarded';
   END IF;
+  -- SQL SECURITY DEFINER functions need either a direct guard or a narrowly
+  -- documented safe/delegating allowlist. This catches future SQL RPC additions.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    JOIN pg_language l ON l.oid = p.prolang
+    WHERE p.prokind = 'f'
+      AND p.prosecdef
+      AND l.lanname = 'sql'
+      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND n.nspname IN ('public', 'nargis_private', 'nargis_growth_private', 'nargis_ads_private', 'nargis_rating_internal')
+      AND format('%I.%I', n.nspname, p.proname) <> ALL (v_sql_safe_allowlist)
+      AND position('require_active_session' IN pg_get_functiondef(p.oid)) = 0
+      AND position('is_account_access_allowed' IN pg_get_functiondef(p.oid)) = 0
+  ) THEN
+    RAISE EXCEPTION 'An authenticated SQL SECURITY DEFINER function remains without a guard or explicit safe/delegating allowlist entry';
+  END IF;
+
 END
 $migration$;
 
