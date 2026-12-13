@@ -13,7 +13,7 @@ export function ResidentApprovedBusinessCard({row,index,rating,Icon,ApprovedBusi
  const href=`#${row.demo?'demo-store':'store'}/${encodeURIComponent(row.id)}`;
  const links=!row.demo?window.nargisPublicContactLinks?.(row.publicPhone):null;
  const record=()=>window.nargisRecordStoreInteraction?.(row.id,'contact');
- const save=async()=>{if(busy||saved)return;setBusy(true);setNotice('');try{const status=await window.nargisSaveFavorite?.(row.id);if(status==='saved'){setSaved(true);window.nargisSuccessV51?.('تم الحفظ في المفضلة');}else if(status!=='signed-out')setNotice('تعذر الحفظ، حاول مرة أخرى.');}catch{setNotice('تعذر الحفظ، حاول مرة أخرى.');}finally{setBusy(false);}};
+ const save=async()=>{if(busy||saved)return;setSaved(true);setBusy(true);setNotice('');try{const status=await window.nargisSaveFavorite?.(row.id);if(status==='saved'){window.nargisSuccessV51?.('تم الحفظ في المفضلة');}else{setSaved(false);if(status!=='signed-out')setNotice('تعذر الحفظ، حاول مرة أخرى.');}}catch{setSaved(false);setNotice('تعذر الحفظ، حاول مرة أخرى.');}finally{setBusy(false);}};
  return <article className="resident-business-card lock-business-card">
   <div className="lock-card-cover"><a href={href} aria-label={'عرض '+row.name}><ApprovedBusinessPhoto businessId={row.demo?'':row.id} index={index} className="resident-business-photo"/></a>
   {!row.demo&&<button className={'lock-favorite'+(saved?' saved':'')} type="button" onClick={save} disabled={busy||saved} aria-label={saved?'محفوظ في المفضلة':'حفظ '+row.name} aria-pressed={saved}><Icon name="heart" size={20}/></button>}</div>

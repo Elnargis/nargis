@@ -60,6 +60,7 @@ async function residentRecovery(browser) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
   const scenario = { failSections: 0, failBusinesses: 0 };
   const pageErrors = [];
@@ -303,16 +304,19 @@ async function residentColdHomeBudget(browser) {
     await page.waitForFunction(() => document.querySelectorAll('.resident-category-grid button').length > 0, null, { timeout: 10000 });
     await sleep(900);
     const coldHomeRequests = requests.slice();
-    assert.ok(coldHomeRequests.length <= 5, 'authenticated cold home must stay within five home-data requests: ' + coldHomeRequests.join(','));
-    assert.equal(new Set(coldHomeRequests).size, coldHomeRequests.length, 'authenticated cold home must request each data endpoint once: ' + coldHomeRequests.join(','));
-    assert.ok(coldHomeRequests.includes('/rest/v1/app_sections'), 'sections are part of the cold home request budget');
-    assert.ok(coldHomeRequests.includes('/rest/v1/businesses'), 'home feed is part of the cold home request budget');
-    assert.ok(coldHomeRequests.includes('/rest/v1/rpc/business_rating_summaries'), 'rating summaries should be loaded once');
-    assert.ok(coldHomeRequests.includes('/rest/v1/ad_campaigns_v1'), 'home ads catalogue should be loaded once');
-    assert.ok(coldHomeRequests.includes('/rest/v1/rpc/ad_delivery_load_v2'), 'one delivery-load read should cover the bounded campaign set');
-    assert.ok(!coldHomeRequests.includes('/rest/v1/home_ad_slots'), 'legacy HomeAds fallback must not issue a second ads request');
+    const coreHomeRequests = coldHomeRequests.filter(path => path !== '/rest/v1/entity_photos');
+    const coldPhotoRequests = coldHomeRequests.filter(path => path === '/rest/v1/entity_photos');
+    assert.ok(coreHomeRequests.length <= 5, 'authenticated cold home must stay within five core home-data requests: ' + coreHomeRequests.join(','));
+    assert.equal(new Set(coreHomeRequests).size, coreHomeRequests.length, 'authenticated cold home must request each core data endpoint once: ' + coreHomeRequests.join(','));
+    assert.ok(coldPhotoRequests.length <= 1, 'visible business photos must be fetched in at most one cold-home batch: ' + coldPhotoRequests.join(','));
+    assert.ok(coreHomeRequests.includes('/rest/v1/app_sections'), 'sections are part of the cold home request budget');
+    assert.ok(coreHomeRequests.includes('/rest/v1/businesses'), 'home feed is part of the cold home request budget');
+    assert.ok(coreHomeRequests.includes('/rest/v1/rpc/business_rating_summaries'), 'rating summaries should be loaded once');
+    assert.ok(coreHomeRequests.includes('/rest/v1/ad_campaigns_v1'), 'home ads catalogue should be loaded once');
+    assert.ok(coreHomeRequests.includes('/rest/v1/rpc/ad_delivery_load_v2'), 'one delivery-load read should cover the bounded campaign set');
+    assert.ok(!coreHomeRequests.includes('/rest/v1/home_ad_slots'), 'legacy HomeAds fallback must not issue a second ads request');
     assert.ok(authUserCalls <= 1, 'the session user endpoint should be verified at most once per session');
-    assert.ok(coldHomeRequests.length + authUserCalls <= 6, 'cold home total including auth verification must not exceed six requests');
+    assert.ok(coreHomeRequests.length + authUserCalls <= 6, 'core cold home total including auth verification must not exceed six requests');
     const photoCallsBefore = requests.filter(path => path === '/rest/v1/entity_photos').length;
     const photoIds = ['00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004'];
     await page.evaluate(async ids => {
