@@ -218,6 +218,62 @@ BEGIN
 END
 $function$;
 
+-- Public RPC wrappers do not need SECURITY DEFINER. Keep privilege elevation in
+-- the private implementations, where the session guard is enforced, and expose
+-- only SECURITY INVOKER wrappers to PostgREST.
+GRANT USAGE ON SCHEMA nargis_private, nargis_growth_private TO authenticated;
+GRANT EXECUTE ON FUNCTION nargis_private.reply_business_rating(uuid, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION nargis_private.moderate_business_rating(uuid, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION nargis_growth_private.record_personal_search_interest_v1(text[], text, uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.reply_business_rating(
+  p_business_id uuid,
+  p_reviewer_id uuid,
+  p_reply text
+)
+RETURNS boolean
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+  SELECT nargis_private.reply_business_rating(p_business_id, p_reviewer_id, p_reply)
+$function$;
+
+CREATE OR REPLACE FUNCTION public.moderate_business_rating(
+  p_business_id uuid,
+  p_reviewer_id uuid,
+  p_status text
+)
+RETURNS boolean
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+  SELECT nargis_private.moderate_business_rating(p_business_id, p_reviewer_id, p_status)
+$function$;
+
+CREATE OR REPLACE FUNCTION public.record_personal_search_interest_v1(
+  p_topics text[],
+  p_source_kind text,
+  p_source_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+  SELECT nargis_growth_private.record_personal_search_interest_v1(
+    p_topics, p_source_kind, p_source_id
+  )
+$function$;
+
+REVOKE ALL ON FUNCTION public.reply_business_rating(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.moderate_business_rating(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.record_personal_search_interest_v1(text[], text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reply_business_rating(uuid, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.moderate_business_rating(uuid, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.record_personal_search_interest_v1(text[], text, uuid) TO authenticated;
+
 -- v5_verified_google is an internal authorization helper. Its callers execute
 -- as the function owner; direct authenticated execution is unnecessary.
 REVOKE ALL ON FUNCTION nargis_private.v5_verified_google(uuid)
