@@ -11,6 +11,7 @@ REPEATS=int(os.environ.get("BENCHMARK_REPEATS","5"))
 UID1=str(uuid.UUID(hashlib.md5(b"owner-1").hexdigest()))
 UID2=str(uuid.UUID(hashlib.md5(b"owner-2").hexdigest()))
 ADMIN=str(uuid.UUID(hashlib.md5(b"admin-user").hexdigest()))
+PUBLIC_UID=str(uuid.UUID(hashlib.md5(b"public-user").hexdigest()))
 TARGET=str(uuid.UUID(hashlib.md5(b"biz-10").hexdigest()))
 OTHER_PRIVATE=str(uuid.UUID(hashlib.md5(b"biz-9").hexdigest()))
 OTHER_OWNER_BIZ=str(uuid.UUID(hashlib.md5(b"biz-4018").hexdigest()))
@@ -170,7 +171,7 @@ def main():
    c.execute("SELECT current_setting('server_version')"); report["postgresql"]=c.fetchone()[0]
    if not report["postgresql"].startswith("17."): raise RuntimeError("PostgreSQL 17 required")
    c.execute(SETUP)
-   cases=[("anon","anon",None),("authenticated_public_non_owner","authenticated",UID2),
+   cases=[("anon","anon",None),("authenticated_public_non_owner","authenticated",PUBLIC_UID),
           ("authenticated_requested_owner","authenticated",UID1),("authenticated_other_owner","authenticated",UID2),
           ("admin","authenticated",ADMIN)]
    # Identical SQL text and LIMIT for anon/auth; each resident call signature is distinct.
