@@ -177,3 +177,25 @@ Detailed implementation and limitations:
 
 The migration has not been applied to Supabase. Do not publish the app until it
 is applied to the intended staging backend and deployment verification passes.
+
+
+### Expanded final matrix — nine session/account states
+
+The remediation test was expanded to cover both remaining account-access blockers in
+`is_account_access_allowed`: soft-deleted accounts and `auth_sync_pending` accounts.
+
+Latest verified run: [#49079474604](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49079474604)
+on PostgreSQL 17.12.
+
+- 21 RPC paths × 9 states = 189 matrix checks.
+- First-admin bootstrap across the same 9 states = 9 checks.
+- 198 total checks.
+- Invalid-session/account-state acceptances: **0**.
+- Confirmed unauthorized side effects: **0**.
+- Unexpected valid-session rejections: **0**.
+- Migration applied only in ephemeral PostgreSQL; transaction rollback confirmed.
+- Raw artifact: `nargis-admin-rpc-session-matrix-postgres17` (ID `16660954867`).
+
+The nine states are valid, revoked, expired, missing session claim, mismatched session,
+auth-banned, suspended, soft-deleted, and auth-sync-pending. This expanded run
+supersedes the earlier 7-state/154-check remediation verification.
