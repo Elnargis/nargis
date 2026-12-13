@@ -720,6 +720,12 @@ REVOKE ALL ON FUNCTION nargis_ads_private.record_ad_event_v1(uuid,text,text,uuid
 GRANT USAGE ON SCHEMA nargis_growth_private,nargis_ads_private TO anon;
 GRANT EXECUTE ON FUNCTION nargis_growth_private.record_search_interest_v2(text[],text,uuid),
  nargis_ads_private.record_ad_event_v1(uuid,text,text,uuid) TO anon,authenticated;
+CREATE FUNCTION public.record_search_interest_v2(p_topics text[],p_area text,p_session uuid)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $probe$
+ SELECT nargis_growth_private.record_search_interest_v2(p_topics,p_area,p_session)
+$probe$;
+REVOKE ALL ON FUNCTION public.record_search_interest_v2(text[],text,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.record_search_interest_v2(text[],text,uuid) TO anon,authenticated;
 
 CREATE FUNCTION nargis_growth_private.record_personal_search_interest_v1(p_topics text[],p_source_kind text,p_source_id uuid)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
@@ -1000,7 +1006,7 @@ def main():
 
         # Guest telemetry exceptions must remain callable without JWT sessions.
         anonymous_endpoints=[
-          ("record_search_interest_v2","SELECT nargis_growth_private.record_search_interest_v2(ARRAY['food'],'all',%s)",(SESSION,)),
+          ("record_search_interest_v2","SELECT public.record_search_interest_v2(ARRAY['food'],'all',%s)",(SESSION,)),
           ("record_ad_event_v1","SELECT nargis_ads_private.record_ad_event_v1(%s,'A01','impression',%s)",(TRIAL_CAMPAIGN,SESSION)),
         ]
         for name,sql,args in anonymous_endpoints:
