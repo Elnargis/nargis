@@ -1,18 +1,6 @@
-name: NARGIS PostgreSQL 17 Super Admin RPC Session Guard Audit
+name: NARGIS historical PostgreSQL 17 super-admin bypass reproduction (V1 baseline)
 
 on:
-  push:
-    branches:
-      - work/nargis-performance-optimization-v1
-    paths:
-      - '.github/workflows/nargis-superadmin-session-guard-audit.yml'
-      - 'scripts/benchmark-nargis-superadmin-session-guard-v1.py'
-  pull_request:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/nargis-superadmin-session-guard-audit.yml'
-      - 'scripts/benchmark-nargis-superadmin-session-guard-v1.py'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +8,7 @@ permissions:
 
 jobs:
   superadmin-session-guard:
-    name: Isolated super-admin SECURITY DEFINER session-guard audit
+    name: Historical baseline reproduction (expected pre-fix gap)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -45,7 +33,6 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: work/nargis-performance-optimization-v1
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -61,9 +48,10 @@ jobs:
           import json, os
           from pathlib import Path
           d=json.loads(Path('artifacts/nargis-superadmin-session-guard-v1.json').read_text())
-          rows=['## Super-admin RPC session-guard audit','',
+          rows=['## Historical V1 baseline reproduction (expected pre-fix gap)','',
                 f"- PostgreSQL: **{d['postgresql']}**",
-                f"- Security gap detected: **{d['security_gap_found']}**",
+                f"- Historical baseline gap reproduced: **{d['security_gap_found']}**",
+                '- This workflow intentionally runs the pre-remediation fixture. Post-fix verification is the V2 session matrix.',
                 '', '| Check | Observed | Expected |','|---|---|---|']
           for x in d['checks']:
             observed=x.get('accepted',x.get('rows_affected',x.get('is_account_access_allowed',x.get('admin_paused'))))

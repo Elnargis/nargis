@@ -3,7 +3,7 @@
 > **Superseded by the comprehensive V2 audit:** [NARGIS-ADMIN-RPC-SESSION-MATRIX-V2.md](NARGIS-ADMIN-RPC-SESSION-MATRIX-V2.md). V1 remains the historical focused reproduction of the first two public-wrapper bypasses; V2 expands the inventory and tests 21 RPC paths plus the first-admin bootstrap across seven session/account states.
 
 **Branch:** `work/nargis-performance-optimization-v1`  
-**PR:** [#14](https://github.com/abdelrahmanalaaegy/nargis/pull/14) — open, draft, unmerged  
+**PR:** [#14](https://github.com/abdelrahmanalaaegy/nargis/pull/14) — merged into the temporary integration branch. This V1 script remains a historical pre-remediation reproduction; it is not the post-fix gate.  
 **Verified source commit:** `203b4a5ff111886c69c7b19982e6fb2d6d896328`  
 **PostgreSQL run:** [GitHub Actions #49068571278](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068571278) — workflow success  
 **Artifact:** `nargis-superadmin-session-guard-postgres17`, ID `16656583587`  
@@ -29,7 +29,7 @@ The public wrapper is granted to `authenticated`; it forwards to the private SEC
 | Public `set_admin_role_v1` after session revocation | **Accepted** | Rejected |
 | Target user added to `admin_members` | **true** | false |
 
-The detector reports `security_gap_found: true`. Transaction rollback completed. The test used only synthetic identities/businesses on an ephemeral PostgreSQL 17.12 service; Supabase and production were not used.
+The detector reports `security_gap_found: true` by design because this V1 fixture intentionally reproduces the pre-remediation state. The candidate-branch rerun [#49085167530](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085167530) also reproduced that historical gap; it did not apply V1/V2. Do not interpret it as a current staging vulnerability. Post-fix verification is the V2 49-path session matrix [#49085092130](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085092130), which passed 441 session-state cases plus bootstrap/allowlist/catalog assertions. Transaction rollback completed. The test used only synthetic identities/businesses on an ephemeral PostgreSQL 17.12 service; Supabase and production were not used.
 
 ## Source paths reviewed
 
@@ -68,3 +68,6 @@ The list is an initial inventory from the reviewed migration definitions, not pr
 - Workflow: `.github/workflows/nargis-superadmin-session-guard-audit.yml`
 - Run: [#49068571278](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068571278)
 - Artifact: `nargis-superadmin-session-guard-postgres17` (`16656583587`)
+
+
+**Workflow status:** `.github/workflows/nargis-superadmin-session-guard-audit.yml` is now manual-only (`workflow_dispatch`) and labelled as a historical baseline reproduction. The V2 matrix is the automated post-remediation gate.

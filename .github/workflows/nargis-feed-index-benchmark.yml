@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - work/nargis-performance-optimization-v1
+      - integration/nargis-final-hardening-v1
+      - integration/nargis-final-release-candidate-v1
+      - work/nargis-performance-repair-v1
     paths:
       - '.github/workflows/nargis-feed-index-benchmark.yml'
       - 'scripts/benchmark-nargis-feed-indexes.py'
@@ -38,7 +41,6 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: work/nargis-performance-optimization-v1
 
       - name: Set up Python
         uses: actions/setup-python@v5

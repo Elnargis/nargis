@@ -105,3 +105,22 @@ Recommendation: retain the current policy, preserve the candidate as a benchmark
 - Raw artifact: `nargis-rls-policy-delegation-adversarial-postgres17` (`16655548928`)
 
 The raw artifact retains all ordered IDs, per-principal visibility checks, EXPLAIN plan-node loops/rows-removed/buffer data, and warm-median summaries.
+
+
+## 2026-12-13 release-candidate rerun
+
+- Run: [#49085141614](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085141614)
+- PostgreSQL 17.12; 10 strategies; 49 result contexts; 784 adversarial tenant checks; transaction rollback confirmed.
+- All ordered result IDs were identical and all 784 tenant checks matched expectations.
+
+| Principal | Current direct correlated joins | Candidate delegate-to-businesses RLS | Change |
+|---|---:|---:|---:|
+| anon | 25.641 ms | 28.618 ms | 11.6% slower |
+| authenticated public non-owner | 92.087 ms | 83.714 ms | 9.1% faster |
+| authenticated owner 1 | 94.178 ms | 85.544 ms | 9.2% faster |
+| authenticated owner 2 | 92.778 ms | 82.863 ms | 10.7% faster |
+| authenticated admin | 97.145 ms | 82.249 ms | 15.3% faster |
+
+Authenticated shared-buffer work also fell by approximately 26.5%–33.8%; anon buffers were effectively unchanged. The anon path regressed slightly.
+
+**Decision remains: benchmark-only; do not change the live policy.** The experiment covers SELECT visibility and ordered result equivalence in a synthetic fixture. It does not certify every live policy, write path, trigger, grant, or JWT/session edge. The separate write-path equivalence run [#49085153606](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085153606) passed 8/8 read contexts and 9/9 write outcomes, but that still does not replace a complete live dependency review.
