@@ -1,9 +1,10 @@
 name: NARGIS Progressive App Shell
 on:
   push:
-    branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2, work/nargis-resident-hardening-v1, integration/nargis-quality-v1]
+    branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2, work/nargis-resident-hardening-v1, integration/nargis-quality-v1, integration/nargis-final-hardening-v1, integration/nargis-guest-ads-final-v1, integration/nargis-final-release-candidate-v1, work/nargis-performance-repair-v1]
     paths:
       - '.github/workflows/progressive-app-shell.yml'
+      - 'docs/**'
       - 'src/**'
       - 'index.html'
       - 'business.html'
@@ -16,10 +17,12 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'vite.config.js'
+  workflow_dispatch:
   pull_request:
-    branches: [work/nargis-performance-repair-v1, work/nargis-performance-fix-v2, main]
+    branches: [work/nargis-performance-repair-v1, work/nargis-performance-fix-v2, integration/nargis-final-hardening-v1, main]
     paths:
       - '.github/workflows/progressive-app-shell.yml'
+      - 'docs/**'
       - 'src/**'
       - 'index.html'
       - 'business.html'
@@ -36,7 +39,7 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -46,12 +49,19 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Build against isolated staging-shaped configuration (no credentials)
+      - name: Build main baseline and performance branch with isolated configuration
         env:
           NARGIS_PHONE_STAGING: '1'
           NARGIS_PHONE_STAGING_URL: https://tvjghotcgsdzafnkeudn.supabase.co
           NARGIS_PHONE_STAGING_KEY: sb_publishable_CI_ONLY_NOT_A_REAL_KEY_000000
-        run: npm run build
+        run: |
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git worktree add /tmp/nargis-main-baseline refs/remotes/origin/main
+          ln -s "$GITHUB_WORKSPACE/node_modules" /tmp/nargis-main-baseline/node_modules
+          npm --prefix /tmp/nargis-main-baseline run build
+          mv /tmp/nargis-main-baseline/dist /tmp/nargis-main-dist
+          git worktree remove --force /tmp/nargis-main-baseline
+          npm run build
       - run: npm test
       - name: Install isolated browser test runner
         run: npm install --no-save --package-lock=false playwright
@@ -59,7 +69,14 @@ jobs:
         run: npx playwright install chromium
       - name: Measure shell and legacy readiness in Chromium for all roles
         run: node tests/browser/progressive-app-shell.browser.cjs
+      - name: Verify resident/business data loading, guest smart ads, and browser cache isolation
+        run: node tests/browser/data-loading.browser.cjs
       - name: Verify resident data recovery and business startup in Chromium
         run: node tests/browser/data-loading.browser.cjs
       - name: Profile role CSS usage and admin data startup in Chromium
         run: node tests/browser/role-performance.browser.cjs
+      - name: Compare main vs. performance branch under 4G and 4x CPU
+        run: node tests/browser/performance-comparison.browser.cjs /tmp/nargis-main-dist dist
+      - name: Publish before-after measurements in the job summary
+        if: always() && hashFiles('nargis-performance-comparison.json') != ''
+        run: cat nargis-performance-comparison.json >> "$GITHUB_STEP_SUMMARY"

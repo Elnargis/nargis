@@ -27,6 +27,7 @@ async function inspectRole(browser, role, path) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
   const requested = [];
   page.on('request', request => requested.push(new URL(request.url()).pathname));

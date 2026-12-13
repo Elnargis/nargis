@@ -1,0 +1,70 @@
+name: NARGIS historical PostgreSQL 17 super-admin bypass reproduction (V1 baseline)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  superadmin-session-guard:
+    name: Historical baseline reproduction (expected pre-fix gap)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nargis_benchmark
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_benchmark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nargis_benchmark
+      BENCHMARK_OUTPUT: artifacts/nargis-superadmin-session-guard-v1.json
+    steps:
+      - name: Checkout isolated benchmark source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned PostgreSQL client
+        run: python -m pip install --disable-pip-version-check 'psycopg[binary]==3.2.3'
+      - name: Run isolated session-guard audit
+        run: python scripts/benchmark-nargis-superadmin-session-guard-v1.py
+      - name: Publish audit summary
+        if: always() && hashFiles('artifacts/nargis-superadmin-session-guard-v1.json') != ''
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=json.loads(Path('artifacts/nargis-superadmin-session-guard-v1.json').read_text())
+          rows=['## Historical V1 baseline reproduction (expected pre-fix gap)','',
+                f"- PostgreSQL: **{d['postgresql']}**",
+                f"- Historical baseline gap reproduced: **{d['security_gap_found']}**",
+                '- This workflow intentionally runs the pre-remediation fixture. Post-fix verification is the V2 session matrix.',
+                '', '| Check | Observed | Expected |','|---|---|---|']
+          for x in d['checks']:
+            observed=x.get('accepted',x.get('rows_affected',x.get('is_account_access_allowed',x.get('admin_paused'))))
+            expected=x.get('expected',x.get('expected_rows_affected'))
+            rows.append(f"| {x['case']} | {observed} | {expected} |")
+          rows += ['', 'Synthetic-only, transaction rolled back; no Supabase/production or app migration changes.']
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write('\n'.join(rows)+'\n')
+          PY
+      - name: Upload raw audit result
+        if: always() && hashFiles('artifacts/nargis-superadmin-session-guard-v1.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nargis-superadmin-session-guard-postgres17
+          path: artifacts/nargis-superadmin-session-guard-v1.json
+          if-no-files-found: error
+          retention-days: 30

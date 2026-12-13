@@ -382,10 +382,12 @@ window.nargisSmartAdList=async function(placements){
  // Fetch the complete bounded catalogue in one request so the client ranking remains unchanged.
  const batch=await api.rest('ad_campaigns_v1',{select,placements:'ov.{'+ids.join(',')+'}',enabled:'eq.true',approval_status:'eq.approved',payment_status:'eq.confirmed',starts_at:'lte.'+now,ends_at:'gt.'+now,order:'id.asc',limit:'1000',offset:'0'});
  if(!Array.isArray(batch))throw Error('تعذر تحميل الإعلانات');
+ if(batch.length>=1000)throw Error('كتالوج الإعلانات تجاوز حد التحميل');
  const loads=new Map();
  try{
   for(let start=0;start<batch.length;start+=100){
-   const chunk=batch.slice(start,start+100),values=await api.rpc('ad_delivery_load_v2',{p_ids:'{'+chunk.map(x=>x.id).join(',')+'}'});
+   // Use the REST GET path: api.rpc sends POST and rejects guest sessions.
+   const chunk=batch.slice(start,start+100),values=await api.rest('rpc/ad_delivery_load_v2',{p_ids:'{'+chunk.map(x=>x.id).join(',')+'}'});
    for(const x of Array.isArray(values)?values:[]){if(!loads.has(x.campaign_id))loads.set(x.campaign_id,{});loads.get(x.campaign_id)[x.placement_id]=Math.max(0,Number(x.load_bucket)||0);}
   }
  }catch{}

@@ -1,0 +1,95 @@
+name: NARGIS PostgreSQL 17 Global Offers Join-Order Benchmark
+
+on:
+  push:
+    branches:
+      - work/nargis-performance-optimization-v1
+      - integration/nargis-final-hardening-v1
+      - integration/nargis-final-release-candidate-v1
+      - work/nargis-performance-repair-v1
+    paths:
+      - '.github/workflows/nargis-global-offers-join-order-benchmark.yml'
+      - 'scripts/benchmark-nargis-global-offers-join-order-v1.py'
+      - 'scripts/benchmark-nargis-authenticated-rls-v2.py'
+  pull_request:
+    branches:
+      - integration/nargis-final-hardening-v1
+      - integration/nargis-final-release-candidate-v1
+      - work/nargis-performance-repair-v1
+    paths:
+      - '.github/workflows/nargis-global-offers-join-order-benchmark.yml'
+      - 'scripts/benchmark-nargis-global-offers-join-order-v1.py'
+      - 'scripts/benchmark-nargis-authenticated-rls-v2.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  global-offers-join-order:
+    name: Businesses-first vs offers-first under exact role RLS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nargis_benchmark
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_benchmark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nargis_benchmark
+      BENCHMARK_OUTPUT: artifacts/nargis-global-offers-join-order-v1.json
+      BENCHMARK_REPEATS: '5'
+    steps:
+      - name: Checkout isolated benchmark source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned PostgreSQL client
+        run: python -m pip install --disable-pip-version-check 'psycopg[binary]==3.2.3'
+      - name: Run paired global-offers plans on ephemeral PostgreSQL 17
+        run: python scripts/benchmark-nargis-global-offers-join-order-v1.py
+      - name: Publish concise benchmark summary
+        if: always() && hashFiles('artifacts/nargis-global-offers-join-order-v1.json') != ''
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=json.loads(Path('artifacts/nargis-global-offers-join-order-v1.json').read_text())
+          rows=['## Global offers join-order benchmark','',
+                f"- PostgreSQL **{d['postgresql']}**; synthetic fixture: **{d['fixture']}**",
+                f"- Search tokens: **{d['search']}**; area/category **{d['area_id']}/{d['category_id']}**; ORDER BY created_at DESC, id ASC; LIMIT 25",
+                f"- Plan samples: **{sum(len(x['samples']) for x in d['strategies'])}**; principal contexts: **{len(d['equivalence'])}**",
+                f"- Result equivalence: **{all(x['ordered_ids_identical'] for x in d['equivalence'])}**; rollback: **{d['safety']['rollback']}**",'',
+                '| Principal | Strategy | Warm median ms | Shared buffers | Temp blocks | Rows |',
+                '|---|---|---:|---:|---:|---:|']
+          for x in d['strategies']:
+            rows.append(f"| {x['principal']} | {x['strategy']} | {x['warm_median_ms']} | {x['warm_median_shared_buffers']} | {x['warm_median_temp_blocks']} | {x['rows_returned']} |")
+          rows += ['', '### Ordered result equivalence','',
+                   '| Principal | Baseline rows | Candidate rows | Ordered IDs identical |',
+                   '|---|---:|---:|---|']
+          for x in d['equivalence']:
+            rows.append(f"| {x['principal']} | {x['baseline_rows']} | {x['candidate_rows']} | {x['ordered_ids_identical']} |")
+          rows += ['', 'Raw artifact retains EXPLAIN ANALYZE BUFFERS node rows, loops, rows removed, sort and temp I/O details.']
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('\\n'.join(rows)+'\\n')
+          PY
+      - name: Upload raw EXPLAIN plans and paired measurements
+        if: always() && hashFiles('artifacts/nargis-global-offers-join-order-v1.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nargis-global-offers-join-order-postgres17
+          path: artifacts/nargis-global-offers-join-order-v1.json
+          if-no-files-found: error
+          retention-days: 30
