@@ -319,7 +319,7 @@ RETURNS TABLE(user_id uuid,state text) LANGUAGE sql STABLE SECURITY INVOKER SET 
 
 
 CREATE FUNCTION nargis_growth_private.notice_permissions_read_v2()
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE send_allowed boolean; manage_allowed boolean; members jsonb:='[]';
 BEGIN
  IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=auth.uid()) THEN
@@ -331,9 +331,9 @@ BEGIN
   INTO members FROM public.admin_members a LEFT JOIN nargis_growth_private.notification_permissions_v2 n ON n.user_id=a.user_id;
  END IF;
  RETURN jsonb_build_object('can_send',coalesce(send_allowed,false),'can_manage',coalesce(manage_allowed,false),'members',members);
-END $;
+END $$;
 CREATE FUNCTION public.notice_permissions_read_v2()
-RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT nargis_growth_private.notice_permissions_read_v2() $;
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_growth_private.notice_permissions_read_v2() $$;
 
 CREATE FUNCTION nargis_growth_private.notice_permission_set_v2(p_user uuid,p_send boolean)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
