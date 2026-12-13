@@ -372,11 +372,11 @@ INSERT INTO nargis_growth_private.push_subscriptions_v1 VALUES('51000000-0000-00
 CREATE FUNCTION nargis_growth_private.notice_can_send_v2()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=auth.uid() AND can_send)
-$;
+$$;
 CREATE FUNCTION nargis_growth_private.audience_v2(p_audience text,p_area text,p_category text,p_purpose text)
 RETURNS TABLE(recipient_id uuid,app_role text) LANGUAGE sql STABLE AS $$
  SELECT '51000000-0000-0000-0000-000000000009'::uuid,'resident'::text
-$;
+$$;
 CREATE FUNCTION nargis_growth_private.broadcast_v2(
  p_audience text,p_area text,p_category text,p_title text,p_body text,p_sound boolean,p_destination text,
  p_send_at timestamptz,p_preview boolean,p_purpose text,p_image_path text)
@@ -399,7 +399,7 @@ CREATE FUNCTION public.smart_broadcast_v2(
  p_preview boolean DEFAULT true,p_purpose text DEFAULT 'general',p_image_path text DEFAULT NULL)
 RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
  SELECT nargis_growth_private.broadcast_v2(p_audience,p_area,p_category,p_title,p_body,p_sound,p_destination,p_send_at,p_preview,p_purpose,p_image_path)
-$;
+$$;
 
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
