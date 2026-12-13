@@ -1,13 +1,12 @@
 # NARGIS Admin RPC Active-Session Security Audit — V2
 
-**Branch:** work/nargis-performance-optimization-v1  
-**PR:** #14 — open, draft, unmerged  
-**Tested source commit:** 514881a05ba3f089fa15b49dc8c98abfc0540dd2  
-**PostgreSQL run:** [GitHub Actions #49075689831](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49075689831) — success  
-**Artifact:** nargis-admin-rpc-session-matrix-postgres17, ID 16660460571  
+**Current candidate branch:** `integration/nargis-final-release-candidate-v1`  
+**Integration PRs:** #14, #15, #16, and #17 merged into the temporary integration branch only; `main` and the deployment branch remain unchanged.  
+**Current PostgreSQL run:** [GitHub Actions #49085092130](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085092130) — success  
+**Current artifact:** `nargis-admin-rpc-session-matrix-postgres17`, ID `16663354797`  
 **Engine:** PostgreSQL 17.12
 
-## Executive result
+## Historical initial finding (pre-remediation, 21-path / 7-state matrix)
 
 The isolated database-role harness executed 21 authenticated admin/business RPC paths across seven account/session states (147 checks), plus all seven states against the first-admin bootstrap function (7 more checks): 154 total attempts.
 
@@ -146,7 +145,7 @@ Do not promote the RLS delegation candidate or deploy any policy optimization un
 7. Keep v5_is_super_admin() as a role/identity predicate if it is used by triggers. Enforce session validity at each authenticated RPC boundary rather than blindly adding session assumptions to trigger helpers.
 8. Re-run the full matrix and direct-table RLS controls after a remediation migration is proposed. Test service-role auth-sync flows separately so user-session checks do not break trusted server-side completion paths.
 
-No remediation migration is included in this PR update. This report is evidence and a proposal only; it does not authorize changes to application policies.
+The remediation described above was subsequently implemented in V1/V2, applied to the dedicated staging project only, and verified by the complete matrix below. No application RLS policy change was made.
 
 ## Reproduction artifacts
 
@@ -179,7 +178,7 @@ The migration has not been applied to Supabase. Do not publish the app until it
 is applied to the intended staging backend and deployment verification passes.
 
 
-### Expanded final matrix — nine session/account states
+### Historical expanded 21-path matrix — superseded by the complete 49-path inventory
 
 The remediation test was expanded to cover both remaining account-access blockers in
 `is_account_access_allowed`: soft-deleted accounts and `auth_sync_pending` accounts.
@@ -199,3 +198,31 @@ on PostgreSQL 17.12.
 The nine states are valid, revoked, expired, missing session claim, mismatched session,
 auth-banned, suspended, soft-deleted, and auth-sync-pending. This expanded run
 supersedes the earlier 7-state/154-check remediation verification.
+
+
+## Current post-remediation verification — complete inventory
+
+Latest run: [#49085092130](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085092130), PostgreSQL 17.12, exact release-candidate checkout.
+
+- **49 authenticated RPC paths × 9 session/account states = 441 checks.**
+- First-admin bootstrap across the same 9 states: **9 checks**.
+- Anonymous/public-read allowlist: **6 checks**.
+- Authenticated no-session safe-read allowlist: **1 check**.
+- Catalog privilege/SECURITY INVOKER assertions: **7 checks**.
+- Invalid-session/account-state acceptances: **0**.
+- Unexpected valid-session rejections: **0**.
+- Unauthorized side effects: **0**.
+- Anonymous allowlist failures: **0**.
+- Safe-read allowlist failures: **0**.
+- Catalog assertion failures: **0**.
+- Migration application in this workflow: ephemeral PostgreSQL only; rollback confirmed.
+
+The nine states are valid active session, revoked, expired, missing session claim, mismatched session, auth-banned, suspended, soft-deleted, and auth-sync-pending.
+
+The matrix applies the repository migrations:
+- `20261213075449_nargis_authenticated_definer_session_guard_v1.sql`
+- `20261213075457_nargis_complete_authenticated_definer_session_guard_v2.sql`
+
+Those exact versions are also recorded in the dedicated staging project's migration ledger. Staging application and live catalog/smoke-test evidence are documented in `docs/NARGIS-AUTHENTICATED-SECURITY-DEFINER-INVENTORY-V1.md`.
+
+The V1 super-admin bypass script remains a historical pre-remediation reproduction and is manual-only. Its expected `security_gap_found: true` output is not the current post-fix gate; this 49-path V2 matrix is.
