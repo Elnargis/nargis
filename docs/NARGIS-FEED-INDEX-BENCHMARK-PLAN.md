@@ -103,3 +103,49 @@ If the planner still chooses sequential scans at small cardinalities, that is no
 **No synthetic data has been created, and no database object or setting has been modified in this step.**
 
 The next step requires approval to run the temporary-table benchmark inside one transaction on `nargis-phone-staging`, ending with `ROLLBACK`. If preferred, the same harness can run against an ephemeral PostgreSQL 17 instance in GitHub Actions instead, with no Supabase database writes at all.
+
+
+## 8. Completed isolated PostgreSQL 17 benchmark (2026-12-13)
+
+**Execution:** GitHub Actions run [#49050582194](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49050582194)  
+**Artifact:** `nargis-feed-index-benchmark-postgres17` (raw JSON with all 90 EXPLAIN plans; retained by Actions for 30 days)  
+**PostgreSQL:** 17.12  
+**Result:** successful; transaction rollback confirmed.
+
+The run created only temporary tables in the ephemeral Actions PostgreSQL service. It inserted 5,000 synthetic businesses, 50,000 synthetic catalog items, and 20,000 synthetic offers. Each of the 9 table/cohort combinations was executed five times before and after adding the composite indexes. The reported warm median is the median of repetitions 2–5; all individual JSON plans are in the artifact. Buffer counts use the root plan totals and include local buffers because PostgreSQL temporary relations are local-buffer backed.
+
+### Warm median execution comparison
+
+| Feed | Cohort | Matching rows | Single-column baseline (ms) | Composite index (ms) | Baseline buffers | Composite buffers | Planner behavior with composite |
+|---|---|---:|---:|---:|---:|---:|---|
+| businesses | High | 4,000 | 0.731 | 0.023 | 42 | 23 | Composite index scan; sort eliminated |
+| businesses | Median | 20 | 0.026 | 0.028 | 11 | 11 | Composite index selected; small sort remains |
+| businesses | Small | 20 | 0.026 | 0.027 | 11 | 12 | Composite index selected; small sort remains |
+| catalog_items | High | 1,250 | 0.245 | 0.021 | 14 | 4 | Composite index scan; sort eliminated |
+| catalog_items | Median | 50 | 0.029 | 0.029 | 3 | 3 | Planner retained the single-column index and top-N sort |
+| catalog_items | Small | 2 | 0.017 | 0.017 | 4 | 4 | Planner retained the single-column index and sort |
+| offers | High | 400 | 0.110 | 0.019 | 6 | 3 | Composite index scan; sort eliminated |
+| offers | Median | 27 | 0.035 | 0.036 | 29 | 29 | Composite index bitmap scan plus sort; no measured gain |
+| offers | Small | 1 | 0.015 | 0.015 | 3 | 3 | No measurable latency or buffer gain |
+
+**Interpretation:** the composite indexes show a strong directional benefit for the high-cardinality feeds: execution time fell by approximately 97% for businesses, 91% for catalog items, and 83% for offers in this synthetic local run, with the ordered-feed sort removed. At median/small cardinalities, execution times are effectively unchanged and the planner often retains the old single-column index or uses a bitmap scan plus sort. Those sub-millisecond differences are within noise and should not be treated as application-level latency promises.
+
+### Temporary relation and index footprint
+
+| Relation | Temp table size | Existing single-column index | Composite index |
+|---|---:|---:|---:|
+| businesses | 336 KiB | 56 KiB | 304 KiB |
+| catalog_items | 3.26 MiB | 776 KiB | 2.84 MiB |
+| offers | 1.30 MiB | 344 KiB | 1.13 MiB |
+
+The composite indexes add storage and write-maintenance overhead. This benchmark does not justify dropping the existing single-column FK indexes; they remain in place.
+
+### Scope and limitations
+
+- Queries use the exact indexed equality filter and `ORDER BY created_at DESC, id DESC LIMIT 24` shape, but select only the indexed key columns (`id`, owner/business key, `created_at`). This is an index-shape microbenchmark, not a full application endpoint benchmark; wider production projections may add heap reads.
+- The temporary tables reproduce the indexed column types, primary keys, and single-column baseline indexes, but not every table column, FK, trigger, or RLS policy.
+- No authenticated RLS execution, Supabase network latency, concurrent workload, Cloudflare path, or production traffic was measured.
+- The test ran on a local ephemeral PostgreSQL service with warm repetitions; absolute times are not transferable to Supabase staging or production.
+- No Supabase connection was configured, no Supabase or production object/data was changed, and the benchmark transaction ended with `ROLLBACK`.
+
+**Decision:** keep all three composite indexes and all existing single-column indexes for now. The synthetic evidence supports the composite indexes for large ordered feeds, but a final redundancy decision requires exact full-column app query verification and representative authenticated workload evidence. Do not remove the baseline indexes from this result alone.
