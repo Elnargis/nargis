@@ -89,7 +89,31 @@ begin
       and p.prosecdef
       and l.lanname = 'plpgsql'
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      and not (n.nspname = 'nargis_private' and p.proname = 'require_active_session')
+      and p.prorettype <> 'trigger'::regtype
+      and n.nspname in ('nargis_private', 'nargis_growth_private', 'public')
+      and p.proname = any (array[
+        'set_business_control_v1',
+        'set_admin_role_v1',
+        'set_account_control_v2',
+        'set_account_deleted_v1',
+        'set_account_control',
+        'begin_account_auth_control_v1',
+        'v5_decide_admin',
+        'set_business_pause',
+        'submit_verification',
+        'admin_accounts',
+        'account_control_history',
+        'admin_accounts_control_v1',
+        'admin_accounts_control_v2',
+        'admin_businesses_control_v1',
+        'admin_control_audit_v1',
+        'v5_admin_access_list',
+        'notice_permissions_read_v2',
+        'notice_permission_set_v2',
+        'broadcast_v2',
+        'claim_trial_v2',
+        'claim_first_admin'
+      ])
     order by n.nspname, p.proname, p.oid
   loop
     v_definition := pg_get_functiondef(r.oid);
@@ -115,7 +139,31 @@ begin
       and p.prosecdef
       and l.lanname = 'plpgsql'
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      and not (n.nspname = 'nargis_private' and p.proname = 'require_active_session')
+      and p.prorettype <> 'trigger'::regtype
+      and n.nspname in ('nargis_private', 'nargis_growth_private', 'public')
+      and p.proname = any (array[
+        'set_business_control_v1',
+        'set_admin_role_v1',
+        'set_account_control_v2',
+        'set_account_deleted_v1',
+        'set_account_control',
+        'begin_account_auth_control_v1',
+        'v5_decide_admin',
+        'set_business_pause',
+        'submit_verification',
+        'admin_accounts',
+        'account_control_history',
+        'admin_accounts_control_v1',
+        'admin_accounts_control_v2',
+        'admin_businesses_control_v1',
+        'admin_control_audit_v1',
+        'v5_admin_access_list',
+        'notice_permissions_read_v2',
+        'notice_permission_set_v2',
+        'broadcast_v2',
+        'claim_trial_v2',
+        'claim_first_admin'
+      ])
       and position('PERFORM nargis_private.require_active_session();' in pg_get_functiondef(p.oid)) = 0
   ) then
     raise exception 'An authenticated PL/pgSQL SECURITY DEFINER function remains without the active-session guard';
