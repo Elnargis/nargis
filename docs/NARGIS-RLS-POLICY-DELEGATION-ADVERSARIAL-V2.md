@@ -62,7 +62,7 @@ The missing-JWT and changed-foreign-JWT principals were exercised in every scena
 
 ## Validation results
 
-<badge color="success">All adversarial checks passed</badge>
+**Result: all adversarial checks passed.**
 
 - PostgreSQL: **17.12**.
 - **49** scenario/principal result contexts were compared between policy shapes.
