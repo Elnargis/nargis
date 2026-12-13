@@ -120,3 +120,36 @@ The PostgreSQL 17 harness was expanded to apply V1 and V2 in an ephemeral databa
 - PR #14 remains blocked on the expanded security inventory and tests above.
 - PR #6 changes the guest smart-ad request path and overlaps two test files with PR #14; it must be integrated and tested after the security candidate is ready.
 - The configured Cloudflare production branch remains unchanged. No Pages deployment was triggered by this audit.
+
+
+## 10. Staging application and post-migration verification (2026-12-13)
+
+Applied to the dedicated staging project `nargis-phone-staging` (PostgreSQL 17.12, project ref `tvjghotcgsdzafnkeudn`), not production:
+
+- `20261213075449_nargis_authenticated_definer_session_guard_v1`
+- `20261213075457_nargis_complete_authenticated_definer_session_guard_v2`
+
+The Supabase migration ledger confirms both versions. Repository migration filenames were aligned to those exact applied versions so a later `supabase db push` does not try to replay them under the earlier proposed timestamps.
+
+Post-migration catalog verification:
+- 49 authenticated-executable PL/pgSQL SECURITY DEFINER functions found; 47 contain the active-session guard.
+- The only two unguarded PL/pgSQL exceptions are the intentional anonymous telemetry endpoints `record_search_interest_v2` and `record_ad_event_v1`; both retain their anon EXECUTE grants.
+- No unexpected unguarded authenticated SQL SECURITY DEFINER function remains outside the explicit safe/delegating allowlist.
+- The three public rating/interest wrappers are SECURITY INVOKER.
+- Direct authenticated EXECUTE on `nargis_private.v5_verified_google(uuid)` is revoked.
+- `nargis_private.require_active_session()` exists.
+
+The 49-path × 9-state PostgreSQL 17 matrix passed in CI run [#49083242428](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49083242428), with 441 authenticated cases, zero invalid-session acceptances, zero unexpected valid-session rejections, zero unauthorized side effects, nine first-admin cases, six anonymous/public-read checks, one authenticated safe-read check, and the catalog assertions above.
+
+### Remaining Supabase advisor findings
+
+The advisor still reports findings; these must not be described as zero:
+
+- **4 authenticated SECURITY DEFINER warnings:** `admin_set_app_section_visibility`, `business_rating_public_comments`, `get_business_directory_sections`, and `save_business_directory_sections`. The three admin/section RPCs remain SECURITY DEFINER because they access protected tables and are now guarded internally. `business_rating_public_comments` is an intentional public read limited to approved comments. The advisor is generic and does not prove these are exploitable; the session matrix and catalog checks are the relevant evidence.
+- **1 anon SECURITY DEFINER warning:** the same approved-public-comments RPC. It is intentionally callable without signing in and returns only approved public comments.
+- **Leaked password protection remains disabled** in Supabase Auth. This is a separate Auth configuration setting and was not changed by the SQL migrations.
+- **24 RLS-enabled tables have no policies** in private application schemas. No broad policies were added to silence this warning; access remains constrained by grants and guarded RPCs.
+- **76 unused-index notices** remain informational. The staging dataset is very small and index usage counters are not sufficient evidence to drop indexes. No index was removed.
+- **Health advisor:** no findings.
+
+No production Supabase project, production Pages settings, or deployment branch was changed in this step.
