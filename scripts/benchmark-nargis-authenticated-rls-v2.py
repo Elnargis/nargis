@@ -80,9 +80,14 @@ CREATE INDEX businesses_directory_owner_idx ON business_directory_sections(busin
 CREATE INDEX business_directory_section_idx ON business_directory_sections(section_id,business_id);
 
 ALTER TABLE businesses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_sections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE business_directory_sections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE catalog_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE offers ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY app_sections_anon_read ON app_sections FOR SELECT TO anon USING(is_enabled);
+CREATE POLICY app_sections_authenticated_read ON app_sections FOR SELECT TO authenticated
+ USING(is_enabled OR EXISTS(SELECT 1 FROM admin_members a WHERE a.user_id=(SELECT auth.uid())));
 
 CREATE POLICY bds_anon ON business_directory_sections FOR SELECT TO anon
  USING (EXISTS(SELECT 1 FROM app_sections s WHERE s.id=business_directory_sections.section_id AND s.is_enabled));
