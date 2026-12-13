@@ -29,7 +29,7 @@ test('approved shop photos are loaded in small batches and cached',()=>{
  const reference=read('reference-ui.js');
  const backend=read('backend.js');
  const main=read('src/main.jsx');
- assert.match(reference,/approvedBusinessPhotoQueue\.keys\(\)\)\.slice\(0,8\)/);
+ assert.match(reference,/approvedBusinessPhotoQueue\.keys\(\)\]\.slice\(0,8\)/);
  assert.match(backend,/resource==='entity_photos'.*return 300000/);
  assert.match(main,/rootMargin:'64px'/);
  assert.match(main,/fetchPriority=\{index<3\?'high':'low'\}/);
