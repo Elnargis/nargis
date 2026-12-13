@@ -38,6 +38,10 @@ CREATE TABLE nargis_private.account_controls(
 CREATE TABLE nargis_private.owner_invitation(
  singleton boolean PRIMARY KEY,claimed_by uuid,claimed_at timestamptz,email text NOT NULL
 );
+CREATE TABLE nargis_private.admin_access_requests_v5(
+ user_id uuid PRIMARY KEY,state text NOT NULL,requested_at timestamptz,decided_at timestamptz,
+ decided_by uuid,reason text,revision bigint NOT NULL DEFAULT 1
+);
 CREATE TABLE nargis_private.admin_control_audit(
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id uuid,target_type text,target_id uuid,
  action text,reason text,before_state jsonb,after_state jsonb,created_at timestamptz DEFAULT now()
@@ -50,8 +54,12 @@ CREATE TABLE public.businesses(
  admin_deleted_previous_admin_paused boolean,admin_deleted_previous_admin_paused_until timestamptz,
  paused boolean NOT NULL DEFAULT false,review_reason text,name text NOT NULL
 );
-INSERT INTO auth.users VALUES ('51000000-0000-0000-0000-000000000001','abdelrahmanalaaegy@gmail.com',now(),NULL);
-INSERT INTO auth.identities VALUES ('51000000-0000-0000-0000-000000000001','google');
+INSERT INTO auth.users VALUES
+ ('51000000-0000-0000-0000-000000000001','abdelrahmanalaaegy@gmail.com',now(),NULL),
+ ('51000000-0000-0000-0000-000000000009','target-admin@example.test',now(),NULL);
+INSERT INTO auth.identities VALUES
+ ('51000000-0000-0000-0000-000000000001','google'),
+ ('51000000-0000-0000-0000-000000000009','google');
 INSERT INTO auth.sessions VALUES ('52000000-0000-0000-0000-000000000001','51000000-0000-0000-0000-000000000001',NULL);
 INSERT INTO public.admin_members VALUES ('51000000-0000-0000-0000-000000000001');
 INSERT INTO nargis_private.owner_invitation VALUES (true,'51000000-0000-0000-0000-000000000001',now(),'abdelrahmanalaaegy@gmail.com');
@@ -88,6 +96,54 @@ $$;
 REVOKE ALL ON FUNCTION nargis_private.v5_verified_google(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION nargis_private.v5_verified_google(uuid) TO authenticated;
 REVOKE ALL ON FUNCTION nargis_private.v5_is_super_admin() FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION nargis_private.set_admin_role_v1(p_user uuid,p_granted boolean,p_reason text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+DECLARE target_email text; owner_uid uuid; had_admin boolean; target_state text;
+BEGIN
+ IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN
+  RAISE EXCEPTION 'super admin required' USING ERRCODE='42501';
+ END IF;
+ IF p_user IS NULL OR p_user=auth.uid() OR p_granted IS NULL OR p_reason IS NULL
+  OR char_length(btrim(p_reason)) NOT BETWEEN 5 AND 500 THEN
+  RAISE EXCEPTION 'invalid decision' USING ERRCODE='22023';
+ END IF;
+ SELECT claimed_by INTO owner_uid FROM nargis_private.owner_invitation WHERE singleton FOR UPDATE;
+ SELECT lower(email) INTO target_email FROM auth.users WHERE id=p_user FOR UPDATE;
+ IF NOT FOUND OR p_user=owner_uid OR EXISTS(SELECT 1 FROM nargis_private.owner_invitation WHERE email=target_email) THEN
+  RAISE EXCEPTION 'protected account' USING ERRCODE='42501';
+ END IF;
+ IF p_granted AND NOT nargis_private.v5_verified_google(p_user) THEN
+  RAISE EXCEPTION 'target not eligible' USING ERRCODE='42501';
+ END IF;
+ SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=p_user) INTO had_admin;
+ IF had_admin=p_granted THEN RETURN false; END IF;
+ IF p_granted THEN
+  INSERT INTO public.admin_members(user_id) VALUES(p_user) ON CONFLICT DO NOTHING;
+  target_state:='approved';
+ ELSE
+  DELETE FROM public.admin_members WHERE user_id=p_user;
+  target_state:='revoked';
+ END IF;
+ INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,requested_at,decided_at,decided_by,reason,revision)
+ VALUES(p_user,target_state,now(),now(),auth.uid(),CASE WHEN p_granted THEN NULL ELSE btrim(p_reason) END,1)
+ ON CONFLICT(user_id) DO UPDATE SET state=excluded.state,decided_at=now(),decided_by=auth.uid(),
+ reason=CASE WHEN p_granted THEN NULL ELSE btrim(p_reason) END,
+ revision=nargis_private.admin_access_requests_v5.revision+1;
+ INSERT INTO nargis_private.admin_control_audit(actor_id,target_type,target_id,action,reason,before_state,after_state)
+ VALUES(auth.uid(),'admin_role',p_user,CASE WHEN p_granted THEN 'admin_grant' ELSE 'admin_revoke' END,
+ btrim(p_reason),jsonb_build_object('is_admin',had_admin),jsonb_build_object('is_admin',p_granted));
+ RETURN true;
+END $;
+REVOKE ALL ON FUNCTION nargis_private.set_admin_role_v1(uuid,boolean,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION nargis_private.set_admin_role_v1(uuid,boolean,text) TO authenticated;
+CREATE FUNCTION public.set_admin_role_v1(p_user uuid,p_granted boolean,p_reason text)
+RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+ SELECT nargis_private.set_admin_role_v1(p_user,p_granted,p_reason)
+$;
+REVOKE ALL ON FUNCTION public.set_admin_role_v1(uuid,boolean,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.set_admin_role_v1(uuid,boolean,text) TO authenticated;
+
 CREATE FUNCTION nargis_private.guard_business_admin_control_fields()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE is_super boolean;
@@ -192,7 +248,8 @@ CREATE POLICY nargis_active_session_guard ON public.businesses AS RESTRICTIVE FO
 GRANT USAGE ON SCHEMA auth,nargis_private TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),nargis_private.is_account_access_allowed(uuid,uuid),
  nargis_private.set_business_control_v1(uuid,text,text,timestamptz,bigint),
- public.set_business_control_v1(uuid,text,text,timestamptz,bigint) TO authenticated;
+ public.set_business_control_v1(uuid,text,text,timestamptz,bigint),
+ public.set_admin_role_v1(uuid,boolean,text) TO authenticated;
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
 GRANT SELECT,UPDATE(name) ON public.businesses TO authenticated;
 """
@@ -236,7 +293,11 @@ def main():
           c.execute("RELEASE SAVEPOINT revoked_rpc_attempt")
           revoked_rpc=False
           rpc_error={"type":type(e).__name__,"sqlstate":getattr(e,"sqlstate",None)}
+        c.execute("SELECT public.set_admin_role_v1(%s,true,'revoked-session admin grant test')",("51000000-0000-0000-0000-000000000009",))
+        revoked_admin_grant=bool(c.fetchone()[0])
         c.execute("RESET ROLE")
+        c.execute("SELECT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=%s)",("51000000-0000-0000-0000-000000000009",))
+        target_became_admin=bool(c.fetchone()[0])
         c.execute("SELECT admin_paused,nargis_private.is_account_access_allowed(%s,%s) FROM public.businesses WHERE id=%s",
                   (UID,SESSION,BIZ))
         paused,session_valid=c.fetchone()
@@ -245,9 +306,11 @@ def main():
           {"case":"revoked_session_direct_table_update","rows_affected":direct_rows,"expected_rows_affected":0},
           {"case":"revoked_session_superadmin_rpc","accepted":revoked_rpc,"expected":False,"error":rpc_error},
           {"case":"revoked_session_predicate","is_account_access_allowed":session_valid,"expected":False},
-          {"case":"business_admin_pause_after_revoked_rpc","admin_paused":paused,"expected":False}
+          {"case":"business_admin_pause_after_revoked_rpc","admin_paused":paused,"expected":False},
+          {"case":"revoked_session_public_set_admin_role_rpc","accepted":revoked_admin_grant,"expected":False},
+          {"case":"revoked_session_granted_admin_membership","target_is_admin":target_became_admin,"expected":False}
         ]
-        report["security_gap_found"]=bool(revoked_rpc and paused and not session_valid and direct_rows==0)
+        report["security_gap_found"]=bool(revoked_rpc and paused and revoked_admin_grant and target_became_admin and not session_valid and direct_rows==0)
         report["safety"]["rollback"]=True
         conn.rollback()
       OUT.parent.mkdir(parents=True,exist_ok=True)
