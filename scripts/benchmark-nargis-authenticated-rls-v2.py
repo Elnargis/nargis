@@ -121,7 +121,7 @@ CREATE POLICY catalog_items_authenticated_read ON catalog_items FOR SELECT TO au
  WHERE b.id=catalog_items.business_id AND b.status='approved' AND b.admin_deleted_at IS NULL
  AND NOT b.paused AND (NOT b.admin_paused OR (b.admin_paused_until IS NOT NULL AND b.admin_paused_until<=now()))))
  OR EXISTS(SELECT 1 FROM admin_members a WHERE a.user_id=(SELECT auth.uid()))
- OR EXISTS(SELECT 1 FROM businesses b WHERE b.id=catalog_items.business_id AND b.owner_id=(SELECT auth.uid()));
+ OR EXISTS(SELECT 1 FROM businesses b WHERE b.id=catalog_items.business_id AND b.owner_id=(SELECT auth.uid())));
 
 CREATE POLICY offers_anon_read ON offers FOR SELECT TO anon
  USING(status='approved' AND starts_at<=now() AND ends_at>now()
@@ -135,7 +135,7 @@ CREATE POLICY offers_authenticated_read ON offers FOR SELECT TO authenticated
  AND b.status='approved' AND b.admin_deleted_at IS NULL AND NOT b.paused
  AND (NOT b.admin_paused OR (b.admin_paused_until IS NOT NULL AND b.admin_paused_until<=now()))))
  OR EXISTS(SELECT 1 FROM admin_members a WHERE a.user_id=(SELECT auth.uid()))
- OR EXISTS(SELECT 1 FROM businesses b WHERE b.id=offers.business_id AND b.owner_id=(SELECT auth.uid()));
+ OR EXISTS(SELECT 1 FROM businesses b WHERE b.id=offers.business_id AND b.owner_id=(SELECT auth.uid())));
 
 GRANT USAGE ON SCHEMA public,auth TO anon,authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
