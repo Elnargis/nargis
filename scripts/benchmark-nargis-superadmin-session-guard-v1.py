@@ -172,10 +172,10 @@ BEGIN
    'admin_paused_until',CASE WHEN p_action='pause' THEN p_until WHEN p_action='resume' THEN NULL ELSE b.admin_paused_until END,
    'deleted_at',CASE WHEN p_action='delete' THEN now() WHEN p_action='restore' THEN NULL ELSE b.admin_deleted_at END));
  RETURN true;
-END $;
+END $$;
 CREATE FUNCTION public.set_business_control_v1(
  p_business uuid,p_action text,p_reason text,p_until timestamptz,p_revision bigint
-) RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+) RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
  SELECT nargis_private.set_business_control_v1(p_business,p_action,p_reason,p_until,p_revision)
 $;
 
