@@ -58,7 +58,7 @@ The staging catalog and current migration sources surfaced these delegated paths
 - `notice_can_send_v2`
 - `can_upload_notice_image_v2`
 - `broadcast_stats_v2`
-- `ad_admin_campaigns_read_v1)
+- `ad_admin_campaigns_read_v1`
 - `merchant_campaigns_v1`
 - `record_personal_search_interest_v1` (private implementation and public wrapper)
 
