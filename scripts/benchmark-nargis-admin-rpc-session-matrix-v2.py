@@ -629,54 +629,85 @@ END $probe$;
 CREATE FUNCTION nargis_growth_private.merchant_demand_v2(p_business uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
 BEGIN
- PERFORM nargis_private._record_definer_probe('merchant_demand_v2'); RETURN jsonb_build_object('ok',true); END $probe$;
+ PERFORM nargis_private._record_definer_probe('merchant_demand_v2'); RETURN jsonb_build_object('ok',true);
+END $probe$;
 CREATE FUNCTION nargis_growth_private.merchant_search_interest_v2(p_business uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN PERFORM nargis_private._record_definer_probe('merchant_search_interest_v2'); RETURN jsonb_build_object('ok',true); END $probe$;
+BEGIN
+ PERFORM nargis_private._record_definer_probe('merchant_search_interest_v2'); RETURN jsonb_build_object('ok',true);
+END $probe$;
 CREATE FUNCTION nargis_growth_private.push_register_v1(p_role text,p_endpoint text,p_p256dh text,p_auth text,p_enable boolean)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('push_register_v1'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('push_register_v1');
+END $probe$;
 CREATE FUNCTION nargis_growth_private.open_smart_notice_v2(p_id uuid,p_role text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('open_smart_notice_v2'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('open_smart_notice_v2');
+END $probe$;
 CREATE FUNCTION nargis_growth_private.reserve_notice_image_v2(p_mime text)
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN PERFORM nargis_private._record_definer_probe('reserve_notice_image_v2'); RETURN 'fixture-image'; END $probe$;
+BEGIN
+ PERFORM nargis_private._record_definer_probe('reserve_notice_image_v2'); RETURN 'fixture-image';
+END $probe$;
 
 CREATE FUNCTION nargis_private.merchant_metrics(p_business uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN PERFORM nargis_private._record_definer_probe('merchant_metrics'); RETURN jsonb_build_object('ok',true); END $probe$;
+BEGIN
+ PERFORM nargis_private._record_definer_probe('merchant_metrics'); RETURN jsonb_build_object('ok',true);
+END $probe$;
 CREATE FUNCTION nargis_private.change_post_lifecycle(p_post uuid,p_action text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('change_post_lifecycle'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('change_post_lifecycle');
+END $probe$;
 CREATE FUNCTION nargis_private.can_appeal(t text,k uuid,r bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('can_appeal'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('can_appeal');
+END $probe$;
 CREATE FUNCTION nargis_private.submit_business_rating(p_business_id uuid,p_stars integer,p_reason text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('submit_business_rating'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('submit_business_rating');
+END $probe$;
 CREATE FUNCTION nargis_private.business_rating_feedback(p_business_id uuid,p_offset integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN PERFORM nargis_private._record_definer_probe('business_rating_feedback'); RETURN jsonb_build_object('ok',true); END $probe$;
+BEGIN
+ PERFORM nargis_private._record_definer_probe('business_rating_feedback'); RETURN jsonb_build_object('ok',true);
+END $probe$;
 CREATE FUNCTION nargis_private.business_rating_quality_metrics(p_business_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN PERFORM nargis_private._record_definer_probe('business_rating_quality_metrics'); RETURN jsonb_build_object('ok',true); END $probe$;
+BEGIN
+ PERFORM nargis_private._record_definer_probe('business_rating_quality_metrics'); RETURN jsonb_build_object('ok',true);
+END $probe$;
 CREATE FUNCTION nargis_private.v5_request_admin()
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN PERFORM nargis_private._record_definer_probe('v5_request_admin'); RETURN 'pending'; END $probe$;
+BEGIN
+ PERFORM nargis_private._record_definer_probe('v5_request_admin'); RETURN 'pending';
+END $probe$;
 CREATE FUNCTION nargis_private.v5_admin_access_status()
 RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN PERFORM nargis_private._record_definer_probe('v5_admin_access_status'); RETURN 'pending'; END $probe$;
+BEGIN
+ PERFORM nargis_private._record_definer_probe('v5_admin_access_status'); RETURN 'pending';
+END $probe$;
 
 CREATE FUNCTION nargis_private.reply_business_rating(p_business_id uuid,p_reviewer_id uuid,p_reply text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('reply_business_rating'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('reply_business_rating');
+END $probe$;
 CREATE FUNCTION nargis_private.moderate_business_rating(p_business_id uuid,p_reviewer_id uuid,p_status text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('moderate_business_rating'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('moderate_business_rating');
+END $probe$;
 CREATE FUNCTION nargis_growth_private.record_personal_search_interest_v1(p_topics text[],p_source_kind text,p_source_id uuid)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $probe$
-BEGIN RETURN nargis_private._record_definer_probe('record_personal_search_interest_v1'); END $probe$;
+BEGIN
+ RETURN nargis_private._record_definer_probe('record_personal_search_interest_v1');
+END $probe$;
 
 REVOKE ALL ON FUNCTION nargis_growth_private.accept_quote_v1(uuid,numeric) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION nargis_growth_private.merchant_demand_v2(uuid) FROM PUBLIC,anon,authenticated;
