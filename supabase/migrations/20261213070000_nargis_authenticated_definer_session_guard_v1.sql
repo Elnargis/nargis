@@ -1,7 +1,6 @@
 -- NARGIS authenticated SECURITY DEFINER session hardening V1.
--- Adds the active JWT/session predicate at the implementation boundary. This is
--- intentionally a database migration: RLS cannot protect writes made by a
--- SECURITY DEFINER function running with its owner's privileges.
+-- Session validation is enforced inside each audited implementation. RLS alone
+-- cannot protect writes performed by SECURITY DEFINER functions.
 
 create or replace function nargis_private.require_active_session()
 returns void
@@ -13,9 +12,8 @@ as $function$
 declare
   v_user uuid := auth.uid();
   v_session_claim text := auth.jwt()->>'session_id';
-  v_session uuid;
 begin
-  -- Trusted server-side service-role jobs do not have an end-user session.
+  -- Trusted server-side jobs use service_role and have no end-user session.
   if coalesce(auth.role(), '') = 'service_role' then
     return;
   end if;
@@ -26,9 +24,7 @@ begin
     raise exception 'active user session required' using errcode = '42501';
   end if;
 
-  v_session := v_session_claim::uuid;
-
-  if not nargis_private.is_account_access_allowed(v_user, v_session) then
+  if not nargis_private.is_account_access_allowed(v_user, v_session_claim::uuid) then
     raise exception 'active user session required' using errcode = '42501';
   end if;
 end
@@ -36,8 +32,8 @@ $function$;
 
 revoke all on function nargis_private.require_active_session() from public, anon, authenticated;
 
--- Keep v5_is_super_admin() as the role/identity predicate, but make it false
--- for revoked, expired, mismatched, banned, deleted, or suspended sessions.
+-- Preserve v5_is_super_admin() as the role/identity predicate, but require an
+-- active session before it can authorize a super-admin RPC.
 create or replace function nargis_private.v5_is_super_admin()
 returns boolean
 language sql
@@ -67,18 +63,38 @@ as $function$
      )
 $function$;
 
--- Patch every authenticated-executable PL/pgSQL SECURITY DEFINER entry point.
--- This includes private implementations called by public SECURITY INVOKER
--- wrappers, legacy RPCs, owner mutations, bootstrap, notification controls,
--- reads, and the admin/broadcast paths. The patch is applied to the function
--- implementation itself, never only to the public wrapper.
+-- Only the audited RPC names are patched. Trigger functions and unrelated
+-- SECURITY DEFINER helpers are deliberately excluded.
 do $migration$
 declare
   r record;
   v_definition text;
   v_patched text;
-  v_pattern constant text := '(?im)^([[:blank:]]*BEGIN[[:blank:]]*)
+  v_pattern constant text := '(?im)^([[:blank:]]*BEGIN[[:blank:]]*)$';
   v_guard constant text := E'BEGIN\n  PERFORM nargis_private.require_active_session();';
+  v_rpc_names constant text[] := array[
+    'set_business_control_v1',
+    'set_admin_role_v1',
+    'set_account_control_v2',
+    'set_account_deleted_v1',
+    'set_account_control',
+    'begin_account_auth_control_v1',
+    'v5_decide_admin',
+    'set_business_pause',
+    'submit_verification',
+    'admin_accounts',
+    'account_control_history',
+    'admin_accounts_control_v1',
+    'admin_accounts_control_v2',
+    'admin_businesses_control_v1',
+    'admin_control_audit_v1',
+    'v5_admin_access_list',
+    'notice_permissions_read_v2',
+    'notice_permission_set_v2',
+    'broadcast_v2',
+    'claim_trial_v2',
+    'claim_first_admin'
+  ];
 begin
   for r in
     select p.oid, n.nspname, p.proname
@@ -91,29 +107,7 @@ begin
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')
       and p.prorettype <> 'trigger'::regtype
       and n.nspname in ('nargis_private', 'nargis_growth_private', 'public')
-      and p.proname = any (array[
-        'set_business_control_v1',
-        'set_admin_role_v1',
-        'set_account_control_v2',
-        'set_account_deleted_v1',
-        'set_account_control',
-        'begin_account_auth_control_v1',
-        'v5_decide_admin',
-        'set_business_pause',
-        'submit_verification',
-        'admin_accounts',
-        'account_control_history',
-        'admin_accounts_control_v1',
-        'admin_accounts_control_v2',
-        'admin_businesses_control_v1',
-        'admin_control_audit_v1',
-        'v5_admin_access_list',
-        'notice_permissions_read_v2',
-        'notice_permission_set_v2',
-        'broadcast_v2',
-        'claim_trial_v2',
-        'claim_first_admin'
-      ])
+      and p.proname = any (v_rpc_names)
     order by n.nspname, p.proname, p.oid
   loop
     v_definition := pg_get_functiondef(r.oid);
@@ -128,8 +122,8 @@ begin
     end if;
   end loop;
 
-  -- Fail closed if any authenticated PL/pgSQL SECURITY DEFINER entry point
-  -- was missed by the injection pass.
+  -- Fail closed if any named authenticated PL/pgSQL SECURITY DEFINER RPC
+  -- remains without the guard after the patch.
   if exists (
     select 1
     from pg_proc p
@@ -141,80 +135,10 @@ begin
       and has_function_privilege('authenticated', p.oid, 'EXECUTE')
       and p.prorettype <> 'trigger'::regtype
       and n.nspname in ('nargis_private', 'nargis_growth_private', 'public')
-      and p.proname = any (array[
-        'set_business_control_v1',
-        'set_admin_role_v1',
-        'set_account_control_v2',
-        'set_account_deleted_v1',
-        'set_account_control',
-        'begin_account_auth_control_v1',
-        'v5_decide_admin',
-        'set_business_pause',
-        'submit_verification',
-        'admin_accounts',
-        'account_control_history',
-        'admin_accounts_control_v1',
-        'admin_accounts_control_v2',
-        'admin_businesses_control_v1',
-        'admin_control_audit_v1',
-        'v5_admin_access_list',
-        'notice_permissions_read_v2',
-        'notice_permission_set_v2',
-        'broadcast_v2',
-        'claim_trial_v2',
-        'claim_first_admin'
-      ])
+      and p.proname = any (v_rpc_names)
       and position('PERFORM nargis_private.require_active_session();' in pg_get_functiondef(p.oid)) = 0
   ) then
-    raise exception 'An authenticated PL/pgSQL SECURITY DEFINER function remains without the active-session guard';
-  end if;
-end
-$migration$;
-
-comment on function nargis_private.require_active_session() is
-  'Fails closed unless the authenticated JWT session is present, active, owned by auth.uid(), and the account is allowed.';
-;
-  v_guard constant text := E'BEGIN\\n  PERFORM nargis_private.require_active_session();';
-begin
-  for r in
-    select p.oid, n.nspname, p.proname
-    from pg_proc p
-    join pg_namespace n on n.oid = p.pronamespace
-    join pg_language l on l.oid = p.prolang
-    where p.prokind = 'f'
-      and p.prosecdef
-      and l.lanname = 'plpgsql'
-      and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      and not (n.nspname = 'nargis_private' and p.proname = 'require_active_session')
-    order by n.nspname, p.proname, p.oid
-  loop
-    v_definition := pg_get_functiondef(r.oid);
-
-    if position('PERFORM nargis_private.require_active_session();' in v_definition) = 0 then
-      v_patched := regexp_replace(v_definition, v_pattern, v_guard, 'i');
-      if v_patched = v_definition then
-        raise exception 'Could not inject session guard into %.% (OID %)',
-          r.nspname, r.proname, r.oid;
-      end if;
-      execute v_patched;
-    end if;
-  end loop;
-
-  -- Fail closed if any authenticated PL/pgSQL SECURITY DEFINER entry point
-  -- was missed by the injection pass.
-  if exists (
-    select 1
-    from pg_proc p
-    join pg_namespace n on n.oid = p.pronamespace
-    join pg_language l on l.oid = p.prolang
-    where p.prokind = 'f'
-      and p.prosecdef
-      and l.lanname = 'plpgsql'
-      and has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      and not (n.nspname = 'nargis_private' and p.proname = 'require_active_session')
-      and position('PERFORM nargis_private.require_active_session();' in pg_get_functiondef(p.oid)) = 0
-  ) then
-    raise exception 'An authenticated PL/pgSQL SECURITY DEFINER function remains without the active-session guard';
+    raise exception 'An audited authenticated SECURITY DEFINER RPC remains without the active-session guard';
   end if;
 end
 $migration$;
