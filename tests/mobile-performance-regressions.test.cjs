@@ -8,7 +8,7 @@ test('active role home chunks preload in parallel with the legacy runtime',()=>{
  const main=read('src/main.jsx');
  assert.match(main,/function preloadRoleHomeChunks\(role\)/);
  assert.match(main,/preloadRoleHomeChunks\(role\)/);
- assert.match(main,/await roleHomeChunks/);
+ assert.match(main,/const roleHomeChunks=preloadRoleHomeChunks\(role\)\.then/);
  assert.match(main,/Promise\.all\(\[import\('\.\/resident-discovery-v2\.css'\),import\('\.\/resident-directory-workspace\.jsx'\)\]\)/);
  assert.match(main,/import\('\.\/control-home-workspace\.jsx'\)/);
  const homePreload=main.slice(main.indexOf('function preloadRoleHomeChunks'),main.indexOf('window.nargisReactShell'));
