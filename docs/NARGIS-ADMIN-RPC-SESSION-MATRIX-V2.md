@@ -2,9 +2,9 @@
 
 **Branch:** work/nargis-performance-optimization-v1  
 **PR:** #14 — open, draft, unmerged  
-**Tested source commit:** d481ddb0b3a447d8f4e5fd26b2e7f0722568fc04  
-**PostgreSQL run:** [GitHub Actions #49075516834](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49075516834) — success  
-**Artifact:** nargis-admin-rpc-session-matrix-postgres17, ID 16660031689  
+**Tested source commit:** 514881a05ba3f089fa15b49dc8c98abfc0540dd2  
+**PostgreSQL run:** [GitHub Actions #49075689831](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49075689831) — success  
+**Artifact:** nargis-admin-rpc-session-matrix-postgres17, ID 16660460571  
 **Engine:** PostgreSQL 17.12
 
 ## Executive result
@@ -152,6 +152,6 @@ No remediation migration is included in this PR update. This report is evidence 
 
 - Harness: scripts/benchmark-nargis-admin-rpc-session-matrix-v2.py
 - Workflow: .github/workflows/nargis-admin-rpc-session-matrix-v2.yml
-- Run: [#49075516834](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49075516834)
-- Artifact: nargis-admin-rpc-session-matrix-postgres17 (16660031689)
+- Run: [#49075689831](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49075689831)
+- Artifact: nargis-admin-rpc-session-matrix-postgres17 (16660460571)
 - Earlier focused public-wrapper reproduction: [#49068571278](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068571278)
