@@ -632,6 +632,24 @@ def main():
           elif mutation=="suspend": c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(ADMIN,))
           if mutation=="none" and sid==OTHER_SESSION:
             c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,not_after=NULL",(OTHER_SESSION,TARGET))
+          # Mirror the same seven session/account states for the business owner.
+          clear_actor(c)
+          c.execute("UPDATE auth.users SET banned_until=NULL WHERE id=%s",(OWNER,))
+          c.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(OWNER,))
+          c.execute("DELETE FROM auth.sessions WHERE user_id=%s",(OWNER,))
+          owner_sid=OWNER_SESSION
+          if mutation=="none" and sid==SESSION:
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(OWNER_SESSION,OWNER))
+          elif mutation=="expire":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,now()-interval '1 minute')",(OWNER_SESSION,OWNER))
+          elif mutation=="ban":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(OWNER_SESSION,OWNER))
+            c.execute("UPDATE auth.users SET banned_until=now()+interval '1 day' WHERE id=%s",(OWNER,))
+          elif mutation=="suspend":
+            c.execute("INSERT INTO auth.sessions(id,user_id,not_after) VALUES(%s,%s,NULL)",(OWNER_SESSION,OWNER))
+            c.execute("INSERT INTO nargis_private.account_controls(user_id,suspended,revision) VALUES(%s,true,1)",(OWNER,))
+          elif sid==OTHER_SESSION:
+            owner_sid=OTHER_SESSION
           actor(c,ADMIN,sid)
           for name,sql,args,probe,probe_args in endpoints:
             # Reset all endpoint side effects before each independent attempt.
@@ -641,12 +659,17 @@ def main():
             c.execute("INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,revision) VALUES(%s,'pending',1) ON CONFLICT(user_id) DO UPDATE SET state='pending',revision=1",(TARGET,))
             c.execute("INSERT INTO nargis_growth_private.notification_permissions_v2(user_id,can_manage,can_send) VALUES(%s,false,false) ON CONFLICT(user_id) DO UPDATE SET can_manage=false,can_send=false",(TARGET,))
             c.execute("DELETE FROM nargis_growth_private.trial_awards_v2 WHERE request_id=%s",(TRIAL_REQUEST,))
+            c.execute("DELETE FROM public.business_verifications WHERE business_id=%s",(BIZ,))
+            c.execute("DELETE FROM public.verification_details WHERE business_id=%s",(BIZ,))
             if name=="notice_permission_revoke":
               c.execute("UPDATE nargis_growth_private.notification_permissions_v2 SET can_send=true WHERE user_id=%s",(TARGET,))
             if name in ("notice_permission_grant","notice_permission_revoke"):
               c.execute("INSERT INTO public.admin_members(user_id) VALUES(%s) ON CONFLICT DO NOTHING",(TARGET,))
             c.execute("UPDATE public.businesses SET admin_paused=false,admin_paused_until=NULL,admin_pause_reason=NULL,admin_deleted_at=NULL,admin_deleted_by=NULL,admin_deleted_reason=NULL,paused=false,status='approved',review_revision=1 WHERE id IN (%s,%s)",(BIZ,OWN_BIZ))
-            actor(c,ADMIN,sid)
+            if name=="owner_submit_verification":
+              actor(c,OWNER,None if scenario=="missing_session_claim" else owner_sid)
+            else:
+              actor(c,ADMIN,sid)
             row=attempt(c,name,sql,args,probe,probe_args)
             row.update({"session_case":scenario,"expected_accepted":scenario=="valid"})
             report["matrix"].append(row)
