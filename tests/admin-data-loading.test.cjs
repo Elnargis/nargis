@@ -79,6 +79,18 @@ test('admin queue home reuses cached data and does not show loading on a fresh r
   assert.match(home, /ADMIN_REVIEW_TIMEOUT_MS = 8000/);
 });
 
+test('admin campaign and notification aggregates are set-based, not per-row N+1', () => {
+  const migration = read('supabase/migrations/20261213000500_nargis_admin_batch_reads_v2.sql');
+  assert.doesNotMatch(migration, /LATERAL/i);
+  assert.match(migration, /WITH campaign_page AS MATERIALIZED/);
+  assert.match(migration, /GROUP BY cr\.campaign_id/);
+  assert.match(migration, /GROUP BY b\.campaign_id/);
+  assert.match(migration, /GROUP BY n\.broadcast_id/);
+  assert.match(migration, /GROUP BY j\.broadcast_id/);
+  assert.match(migration, /JOIN selected_broadcasts s ON s\.id = n\.broadcast_id/);
+  assert.match(migration, /JOIN selected_broadcasts s ON s\.id = j\.broadcast_id/);
+});
+
 test('only data-layer files are referenced by the admin data migration', () => {
   const migration = read('supabase/migrations/20261212232950_nargis_admin_data_read_fastpaths_v1.sql');
   assert.doesNotMatch(migration, /ALTER TABLE .*ENABLE ROW LEVEL SECURITY/i);
