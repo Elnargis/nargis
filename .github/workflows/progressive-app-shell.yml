@@ -1,7 +1,7 @@
 name: NARGIS Progressive App Shell
 on:
   push:
-    branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2, work/nargis-resident-hardening-v1, integration/nargis-quality-v1]
+    branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2, work/nargis-resident-hardening-v1, integration/nargis-quality-v1, integration/nargis-final-hardening-v1, integration/nargis-guest-ads-final-v1]
     paths:
       - '.github/workflows/progressive-app-shell.yml'
       - 'docs/**'
@@ -19,7 +19,7 @@ on:
       - 'vite.config.js'
   workflow_dispatch:
   pull_request:
-    branches: [work/nargis-performance-repair-v1, work/nargis-performance-fix-v2, main]
+    branches: [work/nargis-performance-repair-v1, work/nargis-performance-fix-v2, integration/nargis-final-hardening-v1, main]
     paths:
       - '.github/workflows/progressive-app-shell.yml'
       - 'docs/**'
@@ -39,7 +39,7 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -69,6 +69,8 @@ jobs:
         run: npx playwright install chromium
       - name: Measure shell and legacy readiness in Chromium for all roles
         run: node tests/browser/progressive-app-shell.browser.cjs
+      - name: Verify resident/business data loading, guest smart ads, and browser cache isolation
+        run: node tests/browser/data-loading.browser.cjs
       - name: Verify resident data recovery and business startup in Chromium
         run: node tests/browser/data-loading.browser.cjs
       - name: Profile role CSS usage and admin data startup in Chromium
