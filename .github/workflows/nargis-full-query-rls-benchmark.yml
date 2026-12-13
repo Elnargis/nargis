@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   full-query-rls:
-    name: Full projections, joins, and role-specific RLS
+    name: Full projections, joins, role-specific RLS, and index candidates
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
