@@ -1,0 +1,84 @@
+name: NARGIS PostgreSQL 17 RLS Delegation Write-Path Equivalence
+
+on:
+  push:
+    branches:
+      - work/nargis-performance-optimization-v1
+    paths:
+      - '.github/workflows/nargis-rls-write-path-equivalence.yml'
+      - 'scripts/benchmark-nargis-rls-write-path-v1.py'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/nargis-rls-write-path-equivalence.yml'
+      - 'scripts/benchmark-nargis-rls-write-path-v1.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rls-write-path-equivalence:
+    name: Isolated PostgreSQL 17 RLS read/write equivalence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nargis_benchmark
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_benchmark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nargis_benchmark
+      BENCHMARK_OUTPUT: artifacts/nargis-rls-write-path-v1.json
+    steps:
+      - name: Checkout isolated benchmark source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: work/nargis-performance-optimization-v1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned PostgreSQL client
+        run: python -m pip install --disable-pip-version-check 'psycopg[binary]==3.2.3'
+      - name: Run isolated read/write-path equivalence tests
+        run: python scripts/benchmark-nargis-rls-write-path-v1.py
+      - name: Publish result summary
+        if: always() && hashFiles('artifacts/nargis-rls-write-path-v1.json') != ''
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=json.loads(Path('artifacts/nargis-rls-write-path-v1.json').read_text())
+          rows=['## RLS read/write-path equivalence','',
+                f"- PostgreSQL: **{d['postgresql']}**",
+                f"- Read contexts identical: **{d['read_equivalence']['identical']}** ({d['read_equivalence']['principals']} principals)",
+                f"- Write outcomes identical: **{d['write_equivalence']['identical']}** ({d['write_equivalence']['cases']} cases)",
+                f"- Rollback: **{d['safety']['rollback']}**; Supabase/production: **not used**",
+                '', '| Strategy | Principal | Visible offer IDs |','|---|---|---|']
+          for x in d['read_matrix']:
+            rows.append(f"| {x['strategy']} | {x['principal']} | {len(x['visible_offer_ids'])} |")
+          rows += ['', '| Strategy | Write case | Outcome | SQLSTATE |','|---|---|---|---|']
+          for x in d['write_matrix']:
+            rows.append(f"| {x['strategy']} | {x['case']} | {x['result']['outcome']} | {x['result'].get('sqlstate','—')} |")
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f: f.write('\n'.join(rows)+'\n')
+          PY
+      - name: Upload raw equivalence matrix
+        if: always() && hashFiles('artifacts/nargis-rls-write-path-v1.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nargis-rls-write-path-equivalence-postgres17
+          path: artifacts/nargis-rls-write-path-v1.json
+          if-no-files-found: error
+          retention-days: 30
