@@ -905,10 +905,10 @@ def main():
         report["postgresql"]=c.fetchone()[0]
         if not report["postgresql"].startswith("17."): raise RuntimeError("PostgreSQL 17 required")
         c.execute(DDL)
-        migration_path=Path("supabase/migrations/20261213070000_nargis_authenticated_definer_session_guard_v1.sql")
+        migration_path=Path("supabase/migrations/20261213075449_nargis_authenticated_definer_session_guard_v1.sql")
         c.execute(migration_path.read_text(encoding="utf-8"))
         report["safety"]["migration_applied_ephemerally"]=True
-        expanded_migration_path=Path("supabase/migrations/20261213080000_nargis_complete_authenticated_definer_session_guard_v2.sql")
+        expanded_migration_path=Path("supabase/migrations/20261213075457_nargis_complete_authenticated_definer_session_guard_v2.sql")
         c.execute(expanded_migration_path.read_text(encoding="utf-8"))
         report["safety"]["expanded_migration_applied_ephemerally"]=True
         c.execute("INSERT INTO nargis_growth_private.notice_images_v2(path,owner_id) VALUES(%s,%s) ON CONFLICT(path) DO UPDATE SET owner_id=excluded.owner_id",("fixture-path",ADMIN))
