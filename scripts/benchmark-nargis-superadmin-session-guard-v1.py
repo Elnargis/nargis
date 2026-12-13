@@ -210,11 +210,14 @@ def main():
         c.execute("UPDATE public.businesses SET name='direct revoked-session update' WHERE id=%s",(BIZ,))
         direct_rows=c.rowcount
         rpc_error=None
+        c.execute("SAVEPOINT revoked_rpc_attempt")
         try:
           c.execute("SELECT nargis_private.set_business_control_v1(%s,'pause','revoked-session test',now()+interval '1 day',1)",(BIZ,))
           revoked_rpc=bool(c.fetchone()[0])
+          c.execute("RELEASE SAVEPOINT revoked_rpc_attempt")
         except Exception as e:
-          c.execute("ROLLBACK TO SAVEPOINT revoked_rpc_attempt") if False else None
+          c.execute("ROLLBACK TO SAVEPOINT revoked_rpc_attempt")
+          c.execute("RELEASE SAVEPOINT revoked_rpc_attempt")
           revoked_rpc=False
           rpc_error={"type":type(e).__name__,"sqlstate":getattr(e,"sqlstate",None)}
         c.execute("RESET ROLE")
