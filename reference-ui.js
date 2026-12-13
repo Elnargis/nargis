@@ -82,9 +82,9 @@ async function videoDirectoryRows(state,stillCurrent=()=>true){
  const specialty=directorySpecialtyId(state.cat),selected=videoCats.find(x=>x[0]===state.cat)||null;
  let sectionId=selected?.[2]||'',subIds=specialty?[specialty]:[];
  if(specialty){if(demoOn())return [];const rows=await api.rest('business_subcategories',{select:'id,category_id',id:'eq.'+specialty,enabled:'eq.true',limit:'1'});if(!stillCurrent()||!rows.length||!businessCategories.has(rows[0].category_id))return [];sectionId=rows[0].category_id;}
- else if(selected?.[3]){const names=({dining:'in.(مطاعم,كافيهات)',nursery:'in.(حضانة,حضانة أطفال)',fitness:'in.(جيم ولياقة بدنية,أكاديميات رياضية)',beauty:'in.(مراكز تجميل وعناية شخصية,كوافير حريمي,حلاق وكوافير رجالي)'})[state.cat]||'eq.'+selected[3];const rows=await api.rest('business_subcategories',{select:'id',category_id:'eq.'+sectionId,name:names,enabled:'eq.true',limit:'10'});subIds=rows.map(x=>x.id).filter(validId);if(!subIds.length)return [];}
+ else if(selected?.[3]){const names=({dining:'in.(مطاعم,كافيهات)',nursery:'in.(حضانة,حضانة أطفال)',fitness:'in.(جيم ولياقة بدنية,أكاديميات رياضية)',beauty:'in.(مراكز تجميل وعناية شخصية,كوافير حريمي,حلاق وكوافير رجالي)'})[state.cat]||'eq.'+selected[3];const rows=await api.rest('business_subcategories',{select:'id',category_id:'eq.'+sectionId,name:names,enabled:'eq.true',limit:'10'});if(!stillCurrent())return [];subIds=rows.map(x=>x.id).filter(validId);if(!subIds.length)return [];}
  if(demoOn()){let rows=demoSearch(state.q,sectionId);if(state.area&&state.area!=='all')rows=rows.filter(row=>row.area_id===state.area);const aliases={dining:['مطعم','مطاعم','كافيه','كافيهات','مقهى','مقاهي'],restaurants:['مطعم','مطاعم'],cafes:['كافيه','كافيهات','مقهى','مقاهي'],bakery:['مخبز','مخابز','مخبوزات'],pharmacy:['صيدلية','صيدليات'],market:['سوبر ماركت'],beauty:['عناية وجمال','صالون','كوافير']};if(selected?.[3]){const terms=aliases[state.cat]||[selected[3],selected[1]];rows=rows.filter(r=>terms.some(term=>normalize(r.name).includes(normalize(term))));}return rows.slice(state.page*24,state.page*24+25);}
- if(!sectionId){const params=queryParams('businesses',{q:state.q,area:state.area||region.value,offset:state.page*24});params.limit='25';if(state.sort==='latest')params.order='created_at.desc,id.asc';return api.rest('businesses',params);}
+ if(!sectionId){const params=queryParams('businesses',{q:state.q,area:state.area||region.value,offset:state.page*24});params.limit='25';if(state.sort==='latest')params.order='created_at.desc,id.asc';const rows=await api.rest('businesses',params);return stillCurrent()?rows:[];}
  const params={select:'business_id,businesses!inner('+businessFields+')',section_id:'eq.'+sectionId,'businesses.status':'eq.approved','businesses.paused':'eq.false',order:'created_at.desc,business_id.asc',limit:'25',offset:String(state.page*24)};
  const area=state.area||region.value;if(area==='n1'||area==='n2')params['businesses.area_id']='eq.'+area;if(subIds.length)params['businesses.subcategory_id']='in.('+subIds.join(',')+')';const term=cleanSearch(state.q);if(term)params['businesses.name']='ilike.*'+term+'*';const memberships=await api.rest('business_directory_sections',params);if(!stillCurrent())return [];return memberships.map(row=>row.businesses).filter(row=>row&&validId(row.id));
 }
@@ -134,7 +134,7 @@ function rememberApprovedBusinessPhoto(id,value){
 }
 async function flushApprovedBusinessPhotos(){
  if(approvedBusinessPhotoTimer){clearTimeout(approvedBusinessPhotoTimer);approvedBusinessPhotoTimer=null;}
- const ids=[...approvedBusinessPhotoQueue.keys()].slice(0,30);if(!ids.length)return;
+ const ids=[...approvedBusinessPhotoQueue.keys()].slice(0,8);if(!ids.length)return;
  const epoch=approvedBusinessPhotoEpoch,waiting=ids.map(id=>[id,approvedBusinessPhotoQueue.get(id)]);ids.forEach(id=>{approvedBusinessPhotoQueue.delete(id);approvedBusinessPhotoInFlight.set(id,waiting.find(x=>x[0]===id)[1]);});
  try{
   const rows=await api.rest('entity_photos',{select:'business_id,image_b64',business_id:'in.('+ids.join(',')+')',status:'eq.approved'});
@@ -192,12 +192,12 @@ window.nargisSaveFavorite=async function(id){
 };
 
 window.nargisRoleHomeFeed=async function(role){
- const user=await api.sessionUser({timeoutMs:2500,diagnosticScope:role==='control'?'admin-review':'role-home'});if(!user)return {state:'signed-out'};
+ const user=await api.sessionUser({timeoutMs:5000,diagnosticScope:role==='control'?'admin-review':'role-home'});if(!user)return {state:'signed-out'};
  if(role==='business'){
-  const [profile,rows]=await Promise.all([api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'},{timeoutMs:2500,noRetry:true}),api.rest('businesses',{select:'id,name,status,category_id,area_id,paused',owner_id:'eq.'+user.id,order:'created_at.desc,id.desc',limit:'25'},{timeoutMs:2500,noRetry:true})]);if(!profileComplete02(profile[0],'business'))return {state:'profile-required'};
+  const [profile,rows]=await Promise.all([api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'},{timeoutMs:5000}),api.rest('businesses',{select:'id,name,status,category_id,area_id,paused',owner_id:'eq.'+user.id,order:'created_at.desc,id.desc',limit:'25'},{timeoutMs:5000})]);if(!profileComplete02(profile[0],'business'))return {state:'profile-required'};
   return {state:'ready',businesses:rows.map(row=>({id:String(row.id),name:String(row.name||''),status:String(row.status||''),paused:!!row.paused,area:areaName(row.area_id),category:catName(row.category_id)}))};
  }
- const rows=await api.rpc('admin_queue_counts',{}, {timeoutMs:2500,diagnosticScope:'admin-review'});if(!Array.isArray(rows)||!rows.length)return {state:'unauthorized'};const queue=Object.fromEntries((rows||[]).map(row=>[String(row.entity_type),Math.max(0,Number(row.total)||0)]));const total=Object.values(queue).reduce((sum,count)=>sum+count,0);
+ const rows=await api.rpc('admin_queue_counts',{}, {timeoutMs:5000,diagnosticScope:'admin-review'});if(!Array.isArray(rows)||!rows.length)return {state:'unauthorized'};const queue=Object.fromEntries((rows||[]).map(row=>[String(row.entity_type),Math.max(0,Number(row.total)||0)]));const total=Object.values(queue).reduce((sum,count)=>sum+count,0);
  return {state:'ready',queue,total};
 };
 
@@ -218,15 +218,20 @@ window.nargisDirectorySelection=()=>({q:videoState.q||'',cat:videoState.cat||'',
 window.nargisDirectoryUpdate=({q=videoState.q,cat=videoState.cat,sort=videoState.sort,page=videoState.page}={})=>{videoState.q=String(q||'').trim().slice(0,80);videoState.cat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'';videoState.sort=sort==='latest'?'latest':'auto';videoState.page=Number.isInteger(page)&&page>=0?Math.min(page,100):0;};
 window.nargisDirectoryFilters=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return videoCats.filter(row=>row[0]&&(!row[2]||active.has(row[2]))).map(([id,label])=>[id,label]);};
 window.nargisDirectorySpecialties=async()=>{const rows=await api.rest('business_subcategories',{select:'id,name,category_id',enabled:'eq.true',order:'category_id.asc,name.asc,id.asc',limit:'1000'});return rows.filter(r=>validId(r.id)&&businessCategories.has(r.category_id)).map(r=>({id:'specialty:'+r.id,name:r.name,group:catName(r.category_id)}));};
+let directoryPageRequestEpoch=0;
+window.nargisCancelDirectoryPage=()=>{directoryPageRequestEpoch++;};
 window.nargisDirectoryPage=async function({q='',cat='',sort='auto',page=0,area='all'}={}){
+ const requestEpoch=++directoryPageRequestEpoch,stillCurrent=()=>requestEpoch===directoryPageRequestEpoch;
  const safeCat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'',safePage=Number.isInteger(page)&&page>=0?Math.min(page,100):0;
  const scope=area==='n1'||area==='n2'?area:'all',term=cleanSearch(q),demo=demoOn(),state={q:term,cat:safeCat,sort:sort==='latest'?'latest':'auto',page:safePage,area:scope};
  const shopResult=row=>({id:String(row.id),name:String(row.name||''),area:areaName(row.area_id),category:catName(row.category_id),publicPhone:demo?'':String(row.public_phone||''),demo});
- if(!term||demo){const rows=await videoDirectoryRows(state);return {demo,hasMore:rows.length>24,items:rows.slice(0,24).map(shopResult),listings:[],posts:[]};}
- const shops=await videoDirectoryRows(state),businessIds=shops.slice(0,24).map(x=>x.id).filter(validId);
+ if(!term||demo){const rows=await videoDirectoryRows(state,stillCurrent);if(!stillCurrent())return null;return {demo,hasMore:rows.length>24,items:rows.slice(0,24).map(shopResult),listings:[],posts:[]};}
+ const shops=await videoDirectoryRows(state,stillCurrent);if(!stillCurrent())return null;
+ const businessIds=shops.slice(0,24).map(x=>x.id).filter(validId);
  const listingQuery=table=>{if(safeCat&&!businessIds.length)return Promise.resolve([]);const p=queryParams(table,{q:term,area:scope,offset:safePage*24});p.limit='25';if(safeCat)p.business_id='in.('+businessIds.join(',')+')';return api.rest(table,p);};
  const postQuery=()=>{if(safeCat)return Promise.resolve([]);const p={select:'id,kind,area_id,title,description,created_at',status:'eq.approved',closed:'eq.false',expires_at:'gt.'+new Date().toISOString(),...smartSearchV51(term,['title','description']),order:'created_at.desc,id.asc',limit:'25',offset:String(safePage*24)};if(scope!=='all')p.area_id='eq.'+scope;return api.rest('community_posts',p);};
  const [products,offers,posts]=await Promise.all([listingQuery('catalog_items'),listingQuery('offers'),postQuery()]);
+ if(!stillCurrent())return null;
  const found=new Map(shops.slice(0,24).map(x=>[x.id,shopResult(x)]));
  const listings=[...products.slice(0,24).map(x=>({...x,type:'product',title:x.name})),...offers.slice(0,24).map(x=>({...x,type:'offer'}))].filter(x=>validId(x.id)&&x.businesses&&validId(x.businesses.id));
  for(const x of listings){const shop=x.businesses,existing=found.get(shop.id)||shopResult(shop);existing.matches=[...new Set([...(existing.matches||[]),x.title])].slice(0,5);found.set(shop.id,existing);}
@@ -378,20 +383,30 @@ window.nargisAdminTasksV51=async function(user){
 window.nargisSmartAdList=async function(placements){
  const ids=[...new Set(Array.isArray(placements)?placements:[])].filter(x=>/^A(?:0[1-9]|10)$/.test(x));
  if(!ids.length)return [];
- const now=new Date(Math.floor(Date.now()/10000)*10000).toISOString(),select='id,business_id,title,target_kind,target_value,placements,topics,keywords,areas,starts_at,ends_at,enabled,approval_status,payment_status,priority,quality,ad_creatives_v1!inner(campaign_id)';
- // Fetch the complete bounded catalogue in one request so the client ranking remains unchanged.
+ const now=new Date(Math.floor(Date.now()/10000)*10000).toISOString(),select='id,business_id,title,target_kind,target_value,placements,topics,keywords,areas,starts_at,ends_at,enabled,approval_status,payment_status,priority,quality';
+ // Keep campaign visibility checks in one table query; fetch creative IDs separately
+ // so PostgREST does not expand both tables' nested RLS policies into one join plan.
  const batch=await api.rest('ad_campaigns_v1',{select,placements:'ov.{'+ids.join(',')+'}',enabled:'eq.true',approval_status:'eq.approved',payment_status:'eq.confirmed',starts_at:'lte.'+now,ends_at:'gt.'+now,order:'id.asc',limit:'1000',offset:'0'});
  if(!Array.isArray(batch))throw Error('تعذر تحميل الإعلانات');
  if(batch.length>=1000)throw Error('كتالوج الإعلانات تجاوز حد التحميل');
+ if(!batch.length)return [];
+ const campaignIds=batch.map(x=>x.id).filter(validId),creativeIds=new Set();
+ for(let start=0;start<campaignIds.length;start+=100){
+  const chunk=campaignIds.slice(start,start+100);
+  const creatives=await api.rest('ad_creatives_v1',{select:'campaign_id',campaign_id:'in.('+chunk.join(',')+')',limit:String(chunk.length)});
+  for(const row of Array.isArray(creatives)?creatives:[])if(validId(row.campaign_id))creativeIds.add(row.campaign_id);
+ }
+ const eligible=batch.filter(row=>creativeIds.has(row.id));
+ if(!eligible.length)return [];
  const loads=new Map();
  try{
-  for(let start=0;start<batch.length;start+=100){
+  for(let start=0;start<eligible.length;start+=100){
    // Use the REST GET path: api.rpc sends POST and rejects guest sessions.
-   const chunk=batch.slice(start,start+100),values=await api.rest('rpc/ad_delivery_load_v2',{p_ids:'{'+chunk.map(x=>x.id).join(',')+'}'});
+   const chunk=eligible.slice(start,start+100),values=await api.rest('rpc/ad_delivery_load_v2',{p_ids:'{'+chunk.map(x=>x.id).join(',')+'}'});
    for(const x of Array.isArray(values)?values:[]){if(!loads.has(x.campaign_id))loads.set(x.campaign_id,{});loads.get(x.campaign_id)[x.placement_id]=Math.max(0,Number(x.load_bucket)||0);}
   }
  }catch{}
- return batch.map(x=>({...x,delivery_load:loads.get(x.id)||{}}));
+ return eligible.map(x=>({...x,delivery_load:loads.get(x.id)||{}}));
 };
 window.nargisSmartAdCreative=async function(id){
  if(!validId(id))return null;
