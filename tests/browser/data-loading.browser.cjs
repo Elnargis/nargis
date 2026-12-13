@@ -275,6 +275,7 @@ async function residentColdHomeBudget(browser) {
       path === '/rest/v1/rpc/business_rating_summaries' ||
       (path === '/rest/v1/entity_photos' && url.searchParams.get('business_id')?.startsWith('in.')) ||
       (path === '/rest/v1/ad_campaigns_v1' && url.searchParams.get('placements')?.includes('A01')) ||
+      (path === '/rest/v1/ad_creatives_v1' && url.searchParams.get('campaign_id')?.startsWith('in.')) ||
       path === '/rest/v1/rpc/ad_delivery_load_v2' ||
       (path === '/rest/v1/home_ad_slots' && url.searchParams.get('limit') === '3');
     if (homeRead) requests.push(path);
@@ -292,7 +293,8 @@ async function residentColdHomeBudget(browser) {
     }]);
     if (path === '/rest/v1/rpc/business_rating_summaries') return reply(route, 200, []);
     if (path === '/rest/v1/entity_photos') return reply(route, 200, []);
-    if (path === '/rest/v1/ad_campaigns_v1') return reply(route, 200, [{ id: 'campaign-1' }]);
+    if (path === '/rest/v1/ad_campaigns_v1') return reply(route, 200, [{ id: '11111111-1111-4111-8111-111111111111' }]);
+    if (path === '/rest/v1/ad_creatives_v1' && url.searchParams.get('campaign_id')?.startsWith('in.')) return reply(route, 200, [{ campaign_id: '11111111-1111-4111-8111-111111111111' }]);
     if (path === '/rest/v1/rpc/ad_delivery_load_v2') return reply(route, 200, []);
     if (path.startsWith('/rest/v1/')) return reply(route, 200, []);
     if (path.startsWith('/auth/v1/')) return reply(route, 200, { id: 'resident-test-user' });
@@ -306,17 +308,18 @@ async function residentColdHomeBudget(browser) {
     const coldHomeRequests = requests.slice();
     const coreHomeRequests = coldHomeRequests.filter(path => path !== '/rest/v1/entity_photos');
     const coldPhotoRequests = coldHomeRequests.filter(path => path === '/rest/v1/entity_photos');
-    assert.ok(coreHomeRequests.length <= 5, 'authenticated cold home must stay within five core home-data requests: ' + coreHomeRequests.join(','));
+    assert.ok(coreHomeRequests.length <= 6, 'authenticated cold home must stay within six core home-data requests: ' + coreHomeRequests.join(','));
     assert.equal(new Set(coreHomeRequests).size, coreHomeRequests.length, 'authenticated cold home must request each core data endpoint once: ' + coreHomeRequests.join(','));
     assert.ok(coldPhotoRequests.length <= 1, 'visible business photos must be fetched in at most one cold-home batch: ' + coldPhotoRequests.join(','));
     assert.ok(coreHomeRequests.includes('/rest/v1/app_sections'), 'sections are part of the cold home request budget');
     assert.ok(coreHomeRequests.includes('/rest/v1/businesses'), 'home feed is part of the cold home request budget');
     assert.ok(coreHomeRequests.includes('/rest/v1/rpc/business_rating_summaries'), 'rating summaries should be loaded once');
     assert.ok(coreHomeRequests.includes('/rest/v1/ad_campaigns_v1'), 'home ads catalogue should be loaded once');
+    assert.ok(coreHomeRequests.includes('/rest/v1/ad_creatives_v1'), 'creative IDs should be checked in one bounded batch');
     assert.ok(coreHomeRequests.includes('/rest/v1/rpc/ad_delivery_load_v2'), 'one delivery-load read should cover the bounded campaign set');
     assert.ok(!coreHomeRequests.includes('/rest/v1/home_ad_slots'), 'legacy HomeAds fallback must not issue a second ads request');
     assert.ok(authUserCalls <= 1, 'the session user endpoint should be verified at most once per session');
-    assert.ok(coreHomeRequests.length + authUserCalls <= 6, 'core cold home total including auth verification must not exceed six requests');
+    assert.ok(coreHomeRequests.length + authUserCalls <= 7, 'core cold home total including auth verification must not exceed seven requests');
     const photoCallsBefore = requests.filter(path => path === '/rest/v1/entity_photos').length;
     const photoIds = ['00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004'];
     await page.evaluate(async ids => {
@@ -363,7 +366,7 @@ async function residentGuestAds(browser) {
         priority: 50, quality: 90, ad_creatives_v1: [{ campaign_id: campaignId }]
       }]);
     }
-    if (path === '/rest/v1/ad_creatives_v1') return reply(route, 200, [{ media_type: 'image/png', media_b64: creative }]);
+    if (path === '/rest/v1/ad_creatives_v1') return reply(route, 200, [{ campaign_id: campaignId, media_type: 'image/png', media_b64: creative }]);
     if (path === '/rest/v1/app_sections') return reply(route, 200, [
       { id: 'shops' }, { id: 'services' }, { id: 'education' }, { id: 'games' }, { id: 'requests' }, { id: 'offers' }
     ]);
