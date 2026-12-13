@@ -78,10 +78,10 @@ jobs:
                   used = sorted({name for sample in comp['samples'] for name in sample['summary']['index_names']})
                   lines.append(
                       f"| {table} | {cohort} | {base['warm_median_execution_time_ms']:.3f} | "
-                      f"{comp['warm_median_execution_time_ms']:.3f} | {base['warm_median_shared_buffers']} | "
-                      f"{comp['warm_median_shared_buffers']} | {', '.join(used) or 'No index scan'} |"
+                      f"{comp['warm_median_execution_time_ms']:.3f} | {base['warm_median_total_buffers']} | "
+                      f"{comp['warm_median_total_buffers']} | {', '.join(used) or 'No index scan'} |"
                   )
-          lines += ['', 'Raw JSON plans and index-size measurements are attached as the workflow artifact.']
+          lines += ['', f"Temporary table sizes (bytes): {data.get('table_sizes_bytes', {})}", '', 'Raw JSON plans and index-size measurements are attached as the workflow artifact.']
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
               f.write('\n'.join(lines) + '\n')
           PY
