@@ -635,7 +635,7 @@ def reset_admin_state(cur):
 def main():
     report={"generated_at":datetime.now(timezone.utc).isoformat(),"postgresql":None,"matrix":[],"claim_first_admin":None,
       "safety":{"ephemeral_only":True,"synthetic_only":True,"supabase_used":False,"production_used":False,
-       "application_policy_changed":False,"migration_changed":False,"rollback":False}}
+       "application_policy_changed":False,"migration_changed":False,"migration_applied_ephemerally":False,"rollback":False}}
     conn=psycopg.connect(DSN)
     try:
       with conn.cursor() as c:
@@ -644,6 +644,9 @@ def main():
         report["postgresql"]=c.fetchone()[0]
         if not report["postgresql"].startswith("17."): raise RuntimeError("PostgreSQL 17 required")
         c.execute(DDL)
+        migration_path=Path("supabase/migrations/20261213070000_nargis_authenticated_definer_session_guard_v1.sql")
+        c.execute(migration_path.read_text(encoding="utf-8"))
+        report["safety"]["migration_applied_ephemerally"]=True
         scenarios=[
           ("valid",SESSION,"none"),
           ("revoked",SESSION,"delete"),
@@ -780,6 +783,7 @@ def main():
         report["claim_first_admin"]=claim_cases
         report["security_gaps"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])+sum(1 for x in claim_cases if x["session_case"]!="valid" and x["accepted"] and x["side_effect"])
         report["unexpected_valid_rejections"]=sum(1 for x in report["matrix"] if x["session_case"]=="valid" and not x["accepted"])+sum(1 for x in claim_cases if x["session_case"]=="valid" and not x["accepted"])
+        report["unexpected_invalid_acceptances"]=sum(1 for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"])+sum(1 for x in claim_cases if x["session_case"]!="valid" and x["accepted"])
         report["confirmed_gap_cases"]=[x for x in report["matrix"] if x["session_case"]!="valid" and x["accepted"] and x["side_effect"]]+[x for x in claim_cases if x["session_case"]!="valid" and x["accepted"] and x["side_effect"]]
         report["safety"]["rollback"]=True
         conn.rollback()
@@ -787,10 +791,11 @@ def main():
       OUT.write_text(json.dumps(report,indent=2),encoding="utf-8")
       print(json.dumps({"postgresql":report["postgresql"],"matrix_cases":len(report["matrix"]),
        "security_gaps":report["security_gaps"],"unexpected_valid_rejections":report["unexpected_valid_rejections"],
+       "unexpected_invalid_acceptances":report["unexpected_invalid_acceptances"],
        "claim_first_admin":report["claim_first_admin"],"confirmed_gap_cases":report["confirmed_gap_cases"],
        "safety":report["safety"]},indent=2))
-      if report["unexpected_valid_rejections"] or not report["safety"]["rollback"]:
-        raise RuntimeError("valid-session regression or rollback failure")
+      if report["unexpected_valid_rejections"] or report["unexpected_invalid_acceptances"] or report["security_gaps"] or not report["safety"]["rollback"] or not report["safety"]["migration_applied_ephemerally"]:
+        raise RuntimeError("session-guard regression, migration application, or rollback failure")
     finally:
       conn.close()
 
