@@ -50,7 +50,8 @@ jobs:
           d=json.loads(Path('artifacts/nargis-superadmin-session-guard-v1.json').read_text())
           rows=['## Historical V1 baseline reproduction (expected pre-fix gap)','',
                 f"- PostgreSQL: **{d['postgresql']}**",
-                f"- Historical baseline gap reproduced: **{d['security_gap_found']}**",\n                '- This workflow intentionally runs the pre-remediation fixture. Post-fix verification is the V2 session matrix.' ,
+                f"- Historical baseline gap reproduced: **{d['security_gap_found']}**",
+                '- This workflow intentionally runs the pre-remediation fixture. Post-fix verification is the V2 session matrix.',
                 '', '| Check | Observed | Expected |','|---|---|---|']
           for x in d['checks']:
             observed=x.get('accepted',x.get('rows_affected',x.get('is_account_access_allowed',x.get('admin_paused'))))
