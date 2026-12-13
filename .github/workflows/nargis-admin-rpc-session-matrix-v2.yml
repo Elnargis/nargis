@@ -7,16 +7,16 @@ on:
     paths:
       - '.github/workflows/nargis-admin-rpc-session-matrix-v2.yml'
       - 'scripts/benchmark-nargis-admin-rpc-session-matrix-v2.py'
-      - 'supabase/migrations/20261213070000_nargis_authenticated_definer_session_guard_v1.sql'
-      - 'supabase/migrations/20261213080000_nargis_complete_authenticated_definer_session_guard_v2.sql'
+      - 'supabase/migrations/20261213075449_nargis_authenticated_definer_session_guard_v1.sql'
+      - 'supabase/migrations/20261213075457_nargis_complete_authenticated_definer_session_guard_v2.sql'
   pull_request:
     branches:
       - integration/nargis-final-hardening-v1
     paths:
       - '.github/workflows/nargis-admin-rpc-session-matrix-v2.yml'
       - 'scripts/benchmark-nargis-admin-rpc-session-matrix-v2.py'
-      - 'supabase/migrations/20261213070000_nargis_authenticated_definer_session_guard_v1.sql'
-      - 'supabase/migrations/20261213080000_nargis_complete_authenticated_definer_session_guard_v2.sql'
+      - 'supabase/migrations/20261213075449_nargis_authenticated_definer_session_guard_v1.sql'
+      - 'supabase/migrations/20261213075457_nargis_complete_authenticated_definer_session_guard_v2.sql'
   workflow_dispatch:
 
 permissions:
