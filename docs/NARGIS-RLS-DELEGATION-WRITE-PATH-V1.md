@@ -90,3 +90,14 @@ Do not merge or deploy the candidate. The remaining work is to finish the broade
 - Workflow: `.github/workflows/nargis-rls-write-path-equivalence.yml`
 - Run: [#49067655248](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49067655248)
 - Artifact: `nargis-rls-write-path-equivalence-postgres17` (`16656259472`)
+
+
+## 2026-12-13 release-candidate rerun
+
+- Run: [#49085153606](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49085153606)
+- PostgreSQL 17.12, ephemeral fixture.
+- Read equivalence: **8/8 contexts identical**.
+- Write equivalence: **9/9 outcomes identical**.
+- Transaction rollback: **true**; Supabase and production were not used.
+
+This confirms the tested candidate policy does not change the selected read rows or tested write outcomes in this fixture. It does not certify every business trigger, every table grant, all RPCs, or every live JWT/session integration path. Keep the policy candidate benchmark-only; no application policy change is approved by this result.
