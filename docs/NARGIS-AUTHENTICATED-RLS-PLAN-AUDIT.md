@@ -102,3 +102,16 @@ Create a new ephemeral PostgreSQL 17 harness revision that:
 - PR #14 remains open and draft.
 - The prior full-query benchmark passed on PostgreSQL 17.12 and rolled back its transaction, but its authenticated RLS coverage has the fidelity gaps documented above.
 - The working tree changes for this audit are documentation only. No application policy, query, index, migration, Supabase project, or production resource was changed.
+
+
+## Corrected authenticated RLS benchmark v2 — completed
+
+The P0 harness correction has now been run successfully on ephemeral PostgreSQL 17.12. See [docs/NARGIS-AUTHENTICATED-RLS-BENCHMARK-V2.md](NARGIS-AUTHENTICATED-RLS-BENCHMARK-V2.md) for the full policy mapping, access matrix, root-buffer medians, per-node loop findings, and raw artifact reference.
+
+Verified run: [GitHub Actions #49060980684](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49060980684). The final harness includes app_sections RLS from 20261211141301 as well as business_directory_sections RLS from 20261211150000, authenticated direct-join catalog/offers policies from 20261211150500, and anon-only visibility view grants/use from 20261211150728.
+
+The corrected run contains 25 workload groups (5 query signatures × 5 principal contexts), 5 repetitions each, 15 access checks, and confirms transaction rollback. The public/non-owner, requested-business owner, other-business owner, and admin access checks passed their expected visibility boundaries. Root buffer totals are taken once from the top plan node; per-node loops and rows-removed remain available in the raw EXPLAIN JSON.
+
+The strongest remaining hotspot is global offers: authenticated execution repeats the correlated business/directory-section/app-section visibility path about 2,965 times, while the parent businesses scan removes about 11.8k of 12k synthetic rows. Authenticated plans show additional nested RLS/owner/admin work and materially higher buffer use than anon. This is synthetic evidence only and does not justify an application policy/query/index change by itself.
+
+No application policies, queries, indexes, migrations, Supabase resources, production resources, or deployments were changed. PR #14 remains open and draft; no merge to main.
