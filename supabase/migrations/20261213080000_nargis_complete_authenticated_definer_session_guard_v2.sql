@@ -218,6 +218,18 @@ BEGIN
 END
 $function$;
 
+-- Preserve least-privilege grants after CREATE OR REPLACE.
+REVOKE ALL ON FUNCTION nargis_growth_private.notice_can_send_v2() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION nargis_growth_private.notice_can_send_v2() TO authenticated;
+REVOKE ALL ON FUNCTION nargis_private.my_account_control() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION nargis_private.my_account_control() TO authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.merchant_campaigns_v1() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION nargis_growth_private.merchant_campaigns_v1() TO authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.ad_admin_campaigns_read_v1(integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION nargis_growth_private.ad_admin_campaigns_read_v1(integer, integer) TO authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.broadcast_stats_v2(uuid[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION nargis_growth_private.broadcast_stats_v2(uuid[]) TO authenticated;
+
 -- Public RPC wrappers do not need SECURITY DEFINER. Keep privilege elevation in
 -- the private implementations, where the session guard is enforced, and expose
 -- only SECURITY INVOKER wrappers to PostgREST.
