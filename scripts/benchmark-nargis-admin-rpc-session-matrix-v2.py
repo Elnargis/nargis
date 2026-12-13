@@ -584,6 +584,124 @@ GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestam
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
 GRANT SELECT,INSERT,DELETE ON public.admin_members TO authenticated;
 GRANT SELECT,UPDATE ON public.businesses TO authenticated;
+
+CREATE TABLE nargis_private.definer_probe_effects(
+ rpc text NOT NULL, actor_id uuid, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE FUNCTION nargis_private._record_definer_probe(p_rpc text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ INSERT INTO nargis_private.definer_probe_effects(rpc,actor_id) VALUES(p_rpc,auth.uid());
+ RETURN true;
+END $;
+REVOKE ALL ON FUNCTION nargis_private._record_definer_probe(text) FROM PUBLIC,anon,authenticated;
+
+ALTER TABLE public.ad_campaigns_v1
+ ADD COLUMN title text NOT NULL DEFAULT 'fixture campaign',
+ ADD COLUMN placements text[] NOT NULL DEFAULT ARRAY['home'],
+ ADD COLUMN target_kind text NOT NULL DEFAULT 'business',
+ ADD COLUMN target_value text NOT NULL DEFAULT 'fixture',
+ ADD COLUMN topics text[] NOT NULL DEFAULT '{}',
+ ADD COLUMN keywords text[] NOT NULL DEFAULT '{}',
+ ADD COLUMN areas text[] NOT NULL DEFAULT '{}',
+ ADD COLUMN payment_status text NOT NULL DEFAULT 'paid',
+ ADD COLUMN priority integer NOT NULL DEFAULT 0,
+ ADD COLUMN quality numeric NOT NULL DEFAULT 1,
+ ADD COLUMN created_at timestamptz NOT NULL DEFAULT now();
+CREATE TABLE public.ad_creatives_v1(id uuid PRIMARY KEY,campaign_id uuid NOT NULL,media_type text NOT NULL);
+CREATE TABLE public.ad_bookings_v1(id uuid PRIMARY KEY,campaign_id uuid NOT NULL,agreed_amount numeric,received_amount numeric,status text,confirmed_at timestamptz,currency text);
+CREATE TABLE public.ad_daily_stats_v1(campaign_id uuid PRIMARY KEY,impressions bigint NOT NULL DEFAULT 0,clicks bigint NOT NULL DEFAULT 0);
+CREATE TABLE public.smart_broadcasts_v1(id uuid PRIMARY KEY);
+CREATE TABLE public.smart_notice_inbox_v1(id uuid PRIMARY KEY,broadcast_id uuid,is_read boolean NOT NULL DEFAULT false,opened_at timestamptz);
+CREATE TABLE nargis_growth_private.push_delivery_audit_v2(id uuid PRIMARY KEY,broadcast_id uuid,state text NOT NULL);
+CREATE TABLE nargis_growth_private.notice_images_v2(path text PRIMARY KEY,owner_id uuid NOT NULL);
+CREATE TABLE nargis_private.business_ratings(
+ business_id uuid,reviewer_id uuid,stars smallint,reason text,public_status text,owner_reply text,owner_reply_at timestamptz,updated_at timestamptz DEFAULT now()
+);
+CREATE TABLE public.moderation_audit(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,actor_id uuid,entity_type text,entity_id text,previous_status text,new_status text);
+CREATE TABLE public.community_posts(id uuid PRIMARY KEY,owner_id uuid,status text,revision bigint DEFAULT 1);
+
+CREATE FUNCTION nargis_growth_private.accept_quote_v1(p_id uuid,p_price numeric)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('accept_quote_v1'); END $;
+CREATE FUNCTION nargis_growth_private.merchant_demand_v2(p_business uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN PERFORM nargis_private._record_definer_probe('merchant_demand_v2'); RETURN jsonb_build_object('ok',true); END $;
+CREATE FUNCTION nargis_growth_private.merchant_search_interest_v2(p_business uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN PERFORM nargis_private._record_definer_probe('merchant_search_interest_v2'); RETURN jsonb_build_object('ok',true); END $;
+CREATE FUNCTION nargis_growth_private.push_register_v1(p_role text,p_endpoint text,p_p256dh text,p_auth text,p_enable boolean)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('push_register_v1'); END $;
+CREATE FUNCTION nargis_growth_private.open_smart_notice_v2(p_id uuid,p_role text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('open_smart_notice_v2'); END $;
+CREATE FUNCTION nargis_growth_private.reserve_notice_image_v2(p_mime text)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN PERFORM nargis_private._record_definer_probe('reserve_notice_image_v2'); RETURN 'fixture-image'; END $;
+
+CREATE FUNCTION nargis_private.merchant_metrics(p_business uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN PERFORM nargis_private._record_definer_probe('merchant_metrics'); RETURN jsonb_build_object('ok',true); END $;
+CREATE FUNCTION nargis_private.change_post_lifecycle(p_post uuid,p_action text,p_revision bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('change_post_lifecycle'); END $;
+CREATE FUNCTION nargis_private.can_appeal(t text,k uuid,r bigint)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('can_appeal'); END $;
+CREATE FUNCTION nargis_private.submit_business_rating(p_business_id uuid,p_stars integer,p_reason text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('submit_business_rating'); END $;
+CREATE FUNCTION nargis_private.business_rating_feedback(p_business_id uuid,p_offset integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN PERFORM nargis_private._record_definer_probe('business_rating_feedback'); RETURN jsonb_build_object('ok',true); END $;
+CREATE FUNCTION nargis_private.business_rating_quality_metrics(p_business_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN PERFORM nargis_private._record_definer_probe('business_rating_quality_metrics'); RETURN jsonb_build_object('ok',true); END $;
+CREATE FUNCTION nargis_private.v5_request_admin()
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN PERFORM nargis_private._record_definer_probe('v5_request_admin'); RETURN 'pending'; END $;
+CREATE FUNCTION nargis_private.v5_admin_access_status()
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN PERFORM nargis_private._record_definer_probe('v5_admin_access_status'); RETURN 'pending'; END $;
+
+CREATE FUNCTION nargis_private.reply_business_rating(p_business_id uuid,p_reviewer_id uuid,p_reply text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('reply_business_rating'); END $;
+CREATE FUNCTION nargis_private.moderate_business_rating(p_business_id uuid,p_reviewer_id uuid,p_status text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('moderate_business_rating'); END $;
+CREATE FUNCTION nargis_growth_private.record_personal_search_interest_v1(p_topics text[],p_source_kind text,p_source_id uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN RETURN nargis_private._record_definer_probe('record_personal_search_interest_v1'); END $;
+
+REVOKE ALL ON FUNCTION nargis_growth_private.accept_quote_v1(uuid,numeric) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.merchant_demand_v2(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.merchant_search_interest_v2(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.push_register_v1(text,text,text,text,boolean) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.open_smart_notice_v2(uuid,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.reserve_notice_image_v2(text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.merchant_metrics(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.change_post_lifecycle(uuid,text,bigint) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.can_appeal(text,uuid,bigint) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.submit_business_rating(uuid,integer,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.business_rating_feedback(uuid,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.business_rating_quality_metrics(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.v5_request_admin() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.v5_admin_access_status() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.reply_business_rating(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_private.moderate_business_rating(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION nargis_growth_private.record_personal_search_interest_v1(text[],text,uuid) FROM PUBLIC,anon,authenticated;
+
+GRANT EXECUTE ON FUNCTION nargis_growth_private.accept_quote_v1(uuid,numeric),
+ nargis_growth_private.merchant_demand_v2(uuid),nargis_growth_private.merchant_search_interest_v2(uuid),
+ nargis_growth_private.push_register_v1(text,text,text,text,boolean),nargis_growth_private.open_smart_notice_v2(uuid,text),
+ nargis_growth_private.reserve_notice_image_v2(text),nargis_private.merchant_metrics(uuid),
+ nargis_private.change_post_lifecycle(uuid,text,bigint),nargis_private.can_appeal(text,uuid,bigint),
+ nargis_private.submit_business_rating(uuid,integer,text),nargis_private.business_rating_feedback(uuid,integer),
+ nargis_private.business_rating_quality_metrics(uuid),nargis_private.v5_request_admin(),
+ nargis_private.v5_admin_access_status() TO authenticated;
+
 """
 
 def actor(cur, uid, sid):
