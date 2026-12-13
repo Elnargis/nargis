@@ -18,6 +18,8 @@ SESSION="52000000-0000-0000-0000-000000000001"
 OTHER_SESSION="52000000-0000-0000-0000-000000000009"
 BIZ="53000000-0000-0000-0000-000000000001"
 OWN_BIZ="53000000-0000-0000-0000-000000000002"
+TRIAL_REQUEST="54000000-0000-0000-0000-000000000001"
+TRIAL_CAMPAIGN="55000000-0000-0000-0000-000000000001"
 
 DDL=r"""
 CREATE ROLE anon NOLOGIN;
@@ -354,6 +356,51 @@ END $$;
 CREATE FUNCTION public.notice_permission_set_v2(p_user uuid,p_send boolean)
 RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_growth_private.notice_permission_set_v2(p_user,p_send) $$;
 
+
+CREATE TABLE nargis_growth_private.trial_awards_v2(request_id uuid PRIMARY KEY,campaign_id uuid NOT NULL);
+CREATE FUNCTION nargis_growth_private.claim_trial_v2(p_request uuid,p_campaign uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=auth.uid()) THEN
+  RAISE EXCEPTION 'admin required' USING ERRCODE='42501';
+ END IF;
+ INSERT INTO nargis_growth_private.trial_awards_v2(request_id,campaign_id) VALUES(p_request,p_campaign);
+END $;
+
+CREATE TABLE nargis_growth_private.push_subscriptions_v1(user_id uuid,app_role text);
+INSERT INTO nargis_growth_private.push_subscriptions_v1 VALUES('51000000-0000-0000-0000-000000000009','resident');
+CREATE FUNCTION nargis_growth_private.notice_can_send_v2()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+ SELECT auth.uid() IS NOT NULL AND EXISTS(SELECT 1 FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=auth.uid() AND can_send)
+$;
+CREATE FUNCTION nargis_growth_private.audience_v2(p_audience text,p_area text,p_category text,p_purpose text)
+RETURNS TABLE(recipient_id uuid,app_role text) LANGUAGE sql STABLE AS $
+ SELECT '51000000-0000-0000-0000-000000000009'::uuid,'resident'::text
+$;
+CREATE FUNCTION nargis_growth_private.broadcast_v2(
+ p_audience text,p_area text,p_category text,p_title text,p_body text,p_sound boolean,p_destination text,
+ p_send_at timestamptz,p_preview boolean,p_purpose text,p_image_path text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+DECLARE n integer; people integer; devices integer;
+BEGIN
+ IF NOT nargis_growth_private.notice_can_send_v2() THEN RAISE EXCEPTION 'broadcast permission required' USING ERRCODE='42501'; END IF;
+ IF p_audience NOT IN ('all','resident','business') OR p_area NOT IN ('all','n1','n2')
+  OR p_purpose NOT IN ('general','marketing') THEN RAISE EXCEPTION 'invalid audience'; END IF;
+ SELECT count(*),count(DISTINCT recipient_id) INTO n,people FROM nargis_growth_private.audience_v2(p_audience,p_area,p_category,p_purpose);
+ SELECT count(*) INTO devices FROM nargis_growth_private.push_subscriptions_v1 s
+ JOIN nargis_growth_private.audience_v2(p_audience,p_area,p_category,p_purpose) a
+ ON a.recipient_id=s.user_id AND a.app_role=s.app_role;
+ IF p_preview THEN RETURN jsonb_build_object('recipients',n,'people',people,'devices',devices); END IF;
+ RAISE EXCEPTION 'fixture permits preview only';
+END $;
+CREATE FUNCTION public.smart_broadcast_v2(
+ p_audience text,p_area text,p_category text DEFAULT NULL,p_title text DEFAULT '',p_body text DEFAULT '',
+ p_sound boolean DEFAULT true,p_destination text DEFAULT '#notices',p_send_at timestamptz DEFAULT now(),
+ p_preview boolean DEFAULT true,p_purpose text DEFAULT 'general',p_image_path text DEFAULT NULL)
+RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+ SELECT nargis_growth_private.broadcast_v2(p_audience,p_area,p_category,p_title,p_body,p_sound,p_destination,p_send_at,p_preview,p_purpose,p_image_path)
+$;
+
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE uid uuid:=auth.uid(); owner_uid uuid; r nargis_private.admin_access_requests_v5%ROWTYPE; target_state text;
@@ -417,6 +464,7 @@ GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_ac
  nargis_private.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  nargis_private.v5_decide_admin(uuid,text,text,bigint),
  nargis_growth_private.notice_permission_set_v2(uuid,boolean),nargis_growth_private.notice_permissions_read_v2(),
+ nargis_growth_private.claim_trial_v2(uuid,uuid),nargis_growth_private.broadcast_v2(text,text,text,text,text,boolean,text,timestamptz,boolean,text,text),
  nargis_private.admin_accounts_control_v2(text,integer),nargis_private.admin_accounts(text,integer),
  nargis_private.admin_businesses_control_v1(text,integer),nargis_private.admin_control_audit_v1(integer,text,uuid),nargis_private.v5_admin_access_list(integer),
  nargis_private.set_business_pause(uuid,boolean,bigint),nargis_private.claim_first_admin() TO authenticated;
@@ -428,6 +476,7 @@ GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestam
  public.admin_accounts_control_v1(text,integer),public.admin_accounts_control_v2(text,integer),public.admin_accounts(text,integer),
  public.admin_businesses_control_v1(text,integer),public.admin_control_audit_v1(integer,text,uuid),public.v5_admin_access_list(integer),
  public.v5_decide_admin(uuid,text,text,bigint),public.notice_permission_set_v2(uuid,boolean),public.notice_permissions_read_v2(),
+ public.smart_broadcast_v2(text,text,text,text,text,boolean,text,timestamptz,boolean,text,text),
  public.set_business_pause(uuid,boolean,bigint),public.claim_first_admin() TO authenticated;
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
 GRANT SELECT,INSERT,DELETE ON public.admin_members TO authenticated;
@@ -532,6 +581,10 @@ def main():
            "SELECT count(*)>0 FROM nargis_private.admin_access_requests_v5",()),
           ("notice_permissions_read", "SELECT public.notice_permissions_read_v2() IS NOT NULL",(),
            "SELECT count(*)>0 FROM nargis_growth_private.notification_permissions_v2",()),
+          ("admin_broadcast_preview", "SELECT public.smart_broadcast_v2('all','all',NULL,'session matrix','preview',true,'#notices',now(),true,'general',NULL) IS NOT NULL",(),
+           "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(ADMIN,)),
+          ("admin_claim_trial_award", "SELECT nargis_growth_private.claim_trial_v2(%s,%s) IS NULL",(TRIAL_REQUEST,TRIAL_CAMPAIGN),
+           "SELECT EXISTS(SELECT 1 FROM nargis_growth_private.trial_awards_v2 WHERE request_id=%s)",(TRIAL_REQUEST,)),
           ("notice_permission_grant", "SELECT public.notice_permission_set_v2(%s,true)",(TARGET,),
            "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(TARGET,)),
           ("notice_permission_revoke", "SELECT public.notice_permission_set_v2(%s,false)",(TARGET,),
@@ -553,6 +606,7 @@ def main():
             c.execute("DELETE FROM nargis_private.account_controls WHERE user_id=%s",(TARGET,))
             c.execute("INSERT INTO nargis_private.admin_access_requests_v5(user_id,state,revision) VALUES(%s,'pending',1) ON CONFLICT(user_id) DO UPDATE SET state='pending',revision=1",(TARGET,))
             c.execute("INSERT INTO nargis_growth_private.notification_permissions_v2(user_id,can_manage,can_send) VALUES(%s,false,false) ON CONFLICT(user_id) DO UPDATE SET can_manage=false,can_send=false",(TARGET,))
+            c.execute("DELETE FROM nargis_growth_private.trial_awards_v2 WHERE request_id=%s",(TRIAL_REQUEST,))
             if name=="notice_permission_revoke":
               c.execute("UPDATE nargis_growth_private.notification_permissions_v2 SET can_send=true WHERE user_id=%s",(TARGET,))
             if name in ("notice_permission_grant","notice_permission_revoke"):
