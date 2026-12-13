@@ -1015,9 +1015,26 @@ def main():
           c.execute("SELECT set_config('request.jwt.claims','{}',true)")
           c.execute("SELECT set_config('request.jwt.claim.role','anon',true)")
           c.execute("DELETE FROM nargis_private.definer_probe_effects")
-          row=attempt(c,name,sql,args,
-            "SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",(name,))
-          row.update({"session_case":"anonymous_without_jwt","expected_accepted":True})
+          c.execute("RESET ROLE")
+          c.execute("SAVEPOINT anon_rpc_attempt")
+          error=None
+          accepted=False
+          try:
+            c.execute("SET LOCAL ROLE anon")
+            c.execute(sql,args)
+            result_row=c.fetchone()
+            accepted=bool(result_row[0]) if result_row else True
+            c.execute("RESET ROLE")
+            c.execute("RELEASE SAVEPOINT anon_rpc_attempt")
+          except Exception as exc:
+            c.execute("RESET ROLE")
+            c.execute("ROLLBACK TO SAVEPOINT anon_rpc_attempt")
+            c.execute("RELEASE SAVEPOINT anon_rpc_attempt")
+            error={"type":type(exc).__name__,"sqlstate":getattr(exc,"sqlstate",None)}
+          c.execute("SELECT EXISTS(SELECT 1 FROM nargis_private.definer_probe_effects WHERE rpc=%s)",(name,))
+          probe_row=c.fetchone()
+          row={"rpc":name,"accepted":accepted,"side_effect":bool(probe_row[0]) if probe_row else False,"error":error,
+            "session_case":"anonymous_without_jwt","expected_accepted":True}
           report["anonymous_allowlist"].append(row)
 
         # First-admin bootstrap is tested independently for every session/account state.
