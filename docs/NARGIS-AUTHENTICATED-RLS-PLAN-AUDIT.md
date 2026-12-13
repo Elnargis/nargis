@@ -12,7 +12,8 @@ The previous benchmark is useful for understanding the anonymous public-visibili
 
 There are two further fidelity gaps:
 1. The benchmark does not enable RLS or create the SELECT policy on business_directory_sections that is present in migration 20261211150000_nargis_consolidate_select_rls_v1.sql.
-2. The authenticated global-offers benchmark query searches only title and uses LIMIT 25, while the actual shared queryParams('offers') path searches both title and description, uses the common created_at DESC,id ASC ordering, and requests 25 rows for 24-row display pagination. The anon benchmark uses title OR description, so the two role timings are not an apples-to-apples comparison.
+2. The authenticated global-offers benchmark query searches only title, while the actual shared queryParams('offers') path searches both title and description. The anon benchmark uses title OR description, so the two role timings are not an apples-to-apples comparison. The application requests LIMIT 25 for 24-row display pagination.
+3. The benchmark resident-store query adds fixed area_id=11 and category_id=11 filters. The n03.js storePage path scopes by business_id and does not add those filters; the reference-ui.js resident store data path adds the current region but no category filter. Those benchmark predicates should not be treated as the exact store-page query signature.
 
 Therefore the authenticated timings and plans below are diagnostic clues, not a faithful measurement of the production authenticated policy. Do not use them to justify a policy rewrite yet.
 
@@ -74,7 +75,7 @@ Create a new ephemeral PostgreSQL 17 harness revision that:
 1. Reproduces the exact authenticated catalog/offers policies from 20261211150500, including direct parent-business JOIN predicates and owner/admin OR branches.
 2. Enables RLS and applies the exact business_directory_sections SELECT policy from 20261211150000; include the same app-sections and admin-member semantics.
 3. Keeps the nargis_public_lookup.visible_business_ids view only in the anon policies, matching 20261211150728; do not use it for authenticated until a separate candidate stage is explicitly being tested.
-4. Runs the same resident store and global offers SQL for anon and authenticated users. The global offers search must use the same title/description predicate, and the same LIMIT 25, ordering, area/category, active-window, and offset behavior for both roles.
+4. Runs the same resident store and global offers SQL for anon and authenticated users. The global offers search must use the same title/description predicate, and the same LIMIT 25, ordering, area/category, active-window, and offset behavior for both roles. Resident-store cases must mirror each real call path separately (business_id-only storePage versus business_id plus current region in resident data), without inventing a category filter.
 5. Separately tests authenticated public/non-owner, authenticated owner of the requested business, authenticated owner of a different business, and admin. This distinguishes which OR branch is actually responsible.
 6. Captures per-node actual rows/loops, rows removed by filter, buffers, planning/execution time, sort method, and subplan loops; compare plans after EXPLAIN (ANALYZE, BUFFERS, VERBOSE, SETTINGS, FORMAT JSON).
 7. Uses transaction rollback and synthetic data only.
