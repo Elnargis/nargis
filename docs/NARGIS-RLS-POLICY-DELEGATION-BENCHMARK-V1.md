@@ -67,7 +67,7 @@ Five EXPLAIN ANALYZE BUFFERS repetitions per policy/principal; medians use repet
 | authenticated public/non-owner | 94.539 | 84.264 | 10.9% faster | 34,967 | 23,106 | 33.9% fewer |
 | authenticated requested owner | 99.039 | 87.436 | 11.7% faster | 39,348 | 26,254 | 33.3% fewer |
 | authenticated other owner | 96.384 | 87.035 | 9.7% faster | 35,054 | 23,172 | 33.9% fewer |
-| admin | 100.103 | 88.207 | 11.9% faster | 36,686 | 26,928 | 26.6% fewer |
+| admin | 100.102 | 88.207 | 11.9% faster | 36,686 | 26,928 | 26.6% fewer |
 
 No temporary blocks were reported in either strategy.
 
