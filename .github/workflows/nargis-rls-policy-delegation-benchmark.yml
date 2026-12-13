@@ -1,0 +1,84 @@
+name: NARGIS PostgreSQL 17 RLS Policy Delegation Benchmark
+
+on:
+  push:
+    branches:
+      - work/nargis-performance-optimization-v1
+    paths:
+      - '.github/workflows/nargis-rls-policy-delegation-benchmark.yml'
+      - 'scripts/benchmark-nargis-rls-policy-delegation-v1.py'
+      - 'scripts/benchmark-nargis-authenticated-rls-v2.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rls-policy-delegation:
+    name: Compare direct joins vs businesses-RLS delegation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nargis_benchmark
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_benchmark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nargis_benchmark
+      BENCHMARK_OUTPUT: artifacts/nargis-rls-policy-delegation-v1.json
+      BENCHMARK_REPEATS: '5'
+    steps:
+      - name: Checkout isolated benchmark source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: work/nargis-performance-optimization-v1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned PostgreSQL client
+        run: python -m pip install --disable-pip-version-check 'psycopg[binary]==3.2.3'
+      - name: Run policy comparison on ephemeral PostgreSQL 17
+        run: python scripts/benchmark-nargis-rls-policy-delegation-v1.py
+      - name: Publish benchmark summary
+        if: always() && hashFiles('artifacts/nargis-rls-policy-delegation-v1.json') != ''
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=json.loads(Path('artifacts/nargis-rls-policy-delegation-v1.json').read_text())
+          rows=['## RLS policy delegation benchmark','',
+                f"- PostgreSQL **{d['postgresql']}**; fixture **{d['fixture']}**",
+                f"- Rollback confirmed: **{d['safety']['rollback']}**; tenant checks: **{len(d['tenant_isolation'])}**",
+                f"- Exact ordered result IDs identical across five principals: **{all(x['ordered_ids_identical'] for x in d['result_equivalence_summary'])}**",'',
+                '| Policy shape | Principal | Warm median ms | Shared buffers | Temp blocks | Rows |',
+                '|---|---|---:|---:|---:|---:|']
+          for x in d['strategies']:
+            rows.append(f"| {x['policy']} | {x['principal']} | {x['warm_median_ms']} | {x['warm_median_shared_buffers']} | {x['warm_median_temp_blocks']} | {x['rows_returned']} |")
+          rows += ['', '### Tenant isolation','',
+                   '| Policy shape | Principal | Tenant | Business rows | Offer rows |',
+                   '|---|---|---|---:|---:|']
+          for x in d['tenant_isolation']:
+            rows.append(f"| {x['policy']} | {x['principal']} | {x['target']} | {x['business_rows']} | {x['offer_rows']} |")
+          rows += ['', 'Raw artifact contains full EXPLAIN ANALYZE BUFFERS node details and ordered IDs.']
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
+            f.write('\n'.join(rows)+'\n')
+          PY
+      - name: Upload raw plans and isolation results
+        if: always() && hashFiles('artifacts/nargis-rls-policy-delegation-v1.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nargis-rls-policy-delegation-postgres17
+          path: artifacts/nargis-rls-policy-delegation-v1.json
+          if-no-files-found: error
+          retention-days: 30
