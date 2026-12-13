@@ -65,7 +65,7 @@ CASES = [
 # The two business IDs are deterministic fixture rows: biz-10 belongs to owner-1;
 # biz-4018 belongs to owner-2. Their offers include non-public states.
 TENANT_TARGETS = [
-    ("owner_1_business", fixture.TARGET),
+    ("owner_1_business", fixture.OTHER_PRIVATE),
     ("owner_2_business", fixture.OTHER_OWNER_BIZ),
 ]
 
