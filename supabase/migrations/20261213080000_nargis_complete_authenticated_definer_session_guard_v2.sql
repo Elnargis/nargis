@@ -400,7 +400,7 @@ BEGIN
       AND l.lanname = 'sql'
       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
       AND n.nspname IN ('public', 'nargis_private', 'nargis_growth_private', 'nargis_ads_private', 'nargis_rating_internal')
-      AND format('%I.%I', n.nspname, p.proname) <> ALL (v_sql_safe_allowlist)
+      AND (n.nspname || '.' || p.proname) <> ALL (v_sql_safe_allowlist)
       AND position('require_active_session' IN pg_get_functiondef(p.oid)) = 0
       AND position('is_account_access_allowed' IN pg_get_functiondef(p.oid)) = 0
   ) THEN
