@@ -2,18 +2,18 @@
 
 **Branch:** `work/nargis-performance-optimization-v1`  
 **PR:** [#14](https://github.com/abdelrahmanalaaegy/nargis/pull/14) — open, draft, unmerged  
-**Verified source commit:** `01ef98608c9f5c800de2a9c407b1a24e3fd56596`  
-**PostgreSQL run:** [GitHub Actions #49068387256](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068387256) — workflow success  
-**Artifact:** `nargis-superadmin-session-guard-postgres17`, ID `16656637216`  
+**Verified source commit:** `203b4a5ff111886c69c7b19982e6fb2d6d896328`  
+**PostgreSQL run:** [GitHub Actions #49068571278](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068571278) — workflow success  
+**Artifact:** `nargis-superadmin-session-guard-postgres17`, ID `16656583587`  
 **Engine:** PostgreSQL 17.12
 
 ## Finding
 
-The existing restrictive active-session policy correctly blocks direct table updates when the caller's `auth.sessions` row has been revoked. However, the tested API-facing `public.set_business_control_v1` wrapper is `SECURITY INVOKER` and delegates to a `SECURITY DEFINER` function that checks `auth.uid()` and `nargis_private.v5_is_super_admin()`, but does not call `nargis_private.is_account_access_allowed(..., session_id)`.
+The existing restrictive active-session policy correctly blocks direct table updates when the caller's `auth.sessions` row has been revoked. However, two tested API-facing public wrappers—`public.set_business_control_v1` and `public.set_admin_role_v1`—are `SECURITY INVOKER` functions that delegate to `SECURITY DEFINER` implementations. Both implementations check `auth.uid()` and `nargis_private.v5_is_super_admin()`, but neither calls `nargis_private.is_account_access_allowed(..., session_id)`.
 
 The current `v5_is_super_admin()` predicate relies on the owner invitation, admin membership, verified Google identity, and account-control state. It does not validate the JWT session against `auth.sessions`. The administrative business-control trigger also relies on that same super-admin predicate.
 
-The public wrapper is granted to `authenticated`; it forwards to the private SECURITY DEFINER implementation. Because the implementation executes with its definer's privileges, the table's restrictive RLS session policy does not protect its internal business UPDATE. In the isolated PostgreSQL test, the trigger accepted the update because the stale JWT still satisfied `v5_is_super_admin()`.
+The public wrapper is granted to `authenticated`; it forwards to the private SECURITY DEFINER implementation. Because the implementation executes with its definer's privileges, the table's restrictive RLS session policy does not protect its internal business UPDATE. In the isolated PostgreSQL test, the trigger accepted the business update because the stale JWT still satisfied `v5_is_super_admin()`. The same revoked-session JWT also successfully called `public.set_admin_role_v1` and inserted a new target into `public.admin_members`, proving the issue can reach admin-role grants—not just business pause controls.
 
 ## Evidence from the isolated PostgreSQL 17.12 run
 
@@ -24,6 +24,8 @@ The public wrapper is granted to `authenticated`; it forwards to the private SEC
 | Same super-admin RPC after session revocation | **Accepted** | Rejected |
 | `is_account_access_allowed(user, revoked_session)` | false | false |
 | Business admin pause after revoked-session RPC | **true** | false |
+| Public `set_admin_role_v1` after session revocation | **Accepted** | Rejected |
+| Target user added to `admin_members` | **true** | false |
 
 The detector reports `security_gap_found: true`. Transaction rollback completed. The test used only synthetic identities/businesses on an ephemeral PostgreSQL 17.12 service; Supabase and production were not used.
 
@@ -43,7 +45,7 @@ Treat this as a security blocker before approving any broader RLS optimization o
 
 Next safe step: inventory every authenticated-executable `SECURITY DEFINER` admin RPC that uses `v5_is_super_admin()` or performs administrative writes, then add isolated regression coverage for valid, missing, mismatched, revoked, expired, and suspended sessions. A remediation proposal should explicitly validate `is_account_access_allowed(auth.uid(), nullif(auth.jwt()->>'session_id','')::uuid)` at the SECURITY DEFINER entry point(s), and test the trigger/RPC composition before any migration is proposed.
 
-This report records a confirmed SQL-role-level session-check gap for the tested business-control function; it does not claim every admin RPC is exploitable or that the path is externally reachable over PostgREST without confirming exposed schemas.
+This report records confirmed revoked-session bypasses through two authenticated public RPC wrappers: one can pause a business and one can grant admin membership. Other functions in the inventory remain untested individually; do not infer their exploitability solely from the shared missing check.
 
 
 
@@ -61,5 +63,5 @@ The list is an initial inventory from the reviewed migration definitions, not pr
 
 - Harness: `scripts/benchmark-nargis-superadmin-session-guard-v1.py`
 - Workflow: `.github/workflows/nargis-superadmin-session-guard-audit.yml`
-- Run: [#49068387256](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068387256)
-- Artifact: `nargis-superadmin-session-guard-postgres17` (`16656637216`)
+- Run: [#49068571278](https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49068571278)
+- Artifact: `nargis-superadmin-session-guard-postgres17` (`16656583587`)
