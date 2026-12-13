@@ -22,6 +22,7 @@ on:
     branches: [work/nargis-performance-repair-v1, work/nargis-performance-fix-v2, main]
     paths:
       - '.github/workflows/progressive-app-shell.yml'
+      - 'docs/**'
       - 'src/**'
       - 'index.html'
       - 'business.html'
