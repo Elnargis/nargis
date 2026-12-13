@@ -216,12 +216,12 @@ RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT na
 
 
 CREATE FUNCTION nargis_private.set_account_control(p_user uuid,p_suspended boolean,p_reason text,p_revision bigint)
-RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
-BEGIN RETURN nargis_private.set_account_control_v2(p_user,p_suspended,p_reason,p_revision,NULL); END $;
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN RETURN nargis_private.set_account_control_v2(p_user,p_suspended,p_reason,p_revision,NULL); END $$;
 
 CREATE FUNCTION nargis_private.begin_account_auth_control_v1(
  p_action text,p_user uuid,p_reason text,p_revision bigint,p_suspended_until timestamptz,p_current_banned_until timestamptz)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE changed boolean; c nargis_private.account_controls%ROWTYPE; is_restricted boolean; restriction_until timestamptz;
 BEGIN
  IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
@@ -256,59 +256,59 @@ BEGIN
  RETURN jsonb_build_object('ok',true,'user_id',p_user,'action',p_action,'revision',c.revision,
   'is_restricted',is_restricted,'restriction_until',restriction_until,
   'previous_banned_until',c.auth_ban_previous_until,'auth_sync_pending',true);
-END $;
+END $$;
 
 CREATE FUNCTION public.begin_account_auth_control_v1(
  p_action text,p_user uuid,p_reason text,p_revision bigint,p_suspended_until timestamptz,p_current_banned_until timestamptz)
-RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
- SELECT nargis_private.begin_account_auth_control_v1(p_action,p_user,p_reason,p_revision,p_suspended_until,p_current_banned_until) $;
+RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+ SELECT nargis_private.begin_account_auth_control_v1(p_action,p_user,p_reason,p_revision,p_suspended_until,p_current_banned_until) $$;
 
 CREATE FUNCTION nargis_private.admin_accounts_control_v2(p_query text,p_offset integer)
-RETURNS TABLE(user_id uuid,email text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS TABLE(user_id uuid,email text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
  RETURN QUERY SELECT u.id,u.email FROM auth.users u ORDER BY u.created_at DESC,u.id LIMIT 25 OFFSET greatest(0,p_offset);
-END $;
+END $$;
 CREATE FUNCTION public.admin_accounts_control_v2(p_query text,p_offset integer)
-RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_accounts_control_v2(p_query,p_offset) $;
+RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM nargis_private.admin_accounts_control_v2(p_query,p_offset) $$;
 CREATE FUNCTION public.admin_accounts_control_v1(p_query text,p_offset integer)
-RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_accounts_control_v2(p_query,p_offset) $;
+RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM nargis_private.admin_accounts_control_v2(p_query,p_offset) $$;
 
 CREATE FUNCTION nargis_private.admin_accounts(p_query text,p_offset integer)
-RETURNS TABLE(user_id uuid,email text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS TABLE(user_id uuid,email text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members a WHERE a.user_id=auth.uid()) THEN RAISE EXCEPTION 'not authorized' USING ERRCODE='42501'; END IF;
  RETURN QUERY SELECT u.id,u.email FROM auth.users u ORDER BY u.created_at DESC,u.id LIMIT 25 OFFSET greatest(0,p_offset);
-END $;
+END $$;
 CREATE FUNCTION public.admin_accounts(p_query text,p_offset integer)
-RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_accounts(p_query,p_offset) $;
+RETURNS TABLE(user_id uuid,email text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM nargis_private.admin_accounts(p_query,p_offset) $$;
 
 CREATE FUNCTION nargis_private.admin_businesses_control_v1(p_query text,p_offset integer)
-RETURNS TABLE(business_id uuid,name text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS TABLE(business_id uuid,name text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
  RETURN QUERY SELECT b.id,b.name FROM public.businesses b ORDER BY b.created_at DESC,b.id LIMIT 25 OFFSET greatest(0,p_offset);
-END $;
+END $$;
 CREATE FUNCTION public.admin_businesses_control_v1(p_query text,p_offset integer)
-RETURNS TABLE(business_id uuid,name text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_businesses_control_v1(p_query,p_offset) $;
+RETURNS TABLE(business_id uuid,name text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM nargis_private.admin_businesses_control_v1(p_query,p_offset) $$;
 
 CREATE FUNCTION nargis_private.admin_control_audit_v1(p_offset integer,p_target_type text DEFAULT NULL,p_target_id uuid DEFAULT NULL)
-RETURNS TABLE(id bigint,action text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS TABLE(id bigint,action text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF auth.uid() IS NULL OR NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
  RETURN QUERY SELECT a.id,a.action FROM nargis_private.admin_control_audit a ORDER BY a.created_at DESC,a.id DESC LIMIT 50 OFFSET greatest(0,p_offset);
-END $;
+END $$;
 CREATE FUNCTION public.admin_control_audit_v1(p_offset integer,p_target_type text DEFAULT NULL,p_target_id uuid DEFAULT NULL)
-RETURNS TABLE(id bigint,action text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.admin_control_audit_v1(p_offset,p_target_type,p_target_id) $;
+RETURNS TABLE(id bigint,action text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM nargis_private.admin_control_audit_v1(p_offset,p_target_type,p_target_id) $$;
 
 CREATE FUNCTION nargis_private.v5_admin_access_list(p_offset integer DEFAULT 0)
-RETURNS TABLE(user_id uuid,state text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+RETURNS TABLE(user_id uuid,state text) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  IF NOT nargis_private.v5_is_super_admin() THEN RAISE EXCEPTION 'super admin required' USING ERRCODE='42501'; END IF;
  RETURN QUERY SELECT r.user_id,r.state FROM nargis_private.admin_access_requests_v5 r ORDER BY r.requested_at DESC LIMIT 100 OFFSET greatest(0,p_offset);
-END $;
+END $$;
 CREATE FUNCTION public.v5_admin_access_list(p_offset integer DEFAULT 0)
-RETURNS TABLE(user_id uuid,state text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT * FROM nargis_private.v5_admin_access_list(p_offset) $;
+RETURNS TABLE(user_id uuid,state text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM nargis_private.v5_admin_access_list(p_offset) $$;
 
 CREATE FUNCTION nargis_private.v5_decide_admin(p_user uuid,p_action text,p_reason text,p_revision bigint)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
