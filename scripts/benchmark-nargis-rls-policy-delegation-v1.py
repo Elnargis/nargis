@@ -28,7 +28,7 @@ TARGETS = [
     {"key": "owner1_private_a", "id": uid_for("rls-owner1-private-a"), "owner": fixture.UID1, "directory": False, "public": False},
     {"key": "owner1_private_b", "id": uid_for("rls-owner1-private-b"), "owner": fixture.UID1, "directory": False, "public": False},
     {"key": "owner2_private", "id": uid_for("rls-owner2-private"), "owner": fixture.UID2, "directory": False, "public": False},
-    {"key": "public_business", "id": uid_for("rls-public-business"), "owner": fixture.PUBLIC_UID, "directory": True, "public": True},
+    {"key": "public_business", "id": uid_for("rls-public-business"), "owner": uid_for("public-business-distinct-owner"), "directory": True, "public": True},
     {"key": "paused_business", "id": uid_for("rls-paused-business"), "owner": fixture.PUBLIC_UID, "directory": True, "public": True},
     {"key": "admin_paused_active", "id": uid_for("rls-admin-paused-active"), "owner": fixture.PUBLIC_UID, "directory": True, "public": True},
     {"key": "admin_paused_expired", "id": uid_for("rls-admin-paused-expired"), "owner": fixture.PUBLIC_UID, "directory": True, "public": True},
