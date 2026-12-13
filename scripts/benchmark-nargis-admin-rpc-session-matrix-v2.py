@@ -362,15 +362,47 @@ CREATE FUNCTION public.notice_permission_set_v2(p_user uuid,p_send boolean)
 RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$ SELECT nargis_growth_private.notice_permission_set_v2(p_user,p_send) $$;
 
 
-CREATE TABLE nargis_growth_private.trial_awards_v2(request_id uuid PRIMARY KEY,campaign_id uuid NOT NULL);
+CREATE TABLE public.ad_trial_policy_v2(singleton boolean PRIMARY KEY,enabled boolean NOT NULL,duration_days integer NOT NULL,max_awards integer NOT NULL);
+CREATE TABLE public.ad_requests_v1(
+ id uuid PRIMARY KEY,trial_requested boolean NOT NULL,status text NOT NULL,quoted_price numeric,
+ preferred_days integer NOT NULL,business_id uuid NOT NULL,requester_id uuid NOT NULL
+);
+CREATE TABLE public.ad_campaigns_v1(
+ id uuid PRIMARY KEY,business_id uuid NOT NULL,enabled boolean NOT NULL,approval_status text NOT NULL,
+ starts_at timestamptz NOT NULL,ends_at timestamptz NOT NULL
+);
+INSERT INTO public.ad_trial_policy_v2 VALUES(true,true,7,5);
+INSERT INTO public.ad_requests_v1 VALUES
+ ('54000000-0000-0000-0000-000000000001',true,'accepted',0,5,'53000000-0000-0000-0000-000000000001','51000000-0000-0000-0000-000000000009');
+INSERT INTO public.ad_campaigns_v1 VALUES
+ ('55000000-0000-0000-0000-000000000001','53000000-0000-0000-0000-000000000001',false,'draft',now(),now()+interval '4 days');
+CREATE TABLE nargis_growth_private.trial_awards_v2(
+ request_id uuid PRIMARY KEY,campaign_id uuid NOT NULL UNIQUE,business_id uuid NOT NULL,requester_id uuid NOT NULL,
+ duration_days integer NOT NULL,activated boolean NOT NULL DEFAULT false
+);
 CREATE FUNCTION nargis_growth_private.claim_trial_v2(p_request uuid,p_campaign uuid)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+DECLARE r public.ad_requests_v1%ROWTYPE;p public.ad_trial_policy_v2%ROWTYPE;c public.ad_campaigns_v1%ROWTYPE;
 BEGIN
  IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=auth.uid()) THEN
   RAISE EXCEPTION 'admin required' USING ERRCODE='42501';
  END IF;
- INSERT INTO nargis_growth_private.trial_awards_v2(request_id,campaign_id) VALUES(p_request,p_campaign);
-END $$;
+ PERFORM pg_advisory_xact_lock(2026121002);
+ SELECT * INTO p FROM public.ad_trial_policy_v2 WHERE singleton;
+ SELECT * INTO r FROM public.ad_requests_v1 WHERE id=p_request FOR UPDATE;
+ SELECT * INTO c FROM public.ad_campaigns_v1 WHERE id=p_campaign;
+ IF NOT p.enabled OR r.id IS NULL OR NOT r.trial_requested OR r.status<>'accepted'
+  OR r.quoted_price IS DISTINCT FROM 0 OR r.preferred_days>p.duration_days OR c.id IS NULL
+  OR c.business_id<>r.business_id OR c.enabled OR c.approval_status<>'draft'
+  OR c.ends_at-c.starts_at>make_interval(days=>r.preferred_days) THEN
+  RAISE EXCEPTION 'trial not eligible';
+ END IF;
+ IF (SELECT count(*) FROM nargis_growth_private.trial_awards_v2)>=p.max_awards THEN
+  RAISE EXCEPTION 'trial allocation exhausted';
+ END IF;
+ INSERT INTO nargis_growth_private.trial_awards_v2(request_id,campaign_id,business_id,requester_id,duration_days)
+ VALUES(r.id,c.id,r.business_id,r.requester_id,r.preferred_days);
+END $;
 
 CREATE TABLE nargis_growth_private.push_subscriptions_v1(user_id uuid,app_role text);
 INSERT INTO nargis_growth_private.push_subscriptions_v1 VALUES('51000000-0000-0000-0000-000000000009','resident');
