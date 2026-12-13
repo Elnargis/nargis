@@ -188,8 +188,6 @@ def main():
      c.execute("SELECT count(*) FROM catalog_items WHERE business_id=%s::uuid",(biz,))
      items=c.fetchone()[0]
      report["access_checks"].append({"case":case,"resource":check_name,"business_visible":visible,"catalog_rows_visible":items})
-    if case in ("authenticated_requested_owner","authenticated_other_owner","admin"):
-     continue
     for qname,sql,params in queries:
      c.execute("RESET ROLE"); c.execute("SELECT set_config('request.jwt.claim.sub',%s,true)",(uid or "",))
      c.execute("SET LOCAL ROLE "+role)
