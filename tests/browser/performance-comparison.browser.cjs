@@ -79,7 +79,7 @@ async function measure(browser, origin, role, pagePath) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await page.route('https://fonts.googleapis.com/**', route => route.abort());
   await page.route('https://fonts.gstatic.com/**', route => route.abort());
-  await page.route('https://**/*.supabase.co/**', route => route.abort());
+  await page.route(/https:\/\/[^/]+\.supabase\.co\/.*/, route => route.abort());
 
   const startedAt = Date.now();
   await page.goto(origin + pagePath, { waitUntil: 'domcontentloaded', timeout: 30000 });
