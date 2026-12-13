@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const n03=fs.readFileSync('n03.js','utf8'),notices=fs.readFileSync('notices-v52.js','utf8');
 const migration=fs.readFileSync('supabase/migrations/20261212193000_nargis_personal_interest_notifications_v1.sql','utf8');
-const sessionGuardMigration=fs.readFileSync('supabase/migrations/20261213160000_nargis_personal_interest_notifications_session_guard_v1.sql','utf8');
+const sessionGuardMigration=fs.readFileSync('supabase/migrations/20261213153654_nargis_personal_interest_notifications_session_guard_v1.sql','utf8');
 
 test('search-interest taxonomy recognizes specific Arabic intent and ignores broad queries',()=>{
  const start=n03.indexOf('const personalInterestAliasesV1='),end=n03.indexOf('// Bounded Arabic spelling alternatives',start);
