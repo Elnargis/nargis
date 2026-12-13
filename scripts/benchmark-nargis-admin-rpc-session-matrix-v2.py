@@ -318,6 +318,23 @@ CREATE FUNCTION public.v5_admin_access_list(p_offset integer DEFAULT 0)
 RETURNS TABLE(user_id uuid,state text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$ SELECT * FROM nargis_private.v5_admin_access_list(p_offset) $$;
 
 
+CREATE FUNCTION nargis_growth_private.notice_permissions_read_v2()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $
+DECLARE send_allowed boolean; manage_allowed boolean; members jsonb:='[]';
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_members WHERE user_id=auth.uid()) THEN
+  RAISE EXCEPTION 'admin required' USING ERRCODE='42501';
+ END IF;
+ SELECT can_send,can_manage INTO send_allowed,manage_allowed FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=auth.uid();
+ IF coalesce(manage_allowed,false) THEN
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id',a.user_id,'can_send',coalesce(n.can_send,false),'can_manage',coalesce(n.can_manage,false)) ORDER BY a.user_id),'[]')
+  INTO members FROM public.admin_members a LEFT JOIN nargis_growth_private.notification_permissions_v2 n ON n.user_id=a.user_id;
+ END IF;
+ RETURN jsonb_build_object('can_send',coalesce(send_allowed,false),'can_manage',coalesce(manage_allowed,false),'members',members);
+END $;
+CREATE FUNCTION public.notice_permissions_read_v2()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $ SELECT nargis_growth_private.notice_permissions_read_v2() $;
+
 CREATE FUNCTION nargis_growth_private.notice_permission_set_v2(p_user uuid,p_send boolean)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
@@ -399,7 +416,7 @@ GRANT EXECUTE ON FUNCTION auth.uid(),auth.jwt(),auth.role(),nargis_private.is_ac
  nargis_private.set_account_control(uuid,boolean,text,bigint),
  nargis_private.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  nargis_private.v5_decide_admin(uuid,text,text,bigint),
- nargis_growth_private.notice_permission_set_v2(uuid,boolean),
+ nargis_growth_private.notice_permission_set_v2(uuid,boolean),nargis_growth_private.notice_permissions_read_v2(),
  nargis_private.admin_accounts_control_v2(text,integer),nargis_private.admin_accounts(text,integer),
  nargis_private.admin_businesses_control_v1(text,integer),nargis_private.admin_control_audit_v1(integer,text,uuid),nargis_private.v5_admin_access_list(integer),
  nargis_private.set_business_pause(uuid,boolean,bigint),nargis_private.claim_first_admin() TO authenticated;
@@ -410,7 +427,7 @@ GRANT EXECUTE ON FUNCTION public.set_business_control_v1(uuid,text,text,timestam
  public.begin_account_auth_control_v1(text,uuid,text,bigint,timestamptz,timestamptz),
  public.admin_accounts_control_v1(text,integer),public.admin_accounts_control_v2(text,integer),public.admin_accounts(text,integer),
  public.admin_businesses_control_v1(text,integer),public.admin_control_audit_v1(integer,text,uuid),public.v5_admin_access_list(integer),
- public.v5_decide_admin(uuid,text,text,bigint),public.notice_permission_set_v2(uuid,boolean),
+ public.v5_decide_admin(uuid,text,text,bigint),public.notice_permission_set_v2(uuid,boolean),public.notice_permissions_read_v2(),
  public.set_business_pause(uuid,boolean,bigint),public.claim_first_admin() TO authenticated;
 GRANT SELECT(user_id) ON public.admin_members TO authenticated;
 GRANT SELECT,INSERT,DELETE ON public.admin_members TO authenticated;
@@ -513,6 +530,8 @@ def main():
            "SELECT count(*)>0 FROM nargis_private.admin_control_audit",()),
           ("v5_admin_access_list_read", "SELECT EXISTS(SELECT 1 FROM public.v5_admin_access_list(0))",(),
            "SELECT count(*)>0 FROM nargis_private.admin_access_requests_v5",()),
+          ("notice_permissions_read", "SELECT public.notice_permissions_read_v2() IS NOT NULL",(),
+           "SELECT count(*)>0 FROM nargis_growth_private.notification_permissions_v2",()),
           ("notice_permission_grant", "SELECT public.notice_permission_set_v2(%s,true)",(TARGET,),
            "SELECT can_send FROM nargis_growth_private.notification_permissions_v2 WHERE user_id=%s",(TARGET,)),
           ("notice_permission_revoke", "SELECT public.notice_permission_set_v2(%s,false)",(TARGET,),
