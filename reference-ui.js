@@ -68,7 +68,7 @@ function videoDialog(title,eyebrow,body,trigger){
 }
 function videoSetArea(a){if(!videoAreas.some(x=>x[0]===a))return;region.value=a;storage.set('nargis-region',a);videoState.page=0;}
 async function videoMenuOpen(trigger){
- const activeIds=new Set(await window.nargisVisibleSectionIds().catch(()=>[])),directoryIds=['shops','food','services','homebiz','delivery','property','health','education','games','car_services'];
+ const activeIds=new Set(await window.nargisVisibleSectionIds().catch(()=>[])),directoryIds=window.NARGIS_TAXONOMY.sections.map(section=>section.id);
  const visible=item=>{const href=item[0];if(href==='#directory-ui')return directoryIds.some(id=>activeIds.has(id));if(href==='#offers-ui')return activeIds.has('offers');if(href==='#category/requests')return activeIds.has('requests');if(href==='#category/news')return activeIds.has('news');return true;};
  const primaryItems=videoMenu.slice(0,6).filter(visible),extraItems=videoMenu.slice(6).filter(visible);
  const rows=items=>items.map(([url,label,icon])=>'<a href="'+url+'"><span>'+refIcon(icon,21)+esc(label)+'</span>'+refIcon('chevron',17)+'</a>').join('');
