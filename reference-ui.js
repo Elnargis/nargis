@@ -33,8 +33,8 @@ building:'<path d="M4 21V6h6V3h10v18zM8 10h2m4-3h2m-2 4h2m-2 4h2m-6 6v-5h4v5"/>'
 });
 const videoTabs=[['#home','اكتشف','compass'],['#directory-ui','الدليل','shop'],['#offers-ui','العروض','tag'],['#maintenance-ui','الصيانة','wrench']];
 const videoMenu=[['#home','الرئيسية','home'],['#directory-ui','المحلات والخدمات','directory'],['#offers-ui','العروض','tag'],['#category/requests','مين عنده؟','qa'],['#notices','الإشعارات','bell'],['#account','حسابي','user'],['#category/news','أخبار المنطقة','news'],['#favorites','المفضلة','bookmark'],['#publish','شارك مع جيرانك','plus'],['#compare','أوفر فين؟','tag'],['#groups','الشراء الجماعي','tag'],['#my-reports','بلاغاتي','qa']];
-const videoCats=[['','الكل','',''],['food','مطاعم وأكل','food',''],['grocery','سوبر ماركت وأغذية','grocery',''],['health','صحة','health',''],['beauty','تجميل','beauty',''],['services','صنايعية','services',''],['home_services','خدمات منزلية وعامة','home_services',''],['car_services','سيارات','car_services',''],['education','تعليم','education',''],['games','رياضة وترفيه','games',''],['shops','محلات','shops',''],['delivery','توصيل ونقل','delivery',''],['homebiz','مشروعات منزلية وشغل يدوي','homebiz',''],['property','العقارات','property','']];
-const videoAreas=[['all','الكل'],['n1','النرجس 1'],['n2','النرجس 2']];
+const videoCats=[['','الكل','',''],...window.NARGIS_TAXONOMY.sections.map(({id,name})=>[id,name,id,''])];
+const videoAreas=[['all','الكل'],['n1','النرجس 1 · 645 عمارة'],['n2','النرجس 2 · 309 عمارة']];
 const videoState={cat:'',q:'',sort:'auto',page:0};
 // Keep return state in memory only, never in persistent storage or public URLs.
 let videoRenderedHash=location.hash||'#home',videoDetailOrigin=null,videoPendingReturn=null;
@@ -222,7 +222,7 @@ window.nargisCachedVisibleSectionIds=()=>{const rows=api.cached('/rest/v1/app_se
 window.nargisVisibleSectionIds=async function(forceRefresh=false){const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'},{public:true,forceRefresh});return rows.map(x=>x.id);};
 window.nargisDirectorySelection=()=>({q:videoState.q||'',cat:videoState.cat||'',sort:videoState.sort||'auto',page:videoState.page||0});
 window.nargisDirectoryUpdate=({q=videoState.q,cat=videoState.cat,sort=videoState.sort,page=videoState.page}={})=>{videoState.q=String(q||'').trim().slice(0,80);videoState.cat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'';videoState.sort=sort==='latest'?'latest':'auto';videoState.page=Number.isInteger(page)&&page>=0?Math.min(page,100):0;};
-window.nargisDirectoryFilters=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return videoCats.filter(row=>row[0]&&(!row[2]||active.has(row[2]))).map(([id,label])=>[id,label]);};
+window.nargisDirectoryFilters=async()=>{const rows=await api.rest('app_sections',{select:'id,name,sort_order',is_enabled:'eq.true',order:'sort_order.asc',limit:'100'});const active=new Set(window.NARGIS_TAXONOMY.sections.map(section=>section.id));return rows.filter(row=>active.has(row.id)).map(row=>[row.id,row.name]);};
 window.nargisDirectorySpecialties=async()=>{const rows=await api.rest('business_subcategories',{select:'id,name,category_id',enabled:'eq.true',order:'category_id.asc,name.asc,id.asc',limit:'1000'});return rows.filter(r=>validId(r.id)&&businessCategories.has(r.category_id)).map(r=>({id:'specialty:'+r.id,name:r.name,group:catName(r.category_id)}));};
 let directoryPageRequestEpoch=0;
 window.nargisCancelDirectoryPage=()=>{directoryPageRequestEpoch++;};
@@ -302,7 +302,7 @@ window.nargisBusinessFormData=async function(id=''){
 window.nargisSaveBusiness=async function(id,form){
  const user=await api.user();if(!user)throw Error('سجّل الدخول قبل إرسال النشاط.');const profile=await api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'});if(!profileComplete02(profile[0],'business'))throw Error('كمّل بيانات حسابك أولًا.');
  if(!form.contact_consent)throw Error('وافق على نشر رقم التواصل بعد اعتماد النشاط.');
- const categories=new Set(['shops','food','grocery','services','home_services','homebiz','delivery','property','health','beauty','education','games','car_services']),phone=String(form.public_phone||'');
+ const categories=new Set(window.NARGIS_TAXONOMY.sections.map(section=>section.id)),phone=String(form.public_phone||'');
  if(!/^01[0125][0-9]{8}$/.test(phone))throw Error('أدخل رقم هاتف مصري صحيحًا.');
  if(!categories.has(form.category_id)||!['n1','n2'].includes(form.area_id)||!Object.hasOwn(serviceModes12,form.service_mode))throw Error('اختر تصنيفًا ومنطقة وطريقة خدمة صحيحة.');
  if(!validId(form.subcategory_id))throw Error('اختيار التخصص إجباري قبل حفظ النشاط.');
