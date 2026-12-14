@@ -132,7 +132,7 @@ test('V2 brand assets retain the approved flower and distinct role motifs',()=>{
 });
 
 test('resident discovery includes the original and new approved directory categories and current offer cards',()=>{
-  const app=read('src/main.jsx')+read('src/business-workspace.jsx')+read('src/resident-home-workspace.jsx')+read('src/resident-store-workspace.jsx')+read('src/resident-offers.jsx')+read('src/resident-catalog-shared.jsx'),taxonomy=read('taxonomy-v2.js');for(const id of ['food','grocery','health','beauty','services','home_services','car_services','education','games','shops','delivery','homebiz'])assert.match(taxonomy,new RegExp("id:'"+id+"'"));assert.doesNotMatch(taxonomy,/id:'property'/);assert.match(app,/visibleHomeCategories\.map/);
+  const app=read('src/main.jsx')+read('src/business-workspace.jsx')+read('src/resident-home-workspace.jsx')+read('src/resident-store-workspace.jsx')+read('src/resident-offers.jsx')+read('src/resident-catalog-shared.jsx'),taxonomy=read('public/taxonomy-v2.js');for(const id of ['food','grocery','health','beauty','services','home_services','car_services','education','games','shops','delivery','homebiz'])assert.match(taxonomy,new RegExp("id:'"+id+"'"));assert.doesNotMatch(taxonomy,/id:'property'/);assert.match(app,/visibleHomeCategories\.map/);
   assert.match(read('app.js'),/const tileIcon=id=>`<svg/);
   assert.match(app,/className="offer-card"/);
   assert.match(read('src/resident-directory-workspace.jsx'),/function ResidentDirectory/);assert.ok(read('src/resident-routes.jsx').includes('resident-directory-workspace.jsx'));
