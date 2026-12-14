@@ -27,9 +27,9 @@ export function BusinessForm({active,ready,routeHash,shared}) {
   const primaryCategory=config.categories.find(([id])=>id===form.category_id)?.[1]||'';
   const allowedExtraIds=[...new Set(config.specialtyDirectoryMap.filter(x=>x.subcategory_id===form.subcategory_id).map(x=>x.section_id).filter(id=>id!==form.category_id))];
   const allowedExtraSections=config.directorySections.filter(section=>allowedExtraIds.includes(section.id));
-  const selectedExtraIds=(form.directory_section_ids||[]).filter(id=>id!==form.category_id);
+  const selectedExtraIds=(form.directory_section_ids||[]).filter(id=>id!==form.category_id&&allowedExtraIds.includes(id)).slice(0,2);
   const toggleExtraSection=id=>{
-    const current=(form.directory_section_ids||[]).filter(value=>value!==form.category_id);
+    const current=(form.directory_section_ids||[]).filter(value=>value!==form.category_id&&allowedExtraIds.includes(value)).slice(0,2);
     const next=current.includes(id)?current.filter(value=>value!==id):current.length>=2?current:[...current,id];
     set('directory_section_ids',[form.category_id,...next].filter(Boolean));
   };
