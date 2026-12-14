@@ -169,6 +169,12 @@ create policy business_subcategory_directory_sections_read on public.business_su
   exists(select 1 from public.app_sections a where a.id=section_id and a.is_enabled)
  );
 
+drop policy if exists nargis_active_session_guard on public.business_subcategory_directory_sections;
+create policy nargis_active_session_guard on public.business_subcategory_directory_sections
+as restrictive for all to authenticated
+using (nargis_private.is_account_access_allowed((select auth.uid()),(nullif((auth.jwt()->>'session_id'),'')::uuid)))
+with check (nargis_private.is_account_access_allowed((select auth.uid()),(nullif((auth.jwt()->>'session_id'),'')::uuid)));
+
 insert into public.business_subcategory_directory_sections(subcategory_id,section_id)
 select s.id,v.section_id
 from public.business_subcategories s
@@ -255,7 +261,10 @@ declare
  inserted_count integer;
  selected_count integer;
 begin
- if auth.uid() is null or p_business_id is null or p_section_ids is null
+ if auth.uid() is null or not nargis_private.is_account_access_allowed((select auth.uid()),(nullif((auth.jwt()->>'session_id'),'')::uuid)) then
+   raise exception 'active session required' using errcode='42501';
+ end if;
+ if p_business_id is null or p_section_ids is null
     or cardinality(p_section_ids)<1 or cardinality(p_section_ids)>3
     or array_position(p_section_ids,null) is not null then
    raise exception 'invalid directory selection' using errcode='22023';
