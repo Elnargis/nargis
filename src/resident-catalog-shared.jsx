@@ -5,8 +5,8 @@ export const homeCategories=[
 ];
 export const homeCategorySections={food:'food',grocery:'grocery',health:'health',beauty:'beauty',services:'services',home_services:'home_services',car_services:'car_services',education:'education',games:'games',shops:'shops',delivery:'delivery',homebiz:'homebiz',property:'property'};
 
-const commerceArtIds=['food','grocery','health','beauty','services','home_services','car_services','education','games','shops','delivery','homebiz','property'];
-export function CommerceCategoryArt({id}){if(id==='games')return <span aria-hidden="true" className="commerce-art commerce-art-emoji">🎮</span>;if(id==='car_services')return <span aria-hidden="true" className="commerce-art commerce-art-emoji">🚗</span>;return <span aria-hidden="true" className="commerce-art" data-art={commerceArtIds.indexOf(id)}><img src="assets/hd/commerce-v4-icons.svg" alt="" width="320" height="128" decoding="async"/></span>;}
+const commerceEmojis={food:'🍽️',grocery:'🥬',health:'🩺',beauty:'💄',services:'🛠️',home_services:'🧹',car_services:'🚗',education:'📚',games:'🎮',shops:'🛍️',delivery:'🛵',homebiz:'🧵',property:'🏠'};
+export function CommerceCategoryArt({id}){return <span aria-hidden="true" className="commerce-art commerce-art-emoji">{commerceEmojis[id]||'📍'}</span>;}
 
 export function ResidentApprovedBusinessCard({row,index,rating,Icon,ApprovedBusinessPhoto,RatingStars}) {
  const [saved,setSaved]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
