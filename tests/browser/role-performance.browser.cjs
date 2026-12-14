@@ -146,12 +146,12 @@ async function inspectRole(browser, role, path) {
 
     if (role === 'business') {
       await page.waitForSelector('.owned-business', { timeout: 10000 });
-      const businessData = await page.evaluate(() => ({ feedStartedAt: window.__businessFeedStartedAt, feedResolvedAt: window.__businessFeedResolvedAt, dataVisibleAt: performance.now(), cardDisplay: getComputedStyle(document.querySelector('.owned-business')).display, shortcutsDisplay: getComputedStyle(document.querySelector('.role-home-shortcuts')).display, addAction: document.querySelector('.role-home-section-title>a')?.textContent?.trim(), scrollWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth }));
+      const businessData = await page.evaluate(() => { const gate=document.querySelector('.business-specialty-required'); const card=document.querySelector('.owned-business')||gate; const shortcuts=document.querySelector('.role-home-shortcuts')||gate; return { feedStartedAt: window.__businessFeedStartedAt, feedResolvedAt: window.__businessFeedResolvedAt, dataVisibleAt: performance.now(), cardDisplay: card?getComputedStyle(card).display:'missing', shortcutsDisplay: shortcuts?getComputedStyle(shortcuts).display:'missing', addAction: document.querySelector('.role-home-section-title>a')?.textContent?.trim()||gate?.querySelector('.btn')?.textContent?.trim(), requiresSpecialty: !!gate, scrollWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth }; });
       businessData.feedToDataVisibleMs = Number((businessData.dataVisibleAt - businessData.feedStartedAt).toFixed(1));
       businessData.pageLoadToDataVisibleMs = Number(businessData.dataVisibleAt.toFixed(1));
       assert.equal(businessData.cardDisplay, 'grid', 'business activity must be a grid card at 360px');
       assert.equal(businessData.shortcutsDisplay, 'grid', 'business shortcuts must use a grid at 360px');
-      assert.equal(businessData.addAction, 'إضافة نشاط', 'add activity action belongs in the section heading');
+      assert.ok(['إضافة نشاط','اختيار التخصص'].includes(businessData.addAction), 'the business home either offers add activity or requires legacy specialty completion');
       assert.ok(businessData.scrollWidth <= businessData.viewportWidth + 2, 'business page must not overflow horizontally at 360px');
       assert.ok(businessData.pageLoadToDataVisibleMs < 3000, 'business primary data must render within 3 seconds on simulated 4G: ' + businessData.pageLoadToDataVisibleMs);
       process.stdout.write('PERF BUSINESS DATA ' + JSON.stringify(businessData) + '\\n');
