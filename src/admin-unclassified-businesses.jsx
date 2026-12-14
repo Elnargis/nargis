@@ -28,7 +28,7 @@ export default function AdminUnclassifiedBusinesses({ready}){
       <h1>أنشطة بلا تخصص</h1>
       <p>قائمة الأنشطة التي لم يحدد أصحابها تخصصًا بعد. تظل ظاهرة في أقسامها الحالية ولا يتم تخمين تخصصاتها أو إخفاؤها.</p>
     </header>
-    {state==='loading'?<div className="ux-queue-skeletons" role="status" aria-label="جاري تحميل الأنشطة">{[0,1,2].map(i=><div className="content-skeleton" key={i}/>)}</div>:null}
+    {state==='loading'?<div className="ux-queue-skeletons" role="status" aria-label="جاري تحميل الأنشطة">{[0,1,2].map(i=><div className="ux-content-skeleton ux-skeleton-queue" key={i} aria-hidden="true"><span className="ux-skeleton-media"/><div className="ux-skeleton-copy"><i/><i/><i/></div><span className="ux-skeleton-action"/></div>)}</div>:null}
     {state==='signed-out'?<section className="role-home-message"><b>سجّل الدخول</b><p>سجّل الدخول بحساب الإدارة لعرض القائمة.</p><a className="btn" href="#account">تسجيل الدخول</a></section>:null}
     {state==='unauthorized'?<section className="role-home-message"><b>لا توجد صلاحية إدارة</b><p>هذه الصفحة متاحة لأعضاء الإدارة المعتمدين فقط.</p></section>:null}
     {state==='error'?<section className="role-home-message" role="alert"><b>تعذر تحميل القائمة</b><p>تحقق من الاتصال وحاول مرة أخرى.</p><button className="btn secondary" type="button" onClick={()=>setAttempt(value=>value+1)}>إعادة المحاولة</button></section>:null}
