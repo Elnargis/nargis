@@ -80,6 +80,8 @@ function legacyShell() {
         if(file==='_headers')writeFileSync(path.join(out,file),readLegacy(file));
         else copyFileSync(path.join(root,file),path.join(out,file));
       }
+      // Shared business taxonomy is a classic script loaded before the legacy runtime.
+      copyFileSync(path.join(root,'public/taxonomy-v2.js'),path.join(out,'taxonomy-v2.js'));
       const originalRuntime=legacyRuntime(readLegacy);
       const roleParts=splitLegacy(originalRuntime);
       const runtime=roleParts.common;
