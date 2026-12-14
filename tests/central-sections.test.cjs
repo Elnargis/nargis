@@ -4,6 +4,7 @@ const fs=require('node:fs');
 
 const read=path=>fs.readFileSync(path,'utf8');
 const migration=read('supabase/migrations/20261211140249_nargis_central_sections_v1.sql');
+const taxonomyMigration=read('supabase/migrations/20261214120000_nargis_taxonomy_v2.sql');
 const bridge=read('reference-ui.js');
 const app=read('src/main.jsx')+read('src/business-workspace.jsx')+read('src/control-routes.jsx');
 const admin=read('src/admin-sections.jsx');
@@ -47,8 +48,8 @@ test('business profiles can belong to multiple directories without duplication',
 test('games and car services are real business categories with specializations',()=>{
   assert.match(read('public/taxonomy-v2.js'),/id:'games'/);
   assert.match(read('public/taxonomy-v2.js'),/id:'car_services'/);
-  assert.match(migration,/\('games','رياضة وترفيه',true/);
-  assert.match(migration,/\('car_services','سيارات',true/);
+  assert.match(taxonomyMigration,/\('games','رياضة وترفيه',true/);
+  assert.match(taxonomyMigration,/\('car_services','سيارات',true/);
   for(const label of ['محلات ألعاب الأطفال','متاجر ألعاب الفيديو','مراكز صيانة السيارات','قطع غيار السيارات'])assert.ok(migration.includes(label));
 });
 
