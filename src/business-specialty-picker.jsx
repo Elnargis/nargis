@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-export default function SpecialtyPicker({Icon,items,value,onChange,disabled=false,label='التخصص',placeholder='كل التخصصات',emptyLabel='كل التخصصات'}) {
+export default function SpecialtyPicker({Icon,items,value,onChange,disabled=false,label='التخصص',placeholder='كل التخصصات',emptyLabel='كل التخصصات',allowEmpty=true}) {
   const dialog=useRef(null),trigger=useRef(null);
   const [open,setOpen]=useState(false),[group,setGroup]=useState(''),[query,setQuery]=useState('');
   const groups=[...new Set(items.map(x=>x.group||'التخصصات'))];
