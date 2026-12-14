@@ -101,6 +101,10 @@ where category_id='services' and name in ('تنظيف','حدائق وزراعة'
 update public.business_subcategories set category_id='services'
 where category_id='property' and name='تشطيبات';
 
+update public.business_subcategories set name='عصائر' where category_id='food' and name='عصائر وآيس كريم';
+update public.business_subcategories set name='مراكز تجميل' where category_id='beauty' and name='مراكز تجميل وعناية شخصية';
+update public.business_subcategories set name='حلاقة رجالي' where category_id='beauty' and name='حلاق وكوافير رجالي';
+
 -- Seed the complete agreed specialty directory; conflict rows are enabled, never duplicated.
 insert into public.business_subcategories(category_id,name,enabled) values
  ('food','مطاعم',true),('food','كافيهات',true),('food','عصائر',true),('food','حلويات',true),('food','مخبوزات',true),('food','وجبات منزلية',true),('food','وجبات مجمدة',true),
