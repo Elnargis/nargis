@@ -37,7 +37,8 @@ test('specialty selection is mandatory and derives the primary category',()=>{
 
 test('directory extras are specialty-related and limited to two',()=>{
   assert.ok(form.includes('specialtyDirectoryMap.filter'));
-  assert.ok(form.includes('if(next.length>3)return'));
+  assert.ok(form.includes('current.length>=2?current'));
+  assert.ok(form.includes('toggleExtraSection'));
   assert.ok(bridge.includes('business_subcategory_directory_sections'));
   assert.ok(migration.includes('cardinality(p_section_ids)>3'));
   assert.ok(migration.includes('unrelated directory selection'));
