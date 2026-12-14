@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 const migration=read('supabase/migrations/20261214120000_nargis_taxonomy_v2.sql');
 const app=read('app.js');
+const glyphs=app.slice(app.indexOf('const categoryGlyphs='),app.indexOf('const tileIcon='));
 const bridge=read('reference-ui.js');
 const form=read('src/business-workspace.jsx');
 const home=read('src/business-home-workspace.jsx');
@@ -17,6 +18,7 @@ test('approved primary taxonomy sections are registered and business-enabled',()
   for(const [id,label] of [['food','مطاعم وأكل'],['grocery','سوبر ماركت وأغذية'],['health','صحة'],['beauty','تجميل'],['services','صنايعية'],['home_services','خدمات منزلية وعامة'],['car_services','سيارات'],['education','تعليم'],['games','رياضة وترفيه'],['shops','محلات'],['delivery','توصيل ونقل'],['homebiz','مشروعات منزلية وشغل يدوي'],['property','العقارات']]){
     assert.ok(app.includes("'"+id+"','"+label+"'"),id);
     assert.ok(migration.includes("'"+id+"','"+label+"'"),id);
+    assert.ok(glyphs.includes(id+':'),id+' icon');
   }
 });
 
@@ -36,6 +38,8 @@ test('directory extras are specialty-related and limited to two',()=>{
   assert.ok(bridge.includes('business_subcategory_directory_sections'));
   assert.ok(migration.includes('cardinality(p_section_ids)>3'));
   assert.ok(migration.includes('unrelated directory selection'));
+  assert.ok(migration.includes('sync_business_directory_taxonomy'));
+  assert.ok(migration.includes('businesses_primary_directory_section'));
   assert.ok(migration.includes('active session required'));
   assert.ok(migration.includes('nargis_active_session_guard on public.business_subcategory_directory_sections'));
 });
