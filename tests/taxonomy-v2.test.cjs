@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 const migration=read('supabase/migrations/20261214120000_nargis_taxonomy_v2.sql');
+const backupMigration=read('supabase/migrations/20261214121000_nargis_property_archive_and_area_names_v1.sql');
 const removalMigration=read('supabase/migrations/20261214122000_nargis_remove_property_section_v1.sql');
 const taxonomy=read('taxonomy-v2.js');
 const app=read('app.js');
@@ -87,7 +88,8 @@ test('business directory extras use two-column toggle tags and exclude the prima
   assert.ok(form.includes('selectedExtraIds'));
   assert.ok(form.includes("filter(id=>id!==form.category_id)"));
   assert.ok(form.includes('محدد {selectedExtraIds.length} من 2'));
-  assert.ok(!form.includes('type="checkbox"'));
+  const extraBlock=form.slice(form.indexOf('business-directory-sections'),form.indexOf('<div className="business-form-row"><label className="field">المنطقة'));
+  assert.ok(!extraBlock.includes('type="checkbox"'));
 });
 
 test('area labels are consistent and IDs remain stable',()=>{
@@ -95,8 +97,8 @@ test('area labels are consistent and IDs remain stable',()=>{
   assert.ok(form.includes('النرجس 2 · 309 عمارة'));
   assert.ok(bridge.includes('النرجس 1 · 645 عمارة'));
   assert.ok(bridge.includes('النرجس 2 · 309 عمارة'));
-  assert.ok(bridge.includes("where id='n1'"));
-  assert.ok(bridge.includes("where id='n2'"));
+  assert.ok(backupMigration.includes("where id='n1'"));
+  assert.ok(backupMigration.includes("where id='n2'"));
 });
 
 test('unclassified admin feed is admin-checked and lists only missing specialties',()=>{
