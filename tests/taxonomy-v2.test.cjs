@@ -76,6 +76,7 @@ test('property is archived and removed from the active taxonomy',()=>{
   assert.ok(!resident.includes("['property'"));
   assert.ok(!app.includes("['property'"));
   assert.ok(!bridge.includes("['property'"));
+  assert.ok(!bridge.includes("'property'"));
 });
 
 test('known duplicate specialties are merged before taxonomy re-homing',()=>{
