@@ -36,6 +36,8 @@ test('directory extras are specialty-related and limited to two',()=>{
   assert.ok(bridge.includes('business_subcategory_directory_sections'));
   assert.ok(migration.includes('cardinality(p_section_ids)>3'));
   assert.ok(migration.includes('unrelated directory selection'));
+  assert.ok(migration.includes('active session required'));
+  assert.ok(migration.includes('nargis_active_session_guard on public.business_subcategory_directory_sections'));
 });
 
 test('legacy unclassified businesses retain their current primary category and are not guessed',()=>{
