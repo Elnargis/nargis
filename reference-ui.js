@@ -283,7 +283,7 @@ window.nargisJoinStoreLoyalty=async function(id){
 window.nargisRecordStoreInteraction=(id,event)=>record05(id,event);
 window.nargisBusinessFormData=async function(id=''){
  const user=await api.user();if(!user)return {state:'signed-out'};const profile=await api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'});if(!profileComplete02(profile[0],'business'))return {state:'profile-required'};
- const allowed=new Set(['shops','food','grocery','services','home_services','homebiz','delivery','property','health','beauty','education','games','car_services']);
+ const allowed=new Set(window.NARGIS_TAXONOMY.sections.map(section=>section.id));
  const [directorySections,categoryRows,specialties,specialtyDirectoryMap]=await Promise.all([
   api.rest('app_sections',{select:'id,name,sort_order',is_enabled:'eq.true',order:'sort_order.asc,id.asc',limit:'100'}),
   api.rest('categories',{select:'id,name,business_enabled',business_enabled:'eq.true',order:'name.asc',limit:'100'}),
