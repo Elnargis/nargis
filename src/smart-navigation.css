@@ -485,3 +485,6 @@ body[data-app-role] .install-entry>#install-app{display:flex;align-items:center;
 /* Route-level loading skeletons prevent blank frames while lazy chunks are fetched. */
 .route-chunk-skeleton{width:min(100% - 24px,980px);margin:0 auto;padding:18px 14px}
 .route-chunk-skeleton-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+
+.business-primary-category{min-height:48px;display:flex;align-items:center;padding:10px 14px;border:1px solid var(--line,rgba(80,80,120,.18));border-radius:12px;background:var(--surface-soft,#f7f7fb);font-weight:700}
+.business-specialty-required{display:grid;gap:12px}.business-specialty-required .owned-business{margin:0}
