@@ -1,0 +1,76 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const read=path=>fs.readFileSync(path,'utf8');
+const migration=read('supabase/migrations/20261214120000_nargis_taxonomy_v2.sql');
+const app=read('app.js');
+const bridge=read('reference-ui.js');
+const form=read('src/business-workspace.jsx');
+const home=read('src/business-home-workspace.jsx');
+const admin=read('src/admin-unclassified-businesses.jsx');
+const routes=read('src/control-routes.jsx')+read('src/control-home-workspace.jsx');
+const main=read('src/main.jsx');
+const resident=read('src/resident-catalog-shared.jsx');
+
+test('approved primary taxonomy sections are registered and business-enabled',()=>{
+  for(const [id,label] of [['food','مطاعم وأكل'],['grocery','سوبر ماركت وأغذية'],['health','صحة'],['beauty','تجميل'],['services','صنايعية'],['home_services','خدمات منزلية وعامة'],['car_services','سيارات'],['education','تعليم'],['games','رياضة وترفيه'],['shops','محلات'],['delivery','توصيل ونقل'],['homebiz','مشروعات منزلية وشغل يدوي'],['property','العقارات']]){
+    assert.ok(app.includes("'"+id+"','"+label+"'"),id);
+    assert.ok(migration.includes("'"+id+"','"+label+"'"),id);
+  }
+});
+
+test('specialty selection is mandatory and derives the primary category',()=>{
+  assert.ok(form.includes('allowEmpty={false}'));
+  assert.ok(form.includes('category_id:selected?.category_id'));
+  assert.ok(form.includes("if(!form.subcategory_id)"));
+  assert.ok(bridge.includes('اختيار التخصص إجباري قبل حفظ النشاط'));
+  assert.ok(bridge.includes('category_id:primaryCategoryId'));
+  assert.ok(migration.includes("subcategory_id is not null"));
+  assert.ok(migration.includes("where s.id=subcategory_id and s.category_id=category_id and s.enabled"));
+});
+
+test('directory extras are specialty-related and limited to two',()=>{
+  assert.ok(form.includes('specialtyDirectoryMap.filter'));
+  assert.ok(form.includes('if(next.length>3)return'));
+  assert.ok(bridge.includes('business_subcategory_directory_sections'));
+  assert.ok(migration.includes('cardinality(p_section_ids)>3'));
+  assert.ok(migration.includes('unrelated directory selection'));
+});
+
+test('legacy unclassified businesses retain their current primary category and are not guessed',()=>{
+  assert.ok(migration.includes('set category_id=s.category_id'));
+  assert.ok(migration.includes('where s.id=b.subcategory_id and b.category_id is distinct from s.category_id'));
+  assert.ok(home.includes('businesses.some(b=>!b.subcategoryId)'));
+  assert.ok(home.includes('نشاطك يظل ظاهرًا في قسمه الحالي'));
+  assert.ok(bridge.includes("subcategory_id:'is.null'"));
+  assert.ok(admin.includes('أنشطة بلا تخصص'));
+  assert.ok(routes.includes('#admin-unclassified'));
+  assert.ok(main.includes("hash==='#admin-unclassified'"));
+});
+
+test('property specialties are enabled as data and property stays a standalone section',()=>{
+  assert.ok(migration.includes("update public.business_subcategories set enabled=true"));
+  assert.ok(migration.includes("name in ('بيع','إيجار','تسويق عقاري')"));
+  assert.ok(migration.includes("where category_id='property'"));
+  assert.ok(!migration.includes("set is_enabled=false where id='property'"));
+});
+
+test('known duplicate specialties are merged before taxonomy re-homing',()=>{
+  assert.ok(migration.includes("old.name='مخبوزات'"));
+  assert.ok(migration.includes("old.name='حضانة أطفال'"));
+  assert.ok(migration.includes("old.name='صيانة سيارات'"));
+});
+
+test('resident directory categories use the same new category IDs',()=>{
+  for(const id of ['food','grocery','health','beauty','services','home_services','car_services','education','games','shops','delivery','homebiz','property']){
+    assert.ok(resident.includes("['"+id+"'"),id);
+  }
+});
+
+test('unclassified admin feed is admin-checked and lists only missing specialties',()=>{
+  assert.ok(bridge.includes('nargisAdminUnclassifiedBusinessesFeed'));
+  assert.ok(bridge.includes("api.rest('admin_members'"));
+  assert.ok(bridge.includes("subcategory_id:'is.null'"));
+  assert.ok(admin.includes('nargisAdminUnclassifiedBusinessesFeed'));
+});
