@@ -201,17 +201,17 @@ window.nargisRoleHomeFeed=async function(role){
  return {state:'ready',queue,total};
 };
 
-window.nargisAdminUnclassifiedBusinessesFeed=async function(){
- const user=await api.user();if(!user)return {state:'signed-out'};
- const admins=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'});if(!admins.length)return {state:'unauthorized'};
- const rows=await api.rest('businesses',{select:'id,name,category_id,status,created_at,area_id,categories(name)',subcategory_id:'is.null',order:'created_at.asc,id.asc',limit:'1000'});
- return {state:'ready',total:rows.length,businesses:rows.map(row=>({id:String(row.id),name:String(row.name||''),categoryId:String(row.category_id||''),category:String(row.categories?.name||catName(row.category_id)),status:String(row.status||''),createdAt:row.created_at,area:areaName(row.area_id)}))};
-};
 window.nargisAdminSectionsFeed=async function(){
  const user=await api.user();if(!user)return {state:'signed-out'};
  const admins=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'});if(!admins.length)return {state:'unauthorized'};
  const [sections,audit]=await Promise.all([api.rest('app_sections',{select:'id,name,description,sort_order,is_enabled,revision,updated_at',order:'sort_order.asc,id.asc',limit:'100'}),api.rest('app_section_audit',{select:'id,section_id,actor_id,previous_enabled,new_enabled,created_at',order:'created_at.desc,id.desc',limit:'20'}).catch(()=>[])]);
  return {state:'ready',sections,audit};
+};
+window.nargisAdminUnclassifiedBusinessesFeed=async function(){
+ const user=await api.user();if(!user)return {state:'signed-out'};
+ const admins=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'});if(!admins.length)return {state:'unauthorized'};
+ const rows=await api.rest('businesses',{select:'id,name,category_id,status,created_at,area_id,categories(name)',subcategory_id:'is.null',order:'created_at.asc,id.asc',limit:'1000'});
+ return {state:'ready',total:rows.length,businesses:rows.map(row=>({id:String(row.id),name:String(row.name||''),categoryId:String(row.category_id||''),category:String(row.categories?.name||catName(row.category_id)),status:String(row.status||''),createdAt:row.created_at,area:areaName(row.area_id)}))};
 };
 window.nargisSetSectionVisibility=async function(id,enabled,revision){
  if(!/^[a-z][a-z0-9_]{1,39}$/.test(String(id||''))||typeof enabled!=='boolean'||!Number.isSafeInteger(Number(revision)))throw Error('بيانات القسم غير صالحة.');
