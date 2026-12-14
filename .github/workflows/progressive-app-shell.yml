@@ -1,4 +1,5 @@
 name: NARGIS Progressive App Shell
+# This branch is allow-listed for Cloudflare Pages preview deployments only; production branch is unchanged.
 on:
   push:
     branches: [work/nargis-fast-startup-v1, work/nargis-performance-fix-v2, work/nargis-resident-hardening-v1, integration/nargis-quality-v1, integration/nargis-final-hardening-v1, integration/nargis-guest-ads-final-v1, integration/nargis-final-release-candidate-v1, work/nargis-performance-repair-v1, work/nargis-category-taxonomy-loading-v1]
