@@ -121,7 +121,7 @@ if(menuButton)menuButton.onclick=e=>videoMenuOpen(e.currentTarget);
 // React resident home consumes the same live public feed and directory navigation as the legacy app.
 window.nargisHomeFeed=async function(forceRefresh=false){
  const demo=demoOn();
- const rows=demo?demoRegion(demoData).slice(0,6):await api.rest('businesses',{...queryParams('businesses',{area:region.value}),limit:'6'},{public:true,forceRefresh});
+ const rows=demo?demoRegion(demoData).slice(0,6):await api.rest('businesses',{...queryParams('businesses',{area:region.value}),select:'id,name,area_id,category_id,public_phone',limit:'6'},{public:true,forceRefresh});
  return {demo,rows:rows.map(row=>({id:String(row.id),name:String(row.name||''),area:areaName(row.area_id),category:catName(row.category_id),publicPhone:demo?'':String(row.public_phone||''),demo}))};
 };
 // The React discovery cards request one approved public cover only when visible.
