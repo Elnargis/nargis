@@ -21,7 +21,8 @@ class RouteChunkBoundary extends React.Component {
   static getDerivedStateFromError(){return {failed:true};}
   render(){return this.state.failed?<main className="smart-page"><section className="resident-empty"><h2>تعذر تحميل الصفحة</h2><p>تحقق من الاتصال ثم حاول مرة أخرى.</p><button className="btn secondary" type="button" onClick={()=>location.reload()}>إعادة المحاولة</button></section></main>:this.props.children;}
 }
-function LazyRoute({children}){return <RouteChunkBoundary><React.Suspense fallback={<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري التحميل…</section></main>}>{children}</React.Suspense></RouteChunkBoundary>;}
+function RouteChunkSkeleton(){return <main className="smart-page" aria-busy="true"><section className="route-chunk-skeleton" role="status" aria-label="جاري تحميل الصفحة"><p className="sr-only">جاري تحميل الصفحة…</p><div className="route-chunk-skeleton-grid">{[0,1,2].map(i=><ContentSkeleton key={i}/>)}</div></section></main>;}
+function LazyRoute({children}){return <RouteChunkBoundary><React.Suspense fallback={<RouteChunkSkeleton/>}>{children}</React.Suspense></RouteChunkBoundary>;}
 installNavigation();
 const legacyScripts = ['legacy-runtime.js'];
 window.nargisReactShell = true;
@@ -254,6 +255,7 @@ function AppShell({entryRole}={}) {
   const navRef = useRef(null);
   const [routeHash,setRouteHash]=useState(()=>location.hash||'#'+(applications[role]?.start||'home'));
   const [legacyReady,setLegacyReady]=useState(false);
+  const [bootError,setBootError]=useState(false);
   const [residentStylesReady,setResidentStylesReady]=useState(()=>role!=='resident');
   const [residentDiscoveryStylesReady,setResidentDiscoveryStylesReady]=useState(false);
   const [installSlot,setInstallSlot]=useState(null);
@@ -300,12 +302,14 @@ function AppShell({entryRole}={}) {
       if(root)root.setAttribute('aria-busy','false');
       // Auth callbacks and the legacy role router may replace the hash during boot.
       setRouteHash(location.hash||'#'+app.start);
+      setBootError(false);
       setLegacyReady(true);
       requestAnimationFrame(()=>requestAnimationFrame(()=>{if(stopped)return;window.dispatchEvent(new Event('nargis-boot-ready'));}));
     };
-    load().catch(error => {
+    load().catch(() => {
       if(stopped)return;
       document.getElementById('main')?.setAttribute('aria-busy','false');
+      setBootError(true);
       window.dispatchEvent(new Event('nargis-boot-failed'));
     });
     return () => { stopped = true; };
@@ -323,10 +327,12 @@ function AppShell({entryRole}={}) {
       </div></header>
       <InstallOffer role={role} ready={legacyReady} routeHash={routeHash} installSlot={installSlot}/>
       <PushOffer role={role} ready={legacyReady} routeHash={routeHash}/>
-      {role==='resident'&&!residentStylesReady&&<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري تجهيز الصفحة…</section></main>}
-      {role==='resident'&&residentStylesReady&&<LazyRoute key="resident-routes"><ResidentRoutes routeHash={routeHash} legacyReady={legacyReady} residentDiscoveryStylesReady={residentDiscoveryStylesReady} setInstallSlot={setInstallSlot}/></LazyRoute>}
-      {role==='business'&&<LazyRoute key="business-routes"><BusinessRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute>}
-      {role==='control'&&<LazyRoute key="control-routes"><ControlRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute>}
+      {bootError?<main className="smart-page" aria-busy="false"><section className="resident-empty" role="alert"><h2>تعذر تشغيل التطبيق</h2><p>لم نتمكن من تحميل مكونات التطبيق. تحقق من الاتصال ثم أعد المحاولة.</p><button className="btn secondary" type="button" onClick={()=>location.reload()}>إعادة المحاولة</button></section></main>:<>
+        {role==='resident'&&!residentStylesReady&&<RouteChunkSkeleton/>}
+        {role==='resident'&&residentStylesReady&&<LazyRoute key="resident-routes"><ResidentRoutes routeHash={routeHash} legacyReady={legacyReady} residentDiscoveryStylesReady={residentDiscoveryStylesReady} setInstallSlot={setInstallSlot}/></LazyRoute>}
+        {role==='business'&&<LazyRoute key="business-routes"><BusinessRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute>}
+        {role==='control'&&<LazyRoute key="control-routes"><ControlRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute>}
+      </>}
       <nav aria-label="القائمة الرئيسية" id="nav" ref={navRef}>{app.nav.map(([href,label,ico])=><a key={href} href={href}><Icon name={ico}/><span>{label}</span></a>)}</nav>
     </div>
 
