@@ -205,7 +205,7 @@ on conflict do nothing;
 -- Keep the primary directory synchronized and purge stale or unrelated secondary placements
 -- whenever an owner changes the selected specialty.
 create or replace function nargis_private.sync_business_directory_taxonomy()
-returns trigger language plpgsql security definer set search_path='' as $
+returns trigger language plpgsql security definer set search_path='' as $$
 begin
  insert into public.business_directory_sections(business_id,section_id)
  values(new.id,new.category_id) on conflict do nothing;
@@ -214,7 +214,7 @@ begin
    and not exists(select 1 from public.business_subcategory_directory_sections x
      where x.subcategory_id=new.subcategory_id and x.section_id=m.section_id);
  return new;
-end $;
+end $$;
 revoke all on function nargis_private.sync_business_directory_taxonomy() from public,anon,authenticated;
 drop trigger if exists businesses_primary_directory_section on public.businesses;
 create trigger businesses_primary_directory_section
