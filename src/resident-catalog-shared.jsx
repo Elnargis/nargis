@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
 
-export const homeCategories=[
-  ['food','مطاعم وأكل','coffee'],['grocery','سوبر ماركت وأغذية','basket'],['health','صحة','store'],['beauty','تجميل','store'],['services','صنايعية','tools'],['home_services','خدمات منزلية وعامة','tools'],['car_services','سيارات','tools'],['education','تعليم','request'],['games','رياضة وترفيه','store'],['shops','محلات','store'],['delivery','توصيل ونقل','basket'],['homebiz','مشروعات منزلية وشغل يدوي','store'],['property','العقارات','building']
-];
-export const homeCategorySections={food:'food',grocery:'grocery',health:'health',beauty:'beauty',services:'services',home_services:'home_services',car_services:'car_services',education:'education',games:'games',shops:'shops',delivery:'delivery',homebiz:'homebiz',property:'property'};
-
-const commerceEmojis={food:'🍽️',grocery:'🥬',health:'🩺',beauty:'💄',services:'🛠️',home_services:'🧹',car_services:'🚗',education:'📚',games:'🎮',shops:'🛍️',delivery:'🛵',homebiz:'🧵',property:'🏠'};
+const taxonomySections=window.NARGIS_TAXONOMY?.sections||[];
+export const homeCategories=taxonomySections.map(({id,name,icon})=>[id,name,icon]);
+export const homeCategorySections=Object.fromEntries(taxonomySections.map(({id})=>[id,id]));
+const commerceEmojis=Object.fromEntries(taxonomySections.map(({id,emoji})=>[id,emoji]));
 export function CommerceCategoryArt({id}){return <span aria-hidden="true" className="commerce-art commerce-art-emoji">{commerceEmojis[id]||'📍'}</span>;}
 
 export function ResidentApprovedBusinessCard({row,index,rating,Icon,ApprovedBusinessPhoto,RatingStars}) {
