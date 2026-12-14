@@ -39,15 +39,16 @@ test('business profiles can belong to multiple directories without duplication',
   assert.match(migration,/save_business_directory_sections/);
   assert.match(bridge,/save_business_directory_sections/);
   assert.match(bridge,/business_directory_sections/);
-  assert.match(app,/أدلة إضافية مرتبطة بالتخصص/);
-  assert.match(app,/دليلين إضافيين كحد أقصى/);
+  assert.match(app,/الأدلة التي يظهر فيها نشاطك/);
+  assert.match(app,/دليلين إضافيين/);
+  assert.match(app,/business-directory-tags/);
 });
 
 test('games and car services are real business categories with specializations',()=>{
-  assert.match(business,/games/);
-  assert.match(business,/car_services/);
-  assert.match(migration,/\('games','الألعاب','/);
-  assert.match(migration,/\('car_services','خدمات السيارات','/);
+  assert.match(read('taxonomy-v2.js'),/id:'games'/);
+  assert.match(read('taxonomy-v2.js'),/id:'car_services'/);
+  assert.match(migration,/\('games','رياضة وترفيه','/);
+  assert.match(migration,/\('car_services','سيارات','/);
   for(const label of ['محلات ألعاب الأطفال','متاجر ألعاب الفيديو','مراكز صيانة السيارات','قطع غيار السيارات'])assert.ok(migration.includes(label));
 });
 
