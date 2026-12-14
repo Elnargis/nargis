@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 
 export const homeCategories=[
-  ['restaurants','مطاعم','coffee'],['market','سوبر ماركت','basket'],['pharmacy','صيدليات','store'],['fitness','جيم','tools'],['services','خدمات منزلية','tools'],['men-salon','كوافير رجالي','store'],['women-salon','كوافير حريمي','store'],['nursery','حضانة','request'],['games','الألعاب','store'],['car_services','خدمات السيارات','tools']
+  ['food','مطاعم وأكل','coffee'],['grocery','سوبر ماركت وأغذية','basket'],['health','صحة','store'],['beauty','تجميل','store'],['services','صنايعية','tools'],['home_services','خدمات منزلية وعامة','tools'],['car_services','سيارات','tools'],['education','تعليم','request'],['games','رياضة وترفيه','store'],['shops','محلات','store'],['delivery','توصيل ونقل','basket'],['homebiz','مشروعات منزلية وشغل يدوي','store'],['property','العقارات','building']
 ];
-export const homeCategorySections={restaurants:'shops',market:'shops',pharmacy:'shops',fitness:'services',services:'services','men-salon':'services','women-salon':'services',nursery:'education',games:'games',car_services:'car_services'};
+export const homeCategorySections={food:'food',grocery:'grocery',health:'health',beauty:'beauty',services:'services',home_services:'home_services',car_services:'car_services',education:'education',games:'games',shops:'shops',delivery:'delivery',homebiz:'homebiz',property:'property'};
 
-const commerceArtIds=['restaurants','market','pharmacy','fitness','services','men-salon','women-salon','nursery'];
+const commerceArtIds=['food','grocery','health','beauty','services','home_services','car_services','education','games','shops','delivery','homebiz','property'];
 export function CommerceCategoryArt({id}){if(id==='games')return <span aria-hidden="true" className="commerce-art commerce-art-emoji">🎮</span>;if(id==='car_services')return <span aria-hidden="true" className="commerce-art commerce-art-emoji">🚗</span>;return <span aria-hidden="true" className="commerce-art" data-art={commerceArtIds.indexOf(id)}><img src="assets/hd/commerce-v4-icons.svg" alt="" width="320" height="128" decoding="async"/></span>;}
 
 export function ResidentApprovedBusinessCard({row,index,rating,Icon,ApprovedBusinessPhoto,RatingStars}) {
