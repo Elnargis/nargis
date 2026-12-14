@@ -172,8 +172,8 @@ create policy business_subcategory_directory_sections_read on public.business_su
 drop policy if exists nargis_active_session_guard on public.business_subcategory_directory_sections;
 create policy nargis_active_session_guard on public.business_subcategory_directory_sections
 as restrictive for all to authenticated
-using (nargis_private.is_account_access_allowed((select auth.uid()),(nullif((auth.jwt()->>'session_id'),'')::uuid)))
-with check (nargis_private.is_account_access_allowed((select auth.uid()),(nullif((auth.jwt()->>'session_id'),'')::uuid)));
+using ((select nargis_private.is_account_access_allowed((select auth.uid()),(select (nullif(((select auth.jwt()) ->> 'session_id'::text),''))::uuid))))
+with check ((select nargis_private.is_account_access_allowed((select auth.uid()),(select (nullif(((select auth.jwt()) ->> 'session_id'::text),''))::uuid))));
 
 insert into public.business_subcategory_directory_sections(subcategory_id,section_id)
 select s.id,v.section_id
@@ -202,7 +202,26 @@ join (values
 ) as v(category_id,specialty_name,section_id) on v.category_id=s.category_id and v.specialty_name=s.name
 on conflict do nothing;
 
--- Keep each existing activity in its primary directory and only retain explicitly allowed extras.
+-- Keep the primary directory synchronized and purge stale or unrelated secondary placements
+-- whenever an owner changes the selected specialty.
+create or replace function nargis_private.sync_business_directory_taxonomy()
+returns trigger language plpgsql security definer set search_path='' as $
+begin
+ insert into public.business_directory_sections(business_id,section_id)
+ values(new.id,new.category_id) on conflict do nothing;
+ delete from public.business_directory_sections m
+ where m.business_id=new.id and m.section_id<>new.category_id
+   and not exists(select 1 from public.business_subcategory_directory_sections x
+     where x.subcategory_id=new.subcategory_id and x.section_id=m.section_id);
+ return new;
+end $;
+revoke all on function nargis_private.sync_business_directory_taxonomy() from public,anon,authenticated;
+drop trigger if exists businesses_primary_directory_section on public.businesses;
+create trigger businesses_primary_directory_section
+after insert or update of category_id,subcategory_id on public.businesses
+for each row execute function nargis_private.sync_business_directory_taxonomy();
+
+-- Keep the primary directory synchronized and only retain explicitly allowed extras.
 insert into public.business_directory_sections(business_id,section_id)
 select id,category_id from public.businesses
 on conflict do nothing;
@@ -261,7 +280,7 @@ declare
  inserted_count integer;
  selected_count integer;
 begin
- if auth.uid() is null or not nargis_private.is_account_access_allowed((select auth.uid()),(nullif((auth.jwt()->>'session_id'),'')::uuid)) then
+ if auth.uid() is null or not nargis_private.is_account_access_allowed((select auth.uid()),(select (nullif(((select auth.jwt()) ->> 'session_id'::text),''))::uuid)) then
    raise exception 'active session required' using errcode='42501';
  end if;
  if p_business_id is null or p_section_ids is null
