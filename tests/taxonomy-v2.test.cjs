@@ -59,6 +59,14 @@ test('legacy unclassified businesses retain their current primary category and a
   assert.ok(main.includes("hash==='#admin-unclassified'"));
 });
 
+test('shared taxonomy is copied into the deploy artifact before the legacy runtime',()=>{
+  const vite=read('vite.config.js');
+  assert.ok(vite.includes("copyFileSync(path.join(root,'public/taxonomy-v2.js'),path.join(out,'taxonomy-v2.js'))"));
+  assert.ok(read('index.html').includes('./taxonomy-v2.js'));
+  assert.ok(read('business.html').includes('./taxonomy-v2.js'));
+  assert.ok(read('control.html').includes('./taxonomy-v2.js'));
+});
+
 test('property is archived and removed from the active taxonomy',()=>{
   assert.ok(removalMigration.includes("where category_id='property'"));
   assert.ok(removalMigration.includes("delete from public.app_sections where id='property'"));
