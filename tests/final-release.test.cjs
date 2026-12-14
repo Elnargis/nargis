@@ -24,5 +24,5 @@ test('admin onboarding is explicit, does not request a new claim for existing me
 test('email callback boot and delivery errors stay coherent',()=>{
  assert.match(account,/email_address_not_authorized/);
  assert.match(account,/over_email_send_rate_limit/);
- assert.match(app,/setRouteHash\(location.hash\|\|'#'\+app.start\);\s*setLegacyReady\(true\)/);
+ assert.match(app,/setRouteHash\(location.hash\|\|'#'\+app.start\);\s*(?:setBootError\(false\);\s*)?setLegacyReady\(true\)/);
 });
