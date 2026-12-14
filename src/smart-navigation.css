@@ -480,3 +480,8 @@ body[data-app-role] .install-entry>#install-app{display:flex;align-items:center;
 
 /* Scoped notification preferences, consistent with existing panels. */
 #notice-prefs-controls-v2{display:grid;gap:10px;margin:12px 0}#notice-prefs-controls-v2 label{display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px}#notice-prefs-controls-v2 input{width:20px;height:20px;accent-color:var(--primary,#0055bf);flex:none}#notice-prefs-controls-v2 p{margin:0;color:inherit;font-size:12px}
+
+
+/* Route-level loading skeletons prevent blank frames while lazy chunks are fetched. */
+.route-chunk-skeleton{width:min(100% - 24px,980px);margin:0 auto;padding:18px 14px}
+.route-chunk-skeleton-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
