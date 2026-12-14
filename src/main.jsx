@@ -339,7 +339,7 @@ function AppShell({entryRole}={}) {
   </>;
 }
 
-window.nargisReactOwnsRoute=()=>{const role=document.body.dataset.appRole,hash=location.hash;return role==='resident'&&(!hash||hash==='#home'||hash==='#directory-ui'||hash==='#offers-ui'||hash==='#maintenance-ui'||hash==='#category/offers'||hash.startsWith('#store/')||hash.startsWith('#listing/'))||role==='business'&&(!hash||hash==='#mine'||hash==='#growth'||hash==='#business/new'||hash.startsWith('#edit/')||hash.startsWith('#manage/')||hash.startsWith('#item/')||hash.startsWith('#rating-feedback/'))||role==='control'&&(!hash||(hash==='#admin-center'||hash==='#admin-sections'||hash==='#ads-admin'||hash==='#ratings-admin'||hash==='#growth-admin'||hash==='#broadcast-admin'));};
+window.nargisReactOwnsRoute=()=>{const role=document.body.dataset.appRole,hash=location.hash;return role==='resident'&&(!hash||hash==='#home'||hash==='#directory-ui'||hash==='#offers-ui'||hash==='#maintenance-ui'||hash==='#category/offers'||hash.startsWith('#store/')||hash.startsWith('#listing/'))||role==='business'&&(!hash||hash==='#mine'||hash==='#growth'||hash==='#business/new'||hash.startsWith('#edit/')||hash.startsWith('#manage/')||hash.startsWith('#item/')||hash.startsWith('#rating-feedback/'))||role==='control'&&(!hash||(hash==='#admin-center'||hash==='#admin-sections'||hash==='#admin-unclassified'||hash==='#ads-admin'||hash==='#ratings-admin'||hash==='#growth-admin'||hash==='#broadcast-admin'));};
 
 export function mountNargisApp(role) {
   if(!Object.hasOwn(applications,role))throw new Error('Unknown Nargis application entry: '+role);
