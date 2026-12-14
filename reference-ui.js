@@ -33,7 +33,7 @@ building:'<path d="M4 21V6h6V3h10v18zM8 10h2m4-3h2m-2 4h2m-2 4h2m-6 6v-5h4v5"/>'
 });
 const videoTabs=[['#home','اكتشف','compass'],['#directory-ui','الدليل','shop'],['#offers-ui','العروض','tag'],['#maintenance-ui','الصيانة','wrench']];
 const videoMenu=[['#home','الرئيسية','home'],['#directory-ui','المحلات والخدمات','directory'],['#offers-ui','العروض','tag'],['#category/requests','مين عنده؟','qa'],['#notices','الإشعارات','bell'],['#account','حسابي','user'],['#category/news','أخبار المنطقة','news'],['#favorites','المفضلة','bookmark'],['#publish','شارك مع جيرانك','plus'],['#compare','أوفر فين؟','tag'],['#groups','الشراء الجماعي','tag'],['#my-reports','بلاغاتي','qa']];
-const videoCats=[['','الكل','',''],...window.NARGIS_TAXONOMY.sections.map(({id,name})=>[id,name,id,''])];
+const videoCats=[['','الكل','',''],...window.NARGIS_TAXONOMY.sections.map(({id,name,keywords})=>[id,name,id,keywords])];
 const videoAreas=[['all','الكل'],['n1','النرجس 1 · 645 عمارة'],['n2','النرجس 2 · 309 عمارة']];
 const videoState={cat:'',q:'',sort:'auto',page:0};
 // Keep return state in memory only, never in persistent storage or public URLs.
