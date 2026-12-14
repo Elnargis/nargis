@@ -16,7 +16,7 @@ export function createControlHome(shared) {
       ['#broadcast-admin','إرسال الإشعارات','bell'],
       ['#taxonomy','التصنيفات والتخصصات','list'],
       ['#admin-sections','إدارة أقسام التطبيق','settings'],
-       ['#admin-unclassified','أنشطة بلا تخصص','list-filter'],
+       ['#admin-unclassified','أنشطة بلا تخصص','list'],
       ['#account','الحساب والإعدادات','settings']
     ];
     return <div className="role-home control-home">
