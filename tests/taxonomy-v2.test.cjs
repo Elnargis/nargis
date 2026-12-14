@@ -6,7 +6,7 @@ const read=path=>fs.readFileSync(path,'utf8');
 const migration=read('supabase/migrations/20261214120000_nargis_taxonomy_v2.sql');
 const backupMigration=read('supabase/migrations/20261214121000_nargis_property_archive_and_area_names_v1.sql');
 const removalMigration=read('supabase/migrations/20261214122000_nargis_remove_property_section_v1.sql');
-const taxonomy=read('taxonomy-v2.js');
+const taxonomy=read('public/taxonomy-v2.js');
 const app=read('app.js');
 const glyphs=app.slice(app.indexOf('const categoryGlyphs='),app.indexOf('const tileIcon='));
 const bridge=read('reference-ui.js');
