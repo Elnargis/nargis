@@ -4,6 +4,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const read=path=>fs.readFileSync(path,'utf8');
 const migration=read('supabase/migrations/20261214120000_nargis_taxonomy_v2.sql');
+const removalMigration=read('supabase/migrations/20261214122000_nargis_remove_property_section_v1.sql');
+const taxonomy=read('taxonomy-v2.js');
 const app=read('app.js');
 const glyphs=app.slice(app.indexOf('const categoryGlyphs='),app.indexOf('const tileIcon='));
 const bridge=read('reference-ui.js');
@@ -15,8 +17,8 @@ const main=read('src/main.jsx');
 const resident=read('src/resident-catalog-shared.jsx');
 
 test('approved primary taxonomy sections are registered and business-enabled',()=>{
-  for(const [id,label] of [['food','مطاعم وأكل'],['grocery','سوبر ماركت وأغذية'],['health','صحة'],['beauty','تجميل'],['services','صنايعية'],['home_services','خدمات منزلية وعامة'],['car_services','سيارات'],['education','تعليم'],['games','رياضة وترفيه'],['shops','محلات'],['delivery','توصيل ونقل'],['homebiz','مشروعات منزلية وشغل يدوي'],['property','العقارات']]){
-    assert.ok(app.includes("'"+id+"','"+label+"'"),id);
+  for(const [id,label] of [['food','مطاعم وأكل'],['grocery','سوبر ماركت وأغذية'],['health','صحة'],['beauty','تجميل'],['services','صنايعية'],['home_services','خدمات منزلية وعامة'],['car_services','سيارات'],['education','تعليم'],['games','رياضة وترفيه'],['shops','محلات'],['delivery','توصيل ونقل'],['homebiz','مشروعات منزلية وشغل يدوي']]){
+    assert.ok(taxonomy.includes("id:'"+id+"'")&&taxonomy.includes("name:'"+label+"'"),id);
     assert.ok(migration.includes("'"+id+"','"+label+"'"),id);
     assert.ok(glyphs.includes(id+':'),id+' icon');
   }
@@ -55,11 +57,15 @@ test('legacy unclassified businesses retain their current primary category and a
   assert.ok(main.includes("hash==='#admin-unclassified'"));
 });
 
-test('property specialties are enabled as data and property stays a standalone section',()=>{
-  assert.ok(migration.includes("update public.business_subcategories set enabled=true"));
-  assert.ok(migration.includes("name in ('بيع','إيجار','تسويق عقاري')"));
-  assert.ok(migration.includes("where category_id='property'"));
-  assert.ok(!migration.includes("set is_enabled=false where id='property'"));
+test('property is archived and removed from the active taxonomy',()=>{
+  assert.ok(removalMigration.includes("where category_id='property'"));
+  assert.ok(removalMigration.includes("delete from public.app_sections where id='property'"));
+  assert.ok(removalMigration.includes("delete from public.categories where id='property'"));
+  assert.ok(removalMigration.includes("refusing deletion"));
+  assert.ok(taxonomy.includes("homebiz")&&!taxonomy.includes("id:'property'"));
+  assert.ok(!resident.includes("['property'"));
+  assert.ok(!app.includes("['property'"));
+  assert.ok(!bridge.includes("['property'"));
 });
 
 test('known duplicate specialties are merged before taxonomy re-homing',()=>{
@@ -69,9 +75,28 @@ test('known duplicate specialties are merged before taxonomy re-homing',()=>{
 });
 
 test('resident directory categories use the same new category IDs',()=>{
-  for(const id of ['food','grocery','health','beauty','services','home_services','car_services','education','games','shops','delivery','homebiz','property']){
-    assert.ok(resident.includes("['"+id+"'"),id);
+  for(const id of ['food','grocery','health','beauty','services','home_services','car_services','education','games','shops','delivery','homebiz']){
+    assert.ok(taxonomy.includes("id:'"+id+"'"),id);
   }
+});
+
+
+test('business directory extras use two-column toggle tags and exclude the primary section',()=>{
+  assert.ok(form.includes('business-directory-tags'));
+  assert.ok(form.includes('business-directory-tag'));
+  assert.ok(form.includes('selectedExtraIds'));
+  assert.ok(form.includes("filter(id=>id!==form.category_id)"));
+  assert.ok(form.includes('محدد {selectedExtraIds.length} من 2'));
+  assert.ok(!form.includes('type="checkbox"'));
+});
+
+test('area labels are consistent and IDs remain stable',()=>{
+  assert.ok(form.includes('النرجس 1 · 645 عمارة'));
+  assert.ok(form.includes('النرجس 2 · 309 عمارة'));
+  assert.ok(bridge.includes('النرجس 1 · 645 عمارة'));
+  assert.ok(bridge.includes('النرجس 2 · 309 عمارة'));
+  assert.ok(bridge.includes("where id='n1'"));
+  assert.ok(bridge.includes("where id='n2'"));
 });
 
 test('unclassified admin feed is admin-checked and lists only missing specialties',()=>{
