@@ -91,10 +91,17 @@ print(f"Manifest: {len(items)} image rows")
 PY
 
 echo "[5/5] Checksums and backup metadata..."
-(
-  cd "$ROOT"
-  sha256sum database.dump schema.sql data.sql row-counts.tsv image-manifest.json > SHA256SUMS
-)
+python3 - "$ROOT" <<'PY'
+from pathlib import Path
+import hashlib, sys
+root = Path(sys.argv[1])
+names = ["database.dump", "schema.sql", "data.sql", "row-counts.tsv", "image-manifest.json"]
+lines = []
+for name in names:
+    digest = hashlib.sha256((root / name).read_bytes()).hexdigest()
+    lines.append(f"{digest}  {name}")
+(root / "SHA256SUMS").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+PY
 cat > "$ROOT/backup-info.txt" <<EOF
 created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 source_project=nargis-phone-staging
