@@ -39,3 +39,9 @@ test('merchant visual system uses the approved orange palette and responsive lay
   assert.match(styles,/merchant-sidebar/);
   assert.match(styles,/merchant-main/);
 });
+
+test('legacy merchant pages remain in normal document flow beside the persistent shell',()=>{
+  assert.match(shell,/merchant-main-react/);
+  assert.match(styles,/body\[data-app-role="business"\] #root\{min-height:0\}/);
+  assert.match(styles,/body\[data-app-role="business"\] #main\{min-height:0\}/);
+});
