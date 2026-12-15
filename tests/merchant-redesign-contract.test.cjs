@@ -57,3 +57,7 @@ test('primary add-business shortcut preserves the original route and receives th
   assert.match(home,/<a href="#business\/new">إضافة نشاط<\/a>/);
   assert.match(styles,/merchant-page-heading>a\[href="#business\/new"\]/);
 });
+
+test('merchant-only stylesheet is not added to resident or admin startup CSS',()=>{
+  assert.match(shell,/if\(document\.body\.dataset\.appRole==='business'\)import\('\.\/merchant-redesign\.css'\)/);
+});
