@@ -23,7 +23,7 @@ export function createBusinessHome(shared) {
           <article className="merchant-stat"><span className="merchant-stat-icon"><Icon name="clipboard-list" size={19}/></span><span className="merchant-stat-copy"><strong>{pending.toLocaleString('ar-EG')}</strong><small>قيد المراجعة</small></span></article>
         </section>
         <div className="merchant-section-heading"><div><h2>أنشطتك</h2><p>بيانات وحالات الأنشطة المسجلة على حسابك.</p></div></div>
-        {businesses.length?<div className="owned-businesses">{businesses.map((b,i)=><article className="owned-business" key={b.id}>
+        {businesses.length?<div className="owned-businesses">{feed.businesses.map((b,i)=><article className="owned-business" key={b.id}>
           <ApprovedBusinessPhoto businessId={b.id} index={i} className="owned-business-photo"/>
           <div className="owned-business-copy"><small>{b.area} · {b.category}</small><b>{b.name}</b><span className={`business-state state-${b.status}`}>{businessState[b.status]||'الحالة قيد التحقق'}{b.paused?' · متوقف مؤقتًا':''}</span></div>
           <a className="owned-business-action" href={`#manage/${encodeURIComponent(b.id)}`}>إدارة</a>
