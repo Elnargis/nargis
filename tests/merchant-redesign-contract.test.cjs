@@ -109,3 +109,22 @@ test('merchant PWA browser chrome follows the refined orange brand',()=>{
   assert.equal(businessManifest.theme_color,'#F97316');
   assert.equal(businessManifest.dir,'rtl');
 });
+
+
+test('merchant account never exposes outbound phone or WhatsApp actions from public business cards',()=>{
+  assert.match(merchantListings,/b\.status==='approved'&&!b\.paused&&!admin&&!mine&&document\.body\.dataset\.appRole==='resident'\?/);
+  assert.match(merchantCommunity,/document\.body\.dataset\.appRole==='resident'&&postContactVisible\(p\)/);
+  assert.ok(merchantListings.includes('href="tel:${contact.tel}"'));
+  assert.ok(merchantListings.includes('href="https://wa.me/${contact.whatsapp}"'));
+  assert.ok(merchantCommunity.includes('href="tel:${esc(publicContact.tel)}"'));
+  assert.ok(merchantCommunity.includes('href="https://wa.me/${esc(publicContact.whatsapp)}"'));
+});
+
+test('React merchant workflow destinations stay inside the application',()=>{
+  for(const source of [routes,business,growth,ratings,home]){
+    assert.doesNotMatch(source,/href=["'`]https?:\\/\\//i);
+    assert.doesNotMatch(source,/target=["'`]_blank/i);
+    assert.doesNotMatch(source,/window\\.open\\(/);
+  }
+  for(const destination of ['#mine','#growth','#business/new','#manage/','#item/','#rating-feedback/','#account'])assert.ok([routes,business,growth,ratings,home].some(source=>source.includes(destination)),destination);
+});
