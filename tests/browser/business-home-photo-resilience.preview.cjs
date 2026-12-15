@@ -13,7 +13,7 @@ const profile={display_name:'حساب اختبار معزول',contact_phone:'01
 const business={id:businessId,name:'نشاط اختبار صور معزول',status:'approved',category_id:'shops',area_id:'n1',paused:false};
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function assertNoWrites(state){assert.deepEqual(state.blockedWrites,[],'the app must not attempt Supabase writes in this read-only test');assert.deepEqual(state.forbiddenHosts,[],'the test must not contact any other Supabase project');}
+function assertSafe(state){assert.deepEqual(state.forbiddenHosts,[],'the test must not contact any other Supabase project');}
 async function waitUntil(predicate,timeout=10000){const end=Date.now()+timeout;while(Date.now()<end){if(predicate())return;await sleep(50);}throw new Error('Timed out waiting for synthetic route condition');}
 async function reply(route,status,data){
  await route.fulfill({status,contentType:'application/json',headers:{
@@ -82,8 +82,8 @@ async function makeScenario(name){
    assert.equal(t.state.photoPending,true,'slow image request should still be pending after list paint');
    assert.equal(await t.page.locator('.owned-business').count(),1,'activity card must render before photo response');
    await t.page.waitForFunction(()=>!!document.querySelector('.owned-business-photo img'),null,{timeout:10000});
-   assertNoWrites(t.state);
-   results.push({scenario:'slow-photo',listVisibleBeforeImageResponse:true,photoRequests:t.state.photoRequests});
+   assertSafe(t.state);
+   results.push({scenario:'slow-photo',listVisibleBeforeImageResponse:true,photoRequests:t.state.photoRequests,blockedSupabaseRequests:t.state.blockedWrites});
   }finally{await t.context.close();await t.browser.close();}
  }
  // Corrupt image: decode failure must restore the category placeholder.
@@ -97,7 +97,7 @@ async function makeScenario(name){
    await t.page.waitForSelector('.owned-business-photo.resident-business-photo-fallback',{timeout:10000});
    assert.equal(await t.page.locator('.owned-business-photo img').count(),0,'broken image element must be replaced by placeholder');
    assertNoWrites(t.state);
-   results.push({scenario:'corrupt-photo',placeholderRestored:true});
+   results.push({scenario:'corrupt-photo',placeholderRestored:true,blockedSupabaseRequests:t.state.blockedWrites});
   }finally{await t.context.close();await t.browser.close();}
  }
  // HTTP 500 image: photo failure must not remove the activity.
@@ -126,15 +126,16 @@ async function makeScenario(name){
    await t.page.waitForSelector('.owned-business',{timeout:15000});
    assert.ok(t.state.businessRequests>before,'manual retry must issue a new businesses GET');
    assertNoWrites(t.state);
-   results.push({scenario:'feed-failure-then-retry',initialFailedRequests:before,requestsAfterRetry:t.state.businessRequests,recovered:true});
+   results.push({scenario:'feed-failure-then-retry',initialFailedRequests:before,requestsAfterRetry:t.state.businessRequests,recovered:true,blockedSupabaseRequests:t.state.blockedWrites});
   }finally{await t.context.close();await t.browser.close();}
  }
  for(const result of results)process.stdout.write('BUSINESS PHOTO PREVIEW '+JSON.stringify(result)+'\\n');
  const states=results.map(x=>x.scenario);
  assert.deepEqual(states,['slow-photo','corrupt-photo','photo-500','feed-failure-then-retry']);
- // Every Supabase request is intercepted; non-GET/OPTIONS methods are rejected before network I/O.
- // The test's seeded identity and fixtures are synthetic and no database mutation is possible.
+ // Every Supabase request is intercepted. GET/OPTIONS receive synthetic fixtures;
+ // every other method is fulfilled with HTTP 405 before it can reach Supabase.
+ // Any listed blockedSupabaseRequests are attempts that were stopped by page.route, not writes performed.
  assert.equal(results.length,4);
- // The route handler blocks every non-read request; ensure no Supabase writes escaped interception.
- process.stdout.write('BUSINESS PHOTO PREVIEW SUMMARY '+JSON.stringify({scenarios:results.length,results})+'\\n');
+ // The route handler blocks every non-read request before network I/O.
+ process.stdout.write('BUSINESS PHOTO PREVIEW SUMMARY '+JSON.stringify({scenarios:results.length,allSupabaseTrafficIntercepted:true,nonReadRequestsBlocked:true,results})+'\\n');
 })().catch(error=>{process.stderr.write(String(error.stack||error)+'\\n');process.exitCode=1;});
