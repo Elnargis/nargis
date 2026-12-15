@@ -52,6 +52,7 @@ async function makeScenario(name){
   if(url.pathname==='/rest/v1/profiles')return reply(route,200,[profile]);
   if(url.pathname==='/rest/v1/businesses'){
    state.businessRequests++;
+   if(name==='slow-feed')await sleep(6500);
    if(state.businessRequests<=state.failBusinessUntil)return reply(route,503,{message:'synthetic read outage'});
    return reply(route,200,[business]);
   }
@@ -84,6 +85,17 @@ async function makeScenario(name){
    await t.page.waitForFunction(()=>!!document.querySelector('img.owned-business-photo'),null,{timeout:10000});
    assertSafe(t.state);
    results.push({scenario:'slow-photo',listVisibleBeforeImageResponse:true,photoRequests:t.state.photoRequests,blockedSupabaseRequests:t.state.blockedWrites});
+  }finally{await t.context.close();await t.browser.close();}
+ }
+ // A server response slower than the former 5s per-request deadline must still render the list.
+ {
+  const t=await makeScenario('slow-feed');
+  try{
+   await t.page.waitForSelector('.owned-business',{timeout:15000});
+   assert.ok(t.state.businessRequests>=1,'the delayed businesses request must be exercised');
+   assert.equal(await t.page.locator('.owned-business').count(),1,'list must render after a 6.5s metadata response');
+   assertSafe(t.state);
+   results.push({scenario:'slow-feed-metadata',businessRequests:t.state.businessRequests,listRendered:true,delayMs:6500});
   }finally{await t.context.close();await t.browser.close();}
  }
  // Corrupt image: decode failure must restore the category placeholder.
@@ -132,11 +144,11 @@ async function makeScenario(name){
  }
  for(const result of results)process.stdout.write('BUSINESS PHOTO PREVIEW '+JSON.stringify(result)+'\\n');
  const states=results.map(x=>x.scenario);
- assert.deepEqual(states,['slow-photo','corrupt-photo','photo-500','feed-failure-then-retry']);
+ assert.deepEqual(states,['slow-photo','slow-feed-metadata','corrupt-photo','photo-500','feed-failure-then-retry']);
  // Every Supabase request is intercepted. GET/OPTIONS receive synthetic fixtures;
  // every other method is fulfilled with HTTP 405 before it can reach Supabase.
  // Any listed blockedSupabaseRequests are attempts that were stopped by page.route, not writes performed.
- assert.equal(results.length,4);
+ assert.equal(results.length,5);
  // The route handler blocks every non-read request before network I/O.
  process.stdout.write('BUSINESS PHOTO PREVIEW SUMMARY '+JSON.stringify({scenarios:results.length,allSupabaseTrafficIntercepted:true,nonReadRequestsBlocked:true,results})+'\\n');
 })().catch(error=>{process.stderr.write(String(error.stack||error)+'\\n');process.exitCode=1;});
