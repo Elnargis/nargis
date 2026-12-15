@@ -83,7 +83,7 @@ Do not modify:
 
 
 
-- The authenticated-shell Preview check uses a synthetic localStorage session fixture generated only in the temporary Preview artifact; all Supabase requests are blocked, and no real test account or application data is used.
+- The authenticated-shell Preview check uses a temporary same-origin fixture that overrides only the UI session-check result and returns an explicit data-load error state; all Supabase requests are blocked. This checks conditional UI rendering, not real Auth/session validation, and creates no test account or application data.
 
 ## Redesign verification gates
 
