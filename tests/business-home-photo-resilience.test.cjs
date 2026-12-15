@@ -21,7 +21,9 @@ test('merchant home feed is metadata-only and never waits for image queries',()=
 
 test('business photos are requested only after their card intersects and failures keep a placeholder',()=>{
   assert.match(main,/new IntersectionObserver\(entries=>\{if\(entries\.some\(entry=>entry\.isIntersecting\)\)\{observer\.disconnect\(\);load\(\);\}\}/);
-  assert.match(reference,/async function flushApprovedBusinessPhotos\\([\\s\\S]*?api\\.rest\\('entity_photos',[\\s\\S]*?\\}catch\\{for\\(const \\[id,resolvers\\] of waiting\\)/);
+  assert.match(reference,/async function flushApprovedBusinessPhotos/);
+  assert.match(reference,/api\.rest\('entity_photos'/);
+  assert.match(reference,/\}catch\{for\(const \[id,resolvers\] of waiting\)/);
   assert.match(main,/onError=\{\(\)=>setPhoto\(null\)\}/);
 });
 
