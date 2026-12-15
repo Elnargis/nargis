@@ -74,3 +74,9 @@ The full `npm test` suite remains pending on the redesign head. Attempts to invo
 The latest successful Pages build for the current UI code is commit `d1385188fd708357c6802e025e29319502dcc5f0`. The subsequent branch commits are documentation-only. Cloudflare's preview branch allowlist was restored to its original value after the build; the production branch and build command remain unchanged.
 
 The next preview checkpoint includes page-specific styling for business submission/edit forms, product and offer editors, campaign requests/results, and owner review/reply cards.
+
+## Build and bundle checkpoint
+
+Cloudflare Pages preview build `eaaed329-fd3c-45aa-91eb-097136c0cf4f` succeeded for commit `7b32301b449d4b9573de8ea82bd81a7b18c28c4a`. Vite reported the merchant stylesheet as a separate deferred CSS chunk (41,650 bytes raw) rather than part of the initial CSS. Compared with the prior preview build, initial CSS decreased from 199,123 to 163,768 bytes (-35,355 bytes, about 17.8%); gzip initial CSS decreased from 36,054 to 31,571 bytes (-4,483 bytes). This is a build-output comparison, not a browser RUM measurement.
+
+Thirteen focused source-contract assertions were executed against the current files and passed. Full `npm test` and real-browser viewport/workflow acceptance remain pending.
