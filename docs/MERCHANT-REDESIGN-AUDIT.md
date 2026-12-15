@@ -65,6 +65,14 @@ Do not modify:
 - The session check is read-only and reuses the existing `api.sessionUser` helper. It does not change Auth behavior, API contracts, database schema, RLS, or existing write handlers; server-side authorization remains authoritative.
 - Merchant workflow destinations remain hash routes within the application. This gate is a UI/route-access rule, not a replacement for backend authorization.
 
+## Guest-gate implementation checkpoint
+
+- Implemented on the redesign branch at `d47e974fad09944ac2adf9ddf095cf194b2cfccc` (with the session-order fix in its parent chain).
+- The shell waits for the legacy runtime before calling the read-only session validator, so the helper is available before the first check.
+- Guest state renders only the in-app account entry; merchant feature routes, action CTAs, notification/install/push actions, and legacy content are hidden or redirected.
+- Static source acceptance checks: 12/12 passed. Merchant React and legacy workflow files were scanned for direct external navigation patterns; none were found in the reviewed merchant modules.
+- Vite build, complete `npm test`, Playwright guest/authenticated route matrix, and visual viewport checks are still pending. No pass is claimed for those gates.
+
 ## Redesign verification gates
 
 - Verify all route hashes listed above at desktop and mobile widths.
