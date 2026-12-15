@@ -117,7 +117,9 @@ async function makeScenario(name){
  {
   const t=await makeScenario('feed-retry');
   try{
-   await t.page.waitForSelector('.role-home-message button', {timeout:20000});
+   await waitUntil(()=>t.state.businessRequests>=2,15000);
+   try{await t.page.waitForSelector('.role-home-message button',{timeout:10000});}
+   catch(error){throw new Error('feed retry initial failure did not render; state='+JSON.stringify(t.state)+' pageText='+JSON.stringify((await t.page.locator('.business-home').innerText()).slice(0,500))+' cause='+error.message);}
    assert.match(await t.page.locator('.role-home-message').innerText(),/تعذر تحميل البيانات/);
    const before=t.state.businessRequests;
    t.state.failBusinessUntil=before;
