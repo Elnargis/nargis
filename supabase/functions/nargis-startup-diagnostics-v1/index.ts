@@ -3,7 +3,7 @@ const allowedOrigins = new Set([
   "https://nargis-business.pages.dev",
   "https://nargis-admin.pages.dev",
 ]);
-const previewOrigin = /^https:\/\/(?:[a-z0-9-]+\.)?nargis-dev-preview\.pages\.dev$/i;
+const previewOrigin = /^https:\/\/[a-z0-9-]+\.(?:elnargis|nargis-business|nargis-admin)\.pages\.dev$/i;
 const rate = new Map();
 const headersFor = (origin: string) => ({
   "Access-Control-Allow-Origin": origin,
