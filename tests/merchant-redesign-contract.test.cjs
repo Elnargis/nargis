@@ -73,6 +73,7 @@ test('merchant guest state is verified before merchant actions are exposed',()=>
   assert.match(backend,/window\\.nargisMerchantSessionCheck=async\\(\\)=>Boolean\\(await api\\.sessionUser\\(/);
   assert.match(shell,/useState\\(\\(\\)=>role==='business'\\?'checking':'authenticated'\\)/);
   assert.match(shell,/merchantAuth==='guest'&&!merchantAuthRoute/);
+  assert.match(shell,/if\(role!=='business'\|\|!legacyReady\)return/);
   assert.match(shell,/role==='business'&&!merchantGuest&&<aside className="merchant-sidebar"/);
   assert.match(shell,/role==='business'&&!merchantGuest&&<a className="merchant-header-add"/);
   assert.match(shell,/role==='business'&&merchantGuest&&<a className="merchant-header-auth" href="#account"/);
