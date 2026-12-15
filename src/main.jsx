@@ -340,7 +340,7 @@ function AppShell({entryRole}={}) {
     return () => { stopped = true; };
   }, []);
   return <>
-    <ActionFeedback/>
+    {(!merchantGuest||role!=='business')&&<ActionFeedback/>}
     <button type="button" id="skip16" className="skip16">انتقل إلى المحتوى</button>
     <div className={`shell ${role==='business'?'merchant-shell':''}`}>
       {role==='business'&&!merchantGuest&&<aside className="merchant-sidebar" aria-label="تنقل التاجر"><a className="merchant-sidebar-brand" href="#mine"><BrandLock role="business"/><span><b>النرجس بيزنس</b><small>مساحة إدارة النشاط</small></span></a><nav className="merchant-sidebar-nav" aria-label="الأقسام الرئيسية">{app.nav.map(([href,label,ico])=><a key={href} href={href}><Icon name={ico} size={19}/><span>{label}</span></a>)}</nav><div className="merchant-sidebar-foot"><span className="merchant-sidebar-mark">N</span><span><b>النرجس</b><small>إدارة أعمالك المحلية</small></span></div></aside>}
