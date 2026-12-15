@@ -48,7 +48,7 @@ body[data-app-role="business"] .merchant-page-heading{display:flex;align-items:f
 body[data-app-role="business"] .merchant-page-heading h1{margin:0;color:var(--merchant-ink);font-size:25px;line-height:1.35;font-weight:800}
 body[data-app-role="business"] .merchant-page-heading p{margin:5px 0 0;color:var(--merchant-muted);font-size:13px}
 body[data-app-role="business"] .merchant-eyebrow{display:block;margin-bottom:6px;color:var(--merchant-orange-deep);font-size:11px;font-weight:800}
-body[data-app-role="business"] .merchant-primary-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid var(--merchant-orange);border-radius:8px;background:var(--merchant-orange);color:white;font-size:12px;font-weight:800}
+body[data-app-role="business"] .merchant-primary-button,body[data-app-role="business"] .merchant-page-heading>a[href="#business/new"]{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid var(--merchant-orange);border-radius:8px;background:var(--merchant-orange);color:white;font-size:12px;font-weight:800}
 body[data-app-role="business"] .merchant-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 body[data-app-role="business"] .merchant-stat{display:flex;align-items:center;gap:13px;min-width:0;padding:16px 17px;background:#fff;border:1px solid var(--merchant-border);border-radius:10px}
 body[data-app-role="business"] .merchant-stat-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9px;background:var(--merchant-orange-soft);color:var(--merchant-orange-deep)}
