@@ -75,6 +75,8 @@ Do not modify:
 - Static source acceptance checks: 12/12 passed. Merchant React and legacy workflow files were scanned for direct external navigation patterns; none were found in the reviewed merchant modules.
 - Vite build, complete `npm test`, Playwright guest/authenticated route matrix, and visual viewport checks are still pending. No pass is claimed for those gates.
 
+- The latest guest-layout source checkpoint is commit `fe310f2455896aeaacc3555ecadbb3271119a238`; the guest header and account content no longer reserve space for the authenticated sidebar. Preview rebuild is queued.
+
 ## Redesign verification gates
 
 - Verify all route hashes listed above at desktop and mobile widths.
