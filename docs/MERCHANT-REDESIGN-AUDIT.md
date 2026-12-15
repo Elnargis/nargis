@@ -70,10 +70,10 @@ Do not modify:
 ## Guest-gate implementation checkpoint
 
 - Implemented on the redesign branch at `d47e974fad09944ac2adf9ddf095cf194b2cfccc` (with the session-order fix in its parent chain).
-- The shell waits for the legacy runtime before calling the read-only session validator, so the helper is available before the first check.
+- The shell waits for the legacy runtime before calling the Auth-only session check, so the helper is available before the first check; an expired access token may use the existing Auth refresh flow.
 - Guest state renders only the in-app account entry; merchant feature routes, action CTAs, notification/install/push actions, and legacy content are hidden or redirected.
-- Static source acceptance checks: 15/15 passed manually, covering guest session gating, deep-link redirects, removal of pre-login feature navigation/actions, internal merchant workflow destinations, and guest responsive layout rules.
-- Cloudflare Pages build succeeded for code commit `0111693878ae1087274f1796ff5245880e2d41cf`; deployment `79697e95`; preview: https://79697e95.nargis-business.pages.dev.
+- Static source acceptance checks: 18/18 passed manually, covering guest session gating, deep-link redirects, removal of pre-login feature navigation/actions, internal merchant workflow destinations, and guest responsive layout rules.
+- The code commit `a6be78cbb808bfa32e04e968cda7009d3361bd01` passed the full Node test suite (333 passed, 0 failed, 0 skipped) in an isolated Pages Preview build. The same build completed the Vite production build. Its diagnostic report artifact is temporary and will not be included in the clean preview.
 - Browser Rendering checks on that preview:
   - Direct guest navigation to `#mine` at 390×844 and 1366×900 reached a visible `#auth-form`; screenshots showed the in-app sign-in/create-account flow with no merchant sidebar or feature navigation.
   - Direct guest navigation to legacy `#notices` at 390×844 reached the same authentication flow. Its accessibility tree contained only the in-app sign-in link, email/password fields, sign-in button, password-recovery link, and create-account button; no merchant feature actions or external contact links appeared.
@@ -81,7 +81,7 @@ Do not modify:
 
 - The latest guest-layout source checkpoint is commit `fe310f2455896aeaacc3555ecadbb3271119a238`; the guest header and account content no longer reserve space for the authenticated sidebar. Preview rebuild is queued.
 
-- A diagnostic Preview build copies TAP failure blocks, the final test summary, and the test exit code into a temporary static report in the Preview artifact; production deployments remain disabled during the run and will be restored afterward.
+
 
 ## Redesign verification gates
 
@@ -95,7 +95,7 @@ Do not modify:
 
 ## Current UI implementation checkpoint
 
-The first implementation checkpoint adds the orange merchant design tokens, IBM Plex Sans Arabic, desktop sidebar, mobile bottom navigation, compact live dashboard, and shared presentation rules for React and legacy merchant pages. The route contract and backend integrations remain untouched.
+The first implementation checkpoint adds the orange merchant design tokens, a system-first Arabic font stack with no third-party font request, desktop sidebar, mobile bottom navigation, compact live dashboard, and shared presentation rules for React and legacy merchant pages. The route contract and backend integrations remain untouched.
 
 The existing mobile-layout regression expects the original `<a href="#business/new">إضافة نشاط</a>` anchor contract. The redesigned CTA retains that exact destination and label; visual treatment is applied by CSS rather than changing the route markup.
 
@@ -103,18 +103,18 @@ The latest checkpoint preserves the exact add-business anchor expected by the pr
 
 The merchant stylesheet is loaded conditionally only when the document role is `business`, keeping the consumer and admin startup CSS bundles free of the merchant redesign layer.
 
-The full `npm test` suite remains pending on the redesign head. Attempts to invoke it through the Pages build wrapper did not produce a complete test report, so no test-suite pass is claimed. The Pages build command has been restored to the original Vite build pipeline.
+The full `npm test` suite has now passed: 333 tests, 0 failures, 0 skipped. It was executed in a temporary Preview-only build step; the original Pages build command has been restored.
 
-The latest successful Pages build for the current UI code is commit `d1385188fd708357c6802e025e29319502dcc5f0`. The subsequent branch commits are documentation-only. Cloudflare's preview branch allowlist was restored to its original value after the build; the production branch and build command remain unchanged.
+The latest diagnostic Pages build for this UI code was commit `a6be78cbb808bfa32e04e968cda7009d3361bd01`; a clean Preview rebuild using the original build command is queued. The production branch is unchanged, and production deployments are disabled only for this short Preview verification window.
 
-The next preview checkpoint includes page-specific styling for business submission/edit forms, product and offer editors, campaign requests/results, and owner review/reply cards.
+Page-specific styling now covers business submission/edit forms, product and offer editors, campaign requests/results, and owner review/reply cards.
 
 ## Build and bundle checkpoint
 
 Cloudflare Pages preview build `eaaed329-fd3c-45aa-91eb-097136c0cf4f` succeeded for commit `7b32301b449d4b9573de8ea82bd81a7b18c28c4a`. Vite reported the merchant stylesheet as a separate deferred CSS chunk (41,650 bytes raw) rather than part of the initial CSS. Compared with the prior preview build, initial CSS decreased from 199,123 to 163,768 bytes (-35,355 bytes, about 17.8%); gzip initial CSS decreased from 36,054 to 31,571 bytes (-4,483 bytes). This is a build-output comparison, not a browser RUM measurement.
 
-Thirteen focused source-contract assertions were executed against the current files and passed. Full `npm test` and real-browser viewport/workflow acceptance remain pending.
+Eighteen focused source acceptance checks passed manually. The full `npm test` suite also passed (333/333). Guest Browser Rendering checks covered 390×844 and 1366×900; authenticated-session workflow/viewport acceptance remains pending.
 
 The merchant PWA theme color in both `business.html` and `business.webmanifest` now matches the refined primary orange `#F97316`; Arabic RTL metadata and existing icons/start URL remain unchanged.
 
-Latest preview: `https://56ab6381.nargis-business.pages.dev`, deployment `56ab6381-c79e-4689-aac8-f2074072e75b`, commit `c82143ffc23231d7c37800848ae12891e8c7bfbd`; all Pages stages completed successfully. Fourteen focused source-contract assertions passed after the PWA theme change. The branch allowlist was restored again after this preview build.
+Historical initial-redesign preview (superseded by the current guest-gate preview): `https://56ab6381.nargis-business.pages.dev`, deployment `56ab6381-c79e-4689-aac8-f2074072e75b`, commit `c82143ffc23231d7c37800848ae12891e8c7bfbd`.
