@@ -123,9 +123,9 @@ test('merchant account never exposes outbound phone or WhatsApp actions from pub
 
 test('React merchant workflow destinations stay inside the application',()=>{
   for(const source of [routes,business,growth,ratings,home]){
-    assert.doesNotMatch(source,/href=["'`]https?:\\/\\//i);
+    assert.doesNotMatch(source,/https?:\/\/|tel:|mailto:/i);
     assert.doesNotMatch(source,/target=["'`]_blank/i);
-    assert.doesNotMatch(source,/window\\.open\\(/);
+    assert.doesNotMatch(source,/window\.open\(/);
   }
   for(const destination of ['#mine','#growth','#business/new','#manage/','#item/','#rating-feedback/','#account'])assert.ok([routes,business,growth,ratings,home].some(source=>source.includes(destination)),destination);
 });
