@@ -23,7 +23,7 @@ test('offline navigation reconstructs cached redirects for manual navigation',as
  const w=worker(cached,()=>{throw Error('offline')});
  const response=await navigate(w,'/index.html?utm_source=chatgpt.com');
  assert.equal(response.redirected,false);assert.equal(response.headers.get('content-type'),'text/html');assert.equal(await response.text(),'role page');
- assert.deepEqual(w.keys,['https://elnargis.pages.dev/']);
+ assert.deepEqual(w.keys,['https://elnargis.pages.dev/index.html']);
 });
 test('manual network redirect is returned instead of false offline page',async()=>{
  const redirect={type:'opaqueredirect',ok:false,status:0};

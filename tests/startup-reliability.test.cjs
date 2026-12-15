@@ -37,6 +37,10 @@ test('startup failure is bounded, visible, recoverable and recorded locally',()=
  assert.match(startup,/caches\.delete/);
 });
 
+test('handled legacy loader failures are recorded with their cause',()=>{
+ assert.match(main,/boot-load-failed/);
+});
+
 test('service worker registration and update failures are recorded',()=>{
  assert.match(app,/service-worker-registration-failed/);
  assert.match(app,/service-worker-update-failed/);
