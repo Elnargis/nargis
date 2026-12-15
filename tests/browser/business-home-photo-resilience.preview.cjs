@@ -38,7 +38,7 @@ async function makeScenario(name){
   }));
  },{userId});
  const page=await context.newPage();
- const state={photoRequests:0,businessRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:0};
+ const state={photoRequests:0,businessRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:name==='feed-retry'?2:0};
  page.on('request',request=>{
   const url=new URL(request.url());
   if(url.hostname.endsWith('.supabase.co')&&!['GET','OPTIONS'].includes(request.method()))state.blockedWrites.push({method:request.method(),path:url.pathname});
@@ -117,7 +117,6 @@ async function makeScenario(name){
  {
   const t=await makeScenario('feed-retry');
   try{
-   t.state.failBusinessUntil=2;
    await t.page.waitForSelector('.role-home-message button', {timeout:20000});
    assert.match(await t.page.locator('.role-home-message').innerText(),/تعذر تحميل البيانات/);
    const before=t.state.businessRequests;
