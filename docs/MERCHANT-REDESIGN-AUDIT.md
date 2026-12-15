@@ -66,3 +66,5 @@ The first implementation checkpoint adds the orange merchant design tokens, IBM 
 The existing mobile-layout regression expects the original `<a href="#business/new">إضافة نشاط</a>` anchor contract. The redesigned CTA retains that exact destination and label; visual treatment is applied by CSS rather than changing the route markup.
 
 The latest checkpoint preserves the exact add-business anchor expected by the pre-existing mobile-layout test. The Pages preview build command is restored to the project's original `npm ci && npm run build` pipeline; no deployment workflow or production branch is being changed.
+
+The merchant stylesheet is loaded conditionally only when the document role is `business`, keeping the consumer and admin startup CSS bundles free of the merchant redesign layer.
