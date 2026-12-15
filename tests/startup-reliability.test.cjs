@@ -40,7 +40,7 @@ test('startup failure is bounded, visible, recoverable and recorded locally',()=
 
 test('API request failures are persisted without query-string or user data',()=>{
  assert.match(backend,/api-request-failed/);
- assert.match(backend,/split\('\\?'\)/);
+ assert.ok(backend.includes("split('?')"));
 });
 
 test('handled legacy loader failures are recorded with their cause',()=>{
