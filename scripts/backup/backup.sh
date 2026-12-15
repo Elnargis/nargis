@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+# NARGIS full database backup (schema + data, including auth schema).
+# Set NARGIS_SOURCE_DB_URL to a connection URI WITHOUT a password.
+# libpq will prompt securely when needed; no credential is written to disk.
+
+command -v pg_dump >/dev/null || { echo "pg_dump is required" >&2; exit 1; }
+command -v psql >/dev/null || { echo "psql is required" >&2; exit 1; }
+command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
+: "${NARGIS_SOURCE_DB_URL:?Set NARGIS_SOURCE_DB_URL to the source database URI (omit password)}"
+
+if [[ "$NARGIS_SOURCE_DB_URL" =~ ://[^/@:]+:[^/@]+@ ]]; then
+  echo "Do not put a password in the URI; remove it and let libpq prompt." >&2
+  exit 1
+fi
+
+ROOT="${1:-./nargis-backup-$(date -u +%Y%m%dT%H%M%SZ)}"
+mkdir -p "$ROOT"
+chmod 700 "$ROOT"
+ROOT="$(cd "$ROOT" && pwd)"
+TMP="$ROOT/.image-payloads.csv"
+trap 'rm -f "$TMP"' EXIT
+
+echo "[1/5] Full custom archive (all schemas and data, including auth)..."
+pg_dump --password --format=custom --no-owner --no-acl --verbose \
+  --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/database.dump"
+
+echo "[2/5] Readable schema and data exports..."
+pg_dump --password --schema-only --no-owner --no-acl \
+  --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/schema.sql"
+pg_dump --password --data-only --no-owner --no-acl \
+  --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/data.sql"
+
+echo "[3/5] Count every non-system table (includes auth)..."
+: > "$ROOT/row-counts.tsv"
+while IFS= read -r query; do
+  [[ -z "$query" ]] && continue
+  psql --password -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_SOURCE_DB_URL" -c "$query" >> "$ROOT/row-counts.tsv"
+done < <(psql --password -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_SOURCE_DB_URL" -c "
+  SELECT format('SELECT %L, count(*) FROM %I.%I;', schemaname||'.'||tablename, schemaname, tablename)
+  FROM pg_tables
+  WHERE schemaname NOT IN ('pg_catalog','information_schema')
+  ORDER BY schemaname, tablename;")
+
+echo "[4/5] Build SHA-256 manifest for legacy Base64 image rows..."
+psql --password -X -v ON_ERROR_STOP=1 --dbname "$NARGIS_SOURCE_DB_URL" -c "\\copy (
+  SELECT 'public.entity_photos' AS source_table,
+         COALESCE(to_jsonb(t)->>'id', t.ctid::text) AS source_id, image_b64
+  FROM public.entity_photos t WHERE image_b64 IS NOT NULL
+  UNION ALL
+  SELECT 'public.listing_photos_v5', COALESCE(to_jsonb(t)->>'id', t.ctid::text), image_b64
+  FROM public.listing_photos_v5 t WHERE image_b64 IS NOT NULL
+  UNION ALL
+  SELECT 'public.ad_requests_v1', COALESCE(to_jsonb(t)->>'id', t.ctid::text), creative_b64
+  FROM public.ad_requests_v1 t WHERE creative_b64 IS NOT NULL
+) TO STDOUT WITH CSV HEADER" > "$TMP"
+
+python3 - "$TMP" "$ROOT/image-manifest.json" <<'PY'
+import base64, csv, hashlib, json, re, sys
+src, dst = sys.argv[1:]
+items = []
+with open(src, newline="", encoding="utf-8") as f:
+    for row in csv.DictReader(f):
+        raw = row["image_b64"] if "image_b64" in row else row.get("creative_b64", "")
+        # COPY's UNION output column name is image_b64 (first SELECT).
+        if not raw:
+            raw = row.get("image_b64", "")
+        raw = re.sub(r"^data:[^,]+,", "", raw.strip(), flags=re.I)
+        raw = re.sub(r"\s+", "", raw)
+        payload = base64.b64decode(raw, validate=True)
+        if payload.startswith(b"\xff\xd8\xff"): fmt = "jpeg"
+        elif payload.startswith(b"RIFF") and payload[8:12] == b"WEBP": fmt = "webp"
+        elif payload.startswith(b"\x89PNG\r\n\x1a\n"): fmt = "png"
+        elif payload.startswith(b"\x00\x00\x00") and b"ftypheic" in payload[:32]: fmt = "heic"
+        else: fmt = "unknown"
+        items.append({"source_table": row["source_table"], "source_id": row["source_id"],
+                      "decoded_bytes": len(payload), "format": fmt,
+                      "sha256": hashlib.sha256(payload).hexdigest()})
+with open(dst, "w", encoding="utf-8") as f:
+    json.dump({"algorithm":"SHA-256","image_count":len(items),"images":items},
+              f, ensure_ascii=False, indent=2, sort_keys=True)
+print(f"Manifest: {len(items)} image rows")
+PY
+
+echo "[5/5] Checksums and backup metadata..."
+(
+  cd "$ROOT"
+  sha256sum database.dump schema.sql data.sql row-counts.tsv image-manifest.json > SHA256SUMS
+)
+cat > "$ROOT/backup-info.txt" <<EOF
+created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+source_project=nargis-phone-staging
+database_archive=database.dump
+includes_auth_schema=yes
+storage_object_files=NOT_INCLUDED
+EOF
+echo "Backup completed: $ROOT"
+echo "IMPORTANT: Storage object bytes are not part of PostgreSQL dumps; back them up separately before any Storage migration."
