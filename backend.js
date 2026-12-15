@@ -57,8 +57,17 @@ function nargisRecordRequestDiagnosticV1(entry){
   const list=window.__NARGIS_REQUEST_DIAGNOSTICS__||(window.__NARGIS_REQUEST_DIAGNOSTICS__=[]);
   list.push(row);if(list.length>200)list.splice(0,list.length-200);
  }
- const logger=row.status===0||row.status>=400?console.warn:console.info;
+ const failed=row.status===0||row.status>=400;
+ const logger=failed?console.warn:console.info;
  logger?.call(console,'[NARGIS_REQUEST]',row);
+ if(failed&&typeof window!=='undefined')window.nargisRecordStartupDiagnostic?.('api-request-failed',{
+  endpoint:String(row.endpoint||'').split('?')[0].slice(0,120),
+  method:String(row.method||'GET').slice(0,8),
+  status:Number(row.status)||0,
+  durationMs:Number(row.durationMs)||0,
+  attempt:Number(row.attempt)||0,
+  scope:row.scope?String(row.scope).slice(0,48):null
+ });
 }
 function nargisDispatchDataCacheInvalidatedV1(endpoint){
  if(typeof window==='undefined'||typeof window.dispatchEvent!=='function'||typeof CustomEvent!=='function')return;

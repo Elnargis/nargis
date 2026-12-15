@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const sw=fs.readFileSync('sw.js','utf8');
 const startup=fs.readFileSync('startup.js','utf8');
 const app=fs.readFileSync('app.js','utf8');
+const backend=fs.readFileSync('backend.js','utf8');
 const main=fs.readFileSync('src/main.jsx','utf8');
 
 test('service worker precaches only the active Pages role entry and manifest',()=>{
@@ -35,6 +36,11 @@ test('startup failure is bounded, visible, recoverable and recorded locally',()=
  assert.match(startup,/manual-retry/);
  assert.match(startup,/serviceWorker\.getRegistrations/);
  assert.match(startup,/caches\.delete/);
+});
+
+test('API request failures are persisted without query-string or user data',()=>{
+ assert.match(backend,/api-request-failed/);
+ assert.match(backend,/split\('\\?'\)/);
 });
 
 test('handled legacy loader failures are recorded with their cause',()=>{
