@@ -30,7 +30,7 @@ test('navigation fetches current HTML before falling back to cache',()=>{
 test('startup failure is bounded, visible, recoverable and recorded locally',()=>{
  assert.match(startup,/setTimeout\(\(\)=>fail\('boot-timeout'\),12000\)/);
  assert.match(startup,/تعذر فتح التطبيق/);
- assert.match(startup,/nargis-startup-diagnostics-v1/);
+ assert.match(startup,/nargis-startup-diagnostic/);
  assert.match(startup,/unhandledrejection/);
  assert.match(startup,/resource-load-failed/);
  assert.match(startup,/manual-retry/);
@@ -51,4 +51,22 @@ test('service worker registration and update failures are recorded',()=>{
  assert.match(app,/service-worker-registration-failed/);
  assert.match(app,/service-worker-update-failed/);
  assert.match(app,/service-worker-install-failed/);
+});
+
+test('startup diagnostics are sent centrally in bounded batches without user credentials',()=>{
+ assert.match(backend,/functions\/v1\/nargis-startup-diagnostics-v1/);
+ assert.match(backend,/sendStartupDiagnostics/);
+ assert.match(backend,/nargis-startup-diagnostic/);
+ assert.match(backend,/apikey:key/);
+ assert.doesNotMatch(backend,/Authorization:\s*['"]Bearer/);
+});
+test('central diagnostics endpoint restricts origins, rate and payload and redacts identifiers',()=>{
+ const fn=fs.readFileSync('supabase/functions/nargis-startup-diagnostics-v1/index.ts','utf8');
+ assert.match(fn,/allowedOrigins/);
+ assert.match(fn,/rate\.get\(ip\)/);
+ assert.match(fn,/events\.length > 15/);
+ assert.match(fn,/\[email\]/);
+ assert.match(fn,/\[phone\]/);
+ assert.match(fn,/\[credential\]/);
+ assert.match(fn,/console\.log\(JSON\.stringify/);
 });
