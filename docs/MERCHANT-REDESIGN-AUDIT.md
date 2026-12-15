@@ -81,7 +81,7 @@ Do not modify:
 
 - The latest guest-layout source checkpoint is commit `fe310f2455896aeaacc3555ecadbb3271119a238`; the guest header and account content no longer reserve space for the authenticated sidebar. Preview rebuild is queued.
 
-- A diagnostic Preview build copies the last 200 lines of `npm test` output plus its exit code into a temporary static report in the Preview artifact; production deployments remain disabled during the run and will be restored afterward.
+- A diagnostic Preview build copies TAP failure blocks, the final test summary, and the test exit code into a temporary static report in the Preview artifact; production deployments remain disabled during the run and will be restored afterward.
 
 ## Redesign verification gates
 
