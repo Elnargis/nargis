@@ -30,7 +30,20 @@ if host not in ("localhost", "127.0.0.1", "::1"):
 PY
 
 echo "[1/5] Verify backup checksums..."
-(cd "$BACKUP_DIR" && sha256sum --check SHA256SUMS)
+python3 - "$BACKUP_DIR" <<'PY'
+from pathlib import Path
+import hashlib, sys
+root = Path(sys.argv[1])
+manifest = root / "SHA256SUMS"
+for line in manifest.read_text(encoding="utf-8").splitlines():
+    expected, name = line.split("  ", 1)
+    if Path(name).name != name:
+        raise SystemExit(f"Unsafe checksum filename: {name}")
+    actual = hashlib.sha256((root / name).read_bytes()).hexdigest()
+    if actual != expected:
+        raise SystemExit(f"CHECKSUM MISMATCH: {name}")
+    print(f"OK: {name}")
+PY
 
 echo "[2/5] Refuse non-empty databases..."
 EXISTING="$(psql -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "
