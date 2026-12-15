@@ -280,6 +280,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 
 if(typeof window!=='undefined'){
  window.nargisIdentityKey=()=>api.identityKey();
+ // Auth-only session check; an expired token may use the existing Auth refresh flow.
  window.nargisMerchantSessionCheck=async()=>Boolean(await api.sessionUser({timeoutMs:10000,diagnosticScope:'merchant-shell-auth'}));
  window.nargisRequestDiagnostics=()=>[...(window.__NARGIS_REQUEST_DIAGNOSTICS__||[])];
  const validRatingId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
