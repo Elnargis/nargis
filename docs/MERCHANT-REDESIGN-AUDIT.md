@@ -81,6 +81,8 @@ Do not modify:
 
 - The latest guest-layout source checkpoint is commit `fe310f2455896aeaacc3555ecadbb3271119a238`; the guest header and account content no longer reserve space for the authenticated sidebar. Preview rebuild is queued.
 
+- A one-off Preview build is configured to run the full `npm test` suite before the Vite build; production deployments are disabled for this verification window and will be restored afterward.
+
 ## Redesign verification gates
 
 - Verify all route hashes listed above at desktop and mobile widths.
