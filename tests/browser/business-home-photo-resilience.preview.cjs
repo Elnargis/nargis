@@ -26,7 +26,7 @@ async function reply(route,status,data){
 async function makeScenario(name){
  const browser=await chromium.launch({headless:true});
  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
- await context.addInitScript(({userId})=>{
+ await context.addInitScript(({userId,name})=>{
   localStorage.setItem('nargis-demo','false');
   window.__businessPhotoErrors=0;
   window.addEventListener('error',event=>{if(event.target instanceof HTMLImageElement&&event.target.classList.contains('owned-business-photo'))window.__businessPhotoErrors++;},true);
@@ -36,7 +36,7 @@ async function makeScenario(name){
    expires_at:Math.floor(Date.now()/1000)+(name==='expired-session-slow-refresh'?-60:3600),
    user:{id:userId}
   }));
- },{userId});
+ },{userId,name});
  const page=await context.newPage();
  const state={photoRequests:0,businessRequests:0,refreshRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:name==='feed-retry'?4:0};
  page.on('request',request=>{
