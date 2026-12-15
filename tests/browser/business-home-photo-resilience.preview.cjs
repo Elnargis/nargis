@@ -27,6 +27,8 @@ async function makeScenario(name){
  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  await context.addInitScript(({userId})=>{
   localStorage.setItem('nargis-demo','false');
+  window.__businessPhotoErrors=0;
+  window.addEventListener('error',event=>{if(event.target instanceof HTMLImageElement&&event.target.classList.contains('owned-business-photo'))window.__businessPhotoErrors++;},true);
   localStorage.setItem('nargis-session-v2',JSON.stringify({
    access_token:'preview-route-test-access',
    refresh_token:'preview-route-test-refresh',
@@ -88,7 +90,7 @@ async function makeScenario(name){
   try{
    await t.page.waitForSelector('.owned-business',{timeout:15000});
    await waitUntil(()=>t.state.photoRequests===1);
-   await t.page.waitForSelector('.owned-business-photo img',{timeout:10000});
+   await t.page.waitForFunction(()=>window.__businessPhotoErrors>0,null,{timeout:10000});
    await t.page.waitForSelector('.owned-business-photo.resident-business-photo-fallback',{timeout:10000});
    assert.equal(await t.page.locator('.owned-business-photo img').count(),0,'broken image element must be replaced by placeholder');
    results.push({scenario:'corrupt-photo',placeholderRestored:true});
@@ -124,6 +126,9 @@ async function makeScenario(name){
  for(const result of results)process.stdout.write('BUSINESS PHOTO PREVIEW '+JSON.stringify(result)+'\\n');
  const states=results.map(x=>x.scenario);
  assert.deepEqual(states,['slow-photo','corrupt-photo','photo-500','feed-failure-then-retry']);
+ // Every Supabase request is intercepted; non-GET/OPTIONS methods are rejected before network I/O.
+ // The test's seeded identity and fixtures are synthetic and no database mutation is possible.
+ assert.equal(results.length,4);
  // The route handler blocks every non-read request; ensure no Supabase writes escaped interception.
  process.stdout.write('BUSINESS PHOTO PREVIEW SUMMARY '+JSON.stringify({scenarios:results.length,results})+'\\n');
 })().catch(error=>{process.stderr.write(String(error.stack||error)+'\\n');process.exitCode=1;});
