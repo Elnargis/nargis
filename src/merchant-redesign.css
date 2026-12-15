@@ -40,6 +40,9 @@ body[data-app-role="business"] :focus-visible{outline:3px solid #FDBA74;outline-
 .merchant-shell .v51-bell svg{color:#525252}
 .merchant-shell .merchant-header-add{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid var(--merchant-orange);border-radius:8px;background:var(--merchant-orange);color:#fff;font-size:12px;font-weight:800}
 .merchant-shell .merchant-header-add:hover{background:var(--merchant-orange-deep);border-color:var(--merchant-orange-deep)}
+.merchant-shell .merchant-header-auth{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:1px solid var(--merchant-orange);border-radius:8px;background:#fff;color:var(--merchant-orange-deep);font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}
+.merchant-shell .merchant-header-auth:hover{background:var(--merchant-soft);border-color:var(--merchant-orange-deep)}
+.merchant-shell .merchant-header-auth:focus-visible{outline:3px solid #FDBA74;outline-offset:3px}
 .merchant-main{width:calc(100% - 252px);max-width:1540px;min-height:calc(100vh - 68px);margin:0;margin-inline-start:252px;padding:27px 34px 58px;overflow-wrap:anywhere}
 .merchant-main>div{width:100%;max-width:1360px;margin-inline:auto}
 .merchant-shell #nav{display:none}
