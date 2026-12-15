@@ -186,3 +186,61 @@ body[data-app-role="business"] .business-form-skeleton i{height:54px;border-radi
 }
 @media(min-width:761px) and (max-width:1100px){.merchant-main{padding-inline:18px}}
 @media(prefers-reduced-motion:reduce){body[data-app-role="business"] *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Legacy merchant destinations share the same visual system without changing their route or data handlers. */
+body[data-app-role="business"] #main{width:100%;max-width:1540px;min-height:calc(100vh - 68px);margin:0 auto;margin-inline-start:252px;padding:26px 34px 58px;color:var(--merchant-ink);background:transparent;overflow-wrap:anywhere}
+body[data-app-role="business"] #main h1,body[data-app-role="business"] #main .panel h1{margin:0 0 12px;font-size:24px;line-height:1.35;font-weight:800;color:var(--merchant-ink)}
+body[data-app-role="business"] #main h2,body[data-app-role="business"] #main .panel h2{font-size:16px;line-height:1.4;font-weight:800;color:var(--merchant-ink)}
+body[data-app-role="business"] #main h3{font-size:14px;font-weight:800}
+body[data-app-role="business"] #main p,body[data-app-role="business"] #main .muted{font-size:12px;line-height:1.75;color:var(--merchant-muted)}
+body[data-app-role="business"] #main .panel,body[data-app-role="business"] #main .feature,body[data-app-role="business"] #main .tile{margin:10px 0;padding:17px;background:#fff;border:1px solid var(--merchant-border);border-radius:10px;box-shadow:none}
+body[data-app-role="business"] #main .btn,body[data-app-role="business"] #main a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 13px;border:1px solid var(--merchant-orange);border-radius:7px;background:var(--merchant-orange);color:#fff;font-size:12px;font-weight:800;box-shadow:none}
+body[data-app-role="business"] #main .btn.secondary{border-color:var(--merchant-border);background:#fff;color:#404040}
+body[data-app-role="business"] #main .field{display:flex;flex-direction:column;gap:6px;margin:13px 0;color:#404040;font-size:12px;font-weight:700}
+body[data-app-role="business"] #main .field input,body[data-app-role="business"] #main .field select,body[data-app-role="business"] #main .field textarea{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #D1D5DB;border-radius:7px;background:#fff;color:var(--merchant-ink);font-size:14px}
+body[data-app-role="business"] #main .field textarea{min-height:96px}
+body[data-app-role="business"] #main .back{display:inline-flex;min-height:36px;align-items:center;color:var(--merchant-orange-deep);font-size:12px;font-weight:700}
+body[data-app-role="business"] #main .tag,body[data-app-role="business"] #main .chip{border-radius:6px;background:#F3F4F6;color:#525252}
+body[data-app-role="business"] #main .chip[aria-current=true],body[data-app-role="business"] #main .chip[aria-current=page]{border-color:#FDBA74;background:var(--merchant-orange-soft);color:var(--merchant-orange-deep)}
+body[data-app-role="business"] #main .notice{border-inline-start:3px solid var(--merchant-orange);border-radius:7px;background:#FFF7ED;color:#7C2D12}
+body[data-app-role="business"] #main .account-menu16,body[data-app-role="business"] #main .ui05-account-profile{border:1px solid var(--merchant-border);border-radius:10px;background:#fff;box-shadow:none}
+body[data-app-role="business"] #main .account-menu16 h2{color:var(--merchant-orange-deep)}
+body[data-app-role="business"] #main .account-links16>a{min-height:50px;border-bottom:1px solid #F3F4F6;color:#262626;font-size:13px}
+body[data-app-role="business"] #main .account-links16>a:last-child{border-bottom:0}
+body[data-app-role="business"] #main #logout{width:100%;border-color:#FECACA;background:#fff;color:#B91C1C}
+body[data-app-role="business"] .growth-page{max-width:1240px;margin:0 auto;padding:0;background:transparent}
+body[data-app-role="business"] .growth-page .ad-center-intro{margin:0 0 18px;padding:0 0 16px;border-bottom:1px solid var(--merchant-border)}
+body[data-app-role="business"] .growth-page .ad-center-intro h1{margin:0 0 6px;font-size:24px;font-weight:800;color:var(--merchant-ink)}
+body[data-app-role="business"] .growth-page .ad-center-intro p{margin:0;color:var(--merchant-muted);font-size:12px}
+body[data-app-role="business"] .growth-page .panel{margin:10px 0;padding:17px;background:#fff;border:1px solid var(--merchant-border);border-radius:10px;box-shadow:none}
+body[data-app-role="business"] .growth-page .panel h2{font-size:15px}
+body[data-app-role="business"] .growth-page .panel .btn{min-height:40px;border-radius:7px;background:var(--merchant-orange);border:1px solid var(--merchant-orange);color:#fff;box-shadow:none;font-size:12px}
+body[data-app-role="business"] .growth-page .panel .btn.secondary{background:#fff;border-color:var(--merchant-border);color:#404040}
+body[data-app-role="business"] .growth-page .field{display:flex;flex-direction:column;gap:6px;margin:12px 0;font-size:12px;font-weight:700}
+body[data-app-role="business"] .growth-page .field input,body[data-app-role="business"] .growth-page .field select,body[data-app-role="business"] .growth-page .field textarea{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #D1D5DB;border-radius:7px;font-size:14px}
+body[data-app-role="business"] .growth-page .ad-placement{margin:12px 0;padding:13px;border:1px solid #FED7AA;border-radius:8px;background:#FFF7ED}
+body[data-app-role="business"] .growth-page .ad-placement h3{margin:0 0 7px;font-size:13px}
+body[data-app-role="business"] .growth-page .studio-slot-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body[data-app-role="business"] .growth-page .studio-slot-options>label{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:12px;border:1px solid var(--merchant-border);border-radius:8px;background:#fff}
+body[data-app-role="business"] .growth-page .studio-slot-options>label.chosen{border-color:#FDBA74;background:var(--merchant-orange-soft)}
+body[data-app-role="business"] .growth-page .studio-slot-options input,body[data-app-role="business"] .growth-page .ad-enable input{accent-color:var(--merchant-orange);flex:none}
+body[data-app-role="business"] .growth-page .ad-enable{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px;border:1px solid var(--merchant-border);border-radius:8px;background:#fff}
+body[data-app-role="business"] .growth-page .ad-enable>span{display:grid;gap:3px}
+body[data-app-role="business"] .growth-page .ad-enable b{font-size:12px}
+body[data-app-role="business"] .growth-page .ad-enable small{font-size:10px;color:var(--merchant-muted)}
+body[data-app-role="business"] .growth-page .studio-two-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body[data-app-role="business"] .growth-page .studio-campaign-card{display:grid;gap:7px}
+body[data-app-role="business"] .growth-page .studio-campaign-card>span{width:max-content;max-width:100%;padding:4px 8px;border-radius:5px;background:var(--merchant-orange-soft);color:var(--merchant-orange-deep);font-size:10px;font-weight:700}
+body[data-app-role="business"] .growth-page .studio-card-metrics{display:flex;flex-wrap:wrap;gap:8px}
+body[data-app-role="business"] .growth-page .studio-card-metrics>span{padding:7px 9px;border-radius:6px;background:#F8FAFC;color:#404040;font-size:11px}
+body[data-app-role="business"] .growth-page .studio-report-note{padding:12px;border-radius:7px;background:#F8FAFC;color:var(--merchant-muted);font-size:11px}
+body[data-app-role="business"] .growth-page .studio-error{color:var(--merchant-danger);font-size:12px}
+body[data-app-role="business"] .quality-business-list{display:grid;gap:8px}
+body[data-app-role="business"] .quality-business-list>a{display:flex;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--merchant-border);border-radius:8px;background:#fff}
+@media(max-width:760px){
+ body[data-app-role="business"] #main{margin-inline-start:0;min-height:60vh;padding:20px 14px 38px}
+ body[data-app-role="business"] .growth-page .ad-center-intro h1{font-size:21px}
+ body[data-app-role="business"] .growth-page .studio-slot-options,body[data-app-role="business"] .growth-page .studio-two-fields{grid-template-columns:1fr}
+ body[data-app-role="business"] .quality-business-list>a{flex-direction:column;gap:4px}
+}
+@media(max-width:390px){body[data-app-role="business"] #main{padding-inline:11px}}
