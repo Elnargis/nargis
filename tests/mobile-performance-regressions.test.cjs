@@ -57,7 +57,7 @@ test('business management action has explicit vertical and grid alignment',()=>{
 
 test('business and admin home feeds retain cached content and have bounded read deadlines',()=>{
  const home=read('src/role-home-feed.jsx');
- assert.match(home,/ROLE_HOME_TIMEOUT_MS = 12000/);
+ assert.match(home,/ROLE_HOME_TIMEOUT_MS = 22000/);
  assert.match(home,/ADMIN_REVIEW_TIMEOUT_MS = 10000/);
  assert.match(home,/if\(cached\)setFeed\(cached\.value\)/);
  assert.match(home,/role==='control'\|\|role==='business'/);
