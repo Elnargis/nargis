@@ -58,3 +58,7 @@ Do not modify:
 - Check 360, 390, 430, tablet, 1366 and 1920 CSS viewports.
 - Confirm no horizontal overflow, clipping, dead links, console errors, or regressions to consumer/admin entry points.
 - Keep PR Draft until these checks pass. Do not merge or deploy production without explicit approval.
+
+## Current UI implementation checkpoint
+
+The first implementation checkpoint adds the orange merchant design tokens, IBM Plex Sans Arabic, desktop sidebar, mobile bottom navigation, compact live dashboard, and shared presentation rules for React and legacy merchant pages. The route contract and backend integrations remain untouched. The next preview build is configured to run the repository test suite before Vite production build; this build setting is temporary and will be restored immediately after validation.
