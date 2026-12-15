@@ -61,3 +61,7 @@ test('primary add-business shortcut preserves the original route and receives th
 test('merchant-only stylesheet is not added to resident or admin startup CSS',()=>{
   assert.match(shell,/if\(document\.body\.dataset\.appRole==='business'\)import\('\.\/merchant-redesign\.css'\)/);
 });
+
+test('product, offer, campaign and review pages receive page-specific responsive styling',()=>{
+  for(const selector of ['.lock-form-section','.business-directory-sections','.business-directory-options','.v5-offer-period','.smart-campaign-editor','.growth-pitch','.quality-dashboard','.quality-owner-reply','.quality-reply-form','.quality-moderation-actions'])assert.ok(styles.includes(selector),selector);
+});
