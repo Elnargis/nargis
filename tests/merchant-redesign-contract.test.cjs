@@ -13,6 +13,7 @@ const home=read('src/business-home-workspace.jsx');
 const styles=read('src/merchant-redesign.css');
 const businessHtml=read('business.html');
 const businessManifest=JSON.parse(read('business.webmanifest'));
+const backend=read('backend.js');
 
 test('merchant redesign keeps the existing business route contract',()=>{
   for(const route of ["routeHash==='#mine'","routeHash==='#growth'","routeHash.startsWith('#rating-feedback/')","routeHash==='#business/new'","routeHash.startsWith('#edit/')","routeHash.startsWith('#manage/')","routeHash.startsWith('#item/')"])assert.ok(routes.includes(route),route);
@@ -66,6 +67,26 @@ test('merchant-only stylesheet is not added to resident or admin startup CSS',()
 
 test('product, offer, campaign and review pages receive page-specific responsive styling',()=>{
   for(const selector of ['.lock-form-section','.business-directory-sections','.business-directory-options','.v5-offer-period','.smart-campaign-editor','.growth-pitch','.quality-dashboard','.quality-owner-reply','.quality-reply-form','.quality-moderation-actions'])assert.ok(styles.includes(selector),selector);
+});
+
+test('merchant guest state is verified before merchant actions are exposed',()=>{
+  assert.match(backend,/window\\.nargisMerchantSessionCheck=async\\(\\)=>Boolean\\(await api\\.sessionUser\\(/);
+  assert.match(shell,/useState\\(\\(\\)=>role==='business'\\?'checking':'authenticated'\\)/);
+  assert.match(shell,/merchantAuth==='guest'&&!merchantAuthRoute/);
+  assert.match(shell,/role==='business'&&!merchantGuest&&<aside className="merchant-sidebar"/);
+  assert.match(shell,/role==='business'&&!merchantGuest&&<a className="merchant-header-add"/);
+  assert.match(shell,/role==='business'&&merchantGuest&&<a className="merchant-header-auth" href="#account"/);
+  assert.match(shell,/merchantGuest\\?\\[\\['#account','تسجيل الدخول','user'\\]\\]:app\\.nav/);
+  assert.match(businessHtml,/data-merchant-auth="checking"/);
+});
+
+test('guest deep links and app prompts are gated behind in-app authentication',()=>{
+  assert.match(shell,/location\\.replace\\('#account'\\)/);
+  assert.match(shell,/\\(!merchantGuest\\|\\|role!=='business'\\)&&<InstallOffer/);
+  assert.match(shell,/\\(!merchantGuest\\|\\|role!=='business'\\)&&<PushOffer/);
+  assert.match(shell,/\\(!merchantGuest\\|\\|role!=='business'\\)&&<NotificationBell/);
+  assert.match(shell,/role==='business'&&!merchantGuest&&<main className=\{\x60merchant-main/);
+  assert.match(shell,/href="#account"/);
 });
 
 test('merchant PWA browser chrome follows the refined orange brand',()=>{
