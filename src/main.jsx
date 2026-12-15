@@ -267,7 +267,7 @@ function AppShell({entryRole}={}) {
   useEffect(() => {
     const updateCurrent = () => {
       const active=selectedNav(role,location.hash||'#'+app.start);
-      navRef.current?.querySelectorAll('a').forEach(link=>{
+      document.querySelectorAll('#nav a,.merchant-sidebar-nav a').forEach(link=>{
         if(link.getAttribute('href')===active)link.setAttribute('aria-current','page');
         else link.removeAttribute('aria-current');
       });
