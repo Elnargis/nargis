@@ -11,6 +11,8 @@ const growth=read('src/growth-v1.jsx');
 const ratings=read('src/rating-feedback.jsx');
 const home=read('src/business-home-workspace.jsx');
 const styles=read('src/merchant-redesign.css');
+const businessHtml=read('business.html');
+const businessManifest=JSON.parse(read('business.webmanifest'));
 
 test('merchant redesign keeps the existing business route contract',()=>{
   for(const route of ["routeHash==='#mine'","routeHash==='#growth'","routeHash.startsWith('#rating-feedback/')","routeHash==='#business/new'","routeHash.startsWith('#edit/')","routeHash.startsWith('#manage/')","routeHash.startsWith('#item/')"])assert.ok(routes.includes(route),route);
@@ -64,4 +66,10 @@ test('merchant-only stylesheet is not added to resident or admin startup CSS',()
 
 test('product, offer, campaign and review pages receive page-specific responsive styling',()=>{
   for(const selector of ['.lock-form-section','.business-directory-sections','.business-directory-options','.v5-offer-period','.smart-campaign-editor','.growth-pitch','.quality-dashboard','.quality-owner-reply','.quality-reply-form','.quality-moderation-actions'])assert.ok(styles.includes(selector),selector);
+});
+
+test('merchant PWA browser chrome follows the refined orange brand',()=>{
+  assert.match(businessHtml,/<meta name="theme-color" content="#F97316">/);
+  assert.equal(businessManifest.theme_color,'#F97316');
+  assert.equal(businessManifest.dir,'rtl');
 });
