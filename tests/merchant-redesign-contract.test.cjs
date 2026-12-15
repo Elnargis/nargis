@@ -98,12 +98,13 @@ test('guest deep links and app prompts are gated behind in-app authentication',(
 });
 
 test('merchant workflows do not expose external call or WhatsApp actions',()=>{
-  assert.match(merchantListings,/b\.status==='approved'&&!b\.paused&&!admin&&!mine\?/);
+  assert.match(merchantListings,/b\.status==='approved'&&!b\.paused&&!admin&&!mine&&document\.body\.dataset\.appRole==='resident'\?/);
   assert.match(merchantCommunity,/document\.body\.dataset\.appRole==='resident'&&postContactVisible\(p\)/);
   assert.ok(merchantListings.includes('href="tel:${contact.tel}"'));
-  assert.doesNotMatch(merchantCommunity,/dataset\.appRole==='business'[^;]*publicContact/);
+  assert.ok(merchantListings.includes('href="https://wa.me/${contact.whatsapp}"'));
+  assert.ok(merchantCommunity.includes('href="tel:${esc(publicContact.tel)}"'));
+  assert.ok(merchantCommunity.includes('href="https://wa.me/${esc(publicContact.whatsapp)}"'));
 });
-
 test('merchant PWA browser chrome follows the refined orange brand',()=>{
   assert.match(businessHtml,/<meta name="theme-color" content="#F97316">/);
   assert.equal(businessManifest.theme_color,'#F97316');
