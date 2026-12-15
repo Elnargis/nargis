@@ -72,3 +72,5 @@ The merchant stylesheet is loaded conditionally only when the document role is `
 The full `npm test` suite remains pending on the redesign head. Attempts to invoke it through the Pages build wrapper did not produce a complete test report, so no test-suite pass is claimed. The Pages build command has been restored to the original Vite build pipeline.
 
 The latest successful Pages build for the current UI code is commit `d1385188fd708357c6802e025e29319502dcc5f0`. The subsequent branch commits are documentation-only. Cloudflare's preview branch allowlist was restored to its original value after the build; the production branch and build command remain unchanged.
+
+The next preview checkpoint includes page-specific styling for business submission/edit forms, product and offer editors, campaign requests/results, and owner review/reply cards.
