@@ -16,6 +16,10 @@ test('merchant home feed is metadata-only and never waits for image queries',()=
   const source=reference.slice(start,end);
   assert.match(source,/api\.rest\('businesses',[\s\S]*?select:'id,name,status,category_id,area_id,paused'/);
   assert.doesNotMatch(source,/image_b64|listing_photos_v5|nargisApprovedBusinessPhoto|nargisListingPhotoV5/);
+  assert.match(source,/api\.sessionUser\(\{timeoutMs:10000/);
+  assert.match(source,/api\.rest\('profiles',[\s\S]*?timeoutMs:10000/);
+  assert.match(source,/api\.rest\('businesses',[\s\S]*?timeoutMs:10000/);
+  assert.match(feed,/const ROLE_HOME_TIMEOUT_MS = 12000/);
   assert.match(home,/feed\.businesses\.map\([\s\S]*?ApprovedBusinessPhoto/);
 });
 
