@@ -3,6 +3,7 @@ set -Eeuo pipefail
 umask 077
 
 # Restore only into a fresh, local PostgreSQL database. Never accepts remote hosts.
+# Password is prompted once and kept only in this process environment.
 command -v pg_restore >/dev/null || { echo "pg_restore is required" >&2; exit 1; }
 command -v psql >/dev/null || { echo "psql is required" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
@@ -12,7 +13,12 @@ BACKUP_DIR="${1:?Usage: ./restore-test.sh <backup-directory>}"
   echo "Backup directory is incomplete." >&2; exit 1;
 }
 if [[ "$NARGIS_LOCAL_TEST_DB_URL" =~ ://[^/@:]+:[^/@]+@ ]]; then
-  echo "Do not put a password in the URI; let libpq prompt." >&2; exit 1
+  echo "Do not put a password in the URI." >&2; exit 1
+fi
+if [[ -z "${PGPASSWORD:-}" ]]; then
+  read -rsp "Local test database password (hidden): " PGPASSWORD
+  echo
+  export PGPASSWORD
 fi
 
 python3 - "$NARGIS_LOCAL_TEST_DB_URL" <<'PY'
@@ -27,7 +33,7 @@ echo "[1/5] Verify backup checksums..."
 (cd "$BACKUP_DIR" && sha256sum --check SHA256SUMS)
 
 echo "[2/5] Refuse non-empty databases..."
-EXISTING="$(psql --password -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "
+EXISTING="$(psql -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "
  SELECT count(*) FROM pg_tables
  WHERE schemaname NOT IN ('pg_catalog','information_schema');")"
 if [[ "$EXISTING" != "0" ]]; then
@@ -36,7 +42,7 @@ if [[ "$EXISTING" != "0" ]]; then
 fi
 
 echo "[3/5] Create standard Supabase roles if absent (no passwords)..."
-psql --password -X -v ON_ERROR_STOP=1 --dbname "$NARGIS_LOCAL_TEST_DB_URL" <<'SQL'
+psql -X -v ON_ERROR_STOP=1 --dbname "$NARGIS_LOCAL_TEST_DB_URL" <<'SQL'
 DO $$
 DECLARE r text;
 BEGIN
@@ -53,7 +59,7 @@ END $$;
 SQL
 
 echo "[4/5] Restore complete archive (schema + data, including auth)..."
-pg_restore --password --exit-on-error --verbose --no-owner --no-acl \
+pg_restore --exit-on-error --verbose --no-owner --no-acl \
   --dbname "$NARGIS_LOCAL_TEST_DB_URL" "$BACKUP_DIR/database.dump"
 
 echo "[5/5] Compare all table counts and image SHA-256 manifest..."
@@ -64,8 +70,8 @@ trap 'rm -f "$ACTUAL_COUNTS" "$TMP_PAYLOADS" "$ACTUAL_MANIFEST"' EXIT
 
 while IFS= read -r query; do
   [[ -z "$query" ]] && continue
-  psql --password -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "$query" >> "$ACTUAL_COUNTS"
-done < <(psql --password -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "
+  psql -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "$query" >> "$ACTUAL_COUNTS"
+done < <(psql -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "
   SELECT format('SELECT %L, count(*) FROM %I.%I;', schemaname||'.'||tablename, schemaname, tablename)
   FROM pg_tables
   WHERE schemaname NOT IN ('pg_catalog','information_schema')
@@ -73,15 +79,15 @@ done < <(psql --password -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_
 
 diff -u "$BACKUP_DIR/row-counts.tsv" "$ACTUAL_COUNTS"
 
-psql --password -X -v ON_ERROR_STOP=1 --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "\\copy (
+psql -X -v ON_ERROR_STOP=1 --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "\\copy (
   SELECT 'public.entity_photos' AS source_table,
-         COALESCE(to_jsonb(t)->>'id', t.ctid::text) AS source_id, image_b64
+         COALESCE(to_jsonb(t)->>'id', md5(image_b64)) AS source_id, image_b64
   FROM public.entity_photos t WHERE image_b64 IS NOT NULL
   UNION ALL
-  SELECT 'public.listing_photos_v5', COALESCE(to_jsonb(t)->>'id', t.ctid::text), image_b64
+  SELECT 'public.listing_photos_v5', COALESCE(to_jsonb(t)->>'id', md5(image_b64)), image_b64
   FROM public.listing_photos_v5 t WHERE image_b64 IS NOT NULL
   UNION ALL
-  SELECT 'public.ad_requests_v1', COALESCE(to_jsonb(t)->>'id', t.ctid::text), creative_b64
+  SELECT 'public.ad_requests_v1', COALESCE(to_jsonb(t)->>'id', md5(creative_b64)), creative_b64
   FROM public.ad_requests_v1 t WHERE creative_b64 IS NOT NULL
 ) TO STDOUT WITH CSV HEADER" > "$TMP_PAYLOADS"
 
