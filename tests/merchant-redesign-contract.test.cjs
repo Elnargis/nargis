@@ -80,7 +80,7 @@ test('merchant guest state is verified before merchant actions are exposed',()=>
   assert.match(shell,/role==='business'&&!merchantGuest&&<a className="merchant-header-add"/);
   assert.match(shell,/role==='business'&&merchantGuest&&<a className="merchant-header-auth" href="#account"/);
   assert.match(shell,/\\(!merchantGuest\\|\\|role!=='business'\\)&&<ActionFeedback/);
-  assert.match(shell,/merchantGuest\\?\\[\\['#account','تسجيل الدخول','user'\\]\\]:app\\.nav/);
+  assert.match(shell,/!merchantGuest&&<nav aria-label="القائمة الرئيسية" id="nav"/);
   assert.match(businessHtml,/data-merchant-auth="checking"/);
 });
 

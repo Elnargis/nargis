@@ -356,7 +356,7 @@ function AppShell({entryRole}={}) {
       {role==='business'&&!merchantGuest&&<main className={`merchant-main ${(['#mine','#growth','#business/new'].includes(routeHash)||routeHash.startsWith('#rating-feedback/')||routeHash.startsWith('#edit/')||routeHash.startsWith('#manage/')||routeHash.startsWith('#item/'))?'merchant-main-react':''}`}><LazyRoute key="business-routes"><BusinessRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute></main>}
       {role==='business'&&merchantGuest&&<main className="merchant-main merchant-guest-main" aria-live="polite"><p>إدارة نشاطك متاحة بعد تسجيل الدخول.</p></main>}
       {role==='control'&&<LazyRoute key="control-routes"><ControlRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute>}
-      <nav aria-label="القائمة الرئيسية" id="nav" ref={navRef}>{(merchantGuest?[['#account','تسجيل الدخول','user']]:app.nav).map(([href,label,ico])=><a key={href} href={href}><Icon name={ico}/><span>{label}</span></a>)}</nav>
+      {!merchantGuest&&<nav aria-label="القائمة الرئيسية" id="nav" ref={navRef}>{app.nav.map(([href,label,ico])=><a key={href} href={href}><Icon name={ico}/><span>{label}</span></a>)}</nav>}
     </div>
 
   </>;
