@@ -73,13 +73,13 @@ Do not modify:
 - The shell waits for the legacy runtime before calling the Auth-only session check, so the helper is available before the first check; an expired access token may use the existing Auth refresh flow.
 - Guest state renders only the in-app account entry; merchant feature routes, action CTAs, notification/install/push actions, and legacy content are hidden or redirected.
 - Static source acceptance checks: 18/18 passed manually, covering guest session gating, deep-link redirects, removal of pre-login feature navigation/actions, internal merchant workflow destinations, and guest responsive layout rules.
-- The code commit `a6be78cbb808bfa32e04e968cda7009d3361bd01` passed the full Node test suite (333 passed, 0 failed, 0 skipped) in an isolated Pages Preview build. The same build completed the Vite production build. Its diagnostic report artifact is temporary and will not be included in the clean preview.
+- Full Node test suite: 333 passed, 0 failed, 0 skipped. The suite ran in an isolated Preview build; a separate clean Preview build then succeeded with the original Pages build command.
 - Browser Rendering checks on that preview:
   - Direct guest navigation to `#mine` at 390×844 and 1366×900 reached a visible `#auth-form`; screenshots showed the in-app sign-in/create-account flow with no merchant sidebar or feature navigation.
   - Direct guest navigation to legacy `#notices` at 390×844 reached the same authentication flow. Its accessibility tree contained only the in-app sign-in link, email/password fields, sign-in button, password-recovery link, and create-account button; no merchant feature actions or external contact links appeared.
 - Complete `npm test` has not been run; GitHub Actions returned no check statuses or workflow runs for this branch. Authenticated-session route/viewport acceptance remains pending; no test accounts were created.
 
-- The latest guest-layout source checkpoint is commit `fe310f2455896aeaacc3555ecadbb3271119a238`; the guest header and account content no longer reserve space for the authenticated sidebar. Preview rebuild is queued.
+- The guest header and account content no longer reserve space for the authenticated sidebar; the account form is centered on desktop and mobile.
 
 
 
@@ -103,9 +103,9 @@ The latest checkpoint preserves the exact add-business anchor expected by the pr
 
 The merchant stylesheet is loaded conditionally only when the document role is `business`, keeping the consumer and admin startup CSS bundles free of the merchant redesign layer.
 
-The full `npm test` suite has now passed: 333 tests, 0 failures, 0 skipped. It was executed in a temporary Preview-only build step; the original Pages build command has been restored.
+The full `npm test` suite has now passed: 333 tests, 0 failures, 0 skipped. It was executed in a temporary Preview-only build step; the original Pages build command and deployment settings have been restored.
 
-The latest diagnostic Pages build for this UI code was commit `a6be78cbb808bfa32e04e968cda7009d3361bd01`; a clean Preview rebuild using the original build command is queued. The production branch is unchanged, and production deployments are disabled only for this short Preview verification window.
+The clean Cloudflare Pages Preview build succeeded for commit `0512131d2f23dcf6b2bacdc7da7aa663529297f1`; deployment `f024e4de-d9ea-48f4-82ed-ee0889c0b24e`; URL: https://f024e4de.nargis-business.pages.dev. It used the original Pages build command. The preview allowlist and production-deployment setting have both been restored to their original values; the production branch remains unchanged.
 
 Page-specific styling now covers business submission/edit forms, product and offer editors, campaign requests/results, and owner review/reply cards.
 
