@@ -89,3 +89,5 @@ Cloudflare Pages preview build `eaaed329-fd3c-45aa-91eb-097136c0cf4f` succeeded 
 Thirteen focused source-contract assertions were executed against the current files and passed. Full `npm test` and real-browser viewport/workflow acceptance remain pending.
 
 The merchant PWA theme color in both `business.html` and `business.webmanifest` now matches the refined primary orange `#F97316`; Arabic RTL metadata and existing icons/start URL remain unchanged.
+
+Latest preview: `https://56ab6381.nargis-business.pages.dev`, deployment `56ab6381-c79e-4689-aac8-f2074072e75b`, commit `c82143ffc23231d7c37800848ae12891e8c7bfbd`; all Pages stages completed successfully. Fourteen focused source-contract assertions passed after the PWA theme change. The branch allowlist was restored again after this preview build.
