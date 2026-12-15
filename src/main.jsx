@@ -102,7 +102,7 @@ function ApprovedBusinessPhoto({businessId,index=0,className='',art='store'}) {
     if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}},{rootMargin:'64px'});observer.observe(target);return()=>{cancelled=true;observer.disconnect();};}
     load();return()=>{cancelled=true;};
   },[businessId]);
-  if(photo?.id===businessId&&photo.src)return <img ref={card} className={className} src={photo.src} alt="" width="640" height="400" loading={index<3?'eager':'lazy'} fetchPriority={index<3?'high':'low'} decoding="async"/>;
+  if(photo?.id===businessId&&photo.src)return <img ref={card} className={className} src={photo.src} alt="" width="640" height="400" loading={index<3?'eager':'lazy'} fetchPriority={index<3?'high':'low'} decoding="async" onError={()=>setPhoto(null)}/>;
   return <span ref={card} className={`${className} resident-business-photo-fallback tone-${index%6+1}`}><ReferenceCategoryArt name={art}/></span>;
 }
 function ContentSkeleton({kind='card'}) {
