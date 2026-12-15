@@ -314,7 +314,8 @@ if(typeof window!=='undefined'){
  let pendingStartupEvents=[],startupFlushTimer=null,startupFlushPromise=null;
  async function flushStartupDiagnostics(){
   if(startupFlushPromise)return startupFlushPromise;
-  const sent=new Set((()=>{try{return JSON.parse(localStorage.getItem(sentKey)||'[]')}catch{return []}})());
+  const savedSent=(()=>{try{return JSON.parse(localStorage.getItem(sentKey)||'[]')}catch{return []}})();
+  const sent=new Set(Array.isArray(savedSent)?savedSent:[]);
   const rows=pendingStartupEvents.splice(0,15).filter(row=>row&&typeof row==='object'&&!sent.has(String(row.id||'')));
   if(!rows.length)return;
   startupFlushPromise=api.sendStartupDiagnostics(rows).then(()=>{
@@ -328,6 +329,7 @@ if(typeof window!=='undefined'){
  }
  function queueStartupDiagnostics(rows){
   if(!Array.isArray(rows))rows=[rows];
+  if(!rows.length)return;
   pendingStartupEvents.push(...rows.slice(0,30));
   if(pendingStartupEvents.length>60)pendingStartupEvents.splice(0,pendingStartupEvents.length-60);
   if(startupFlushTimer)clearTimeout(startupFlushTimer);
