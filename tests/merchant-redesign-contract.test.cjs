@@ -45,3 +45,10 @@ test('legacy merchant pages remain in normal document flow beside the persistent
   assert.match(styles,/body\[data-app-role="business"\] #root\{min-height:0\}/);
   assert.match(styles,/body\[data-app-role="business"\] #main\{min-height:0\}/);
 });
+
+test('both navigation systems expose the same active destination and mobile has no desktop sidebar',()=>{
+  assert.match(shell,/merchant-sidebar-nav/);
+  assert.match(shell,/document\.querySelectorAll\('#nav a,\.merchant-sidebar-nav a'\)/);
+  assert.match(styles,/@media\(max-width:760px\)\s*\{\s*\.merchant-sidebar\{display:none\}/);
+  assert.match(styles,/\.merchant-shell #nav\{position:fixed/);
+});
