@@ -37,12 +37,13 @@ self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise
 async function shellResponse(key,request){try{const c=await caches.open(CACHE);const hit=await c.match(key);if(hit)return hit;}catch{}return fetch(request);}
 // Keep the HTML and its assets on the same installed release until the next worker activates.
 // A cached response followed through a Pages redirect cannot be returned directly to a manual navigation request.
+function navigationCacheHit(hit){if(!hit)return null;if(hit.redirected)return new Response(hit.body,{status:hit.status,statusText:hit.statusText,headers:hit.headers});return hit;}
 async function navigationResponse(key,request){
  // Prefer the current Pages HTML. A failed worker update must never pin users to an
  // old cached entry document whose hashed Vite chunks have already been removed.
  let c;try{c=await caches.open(CACHE);}catch{}
  try{
-  const response=await fetch(new Request(request,{cache:'no-store'}));
+  const response=await fetch(request,{cache:'no-store'});
   if(response.ok){
    if(c)try{
     const cacheable=response.redirected
@@ -52,10 +53,10 @@ async function navigationResponse(key,request){
    }catch{}
    return response;
   }
-  if(response.status>=500&&c){const hit=await c.match(key);if(hit)return hit;}
+  if(response.status>=500&&c){const hit=navigationCacheHit(await c.match(key));if(hit)return hit;}
   return response;
  }catch{
-  if(c)try{const hit=await c.match(key);if(hit)return hit;}catch{}
+  if(c)try{const hit=navigationCacheHit(await c.match(key));if(hit)return hit;}catch{}
   return new Response('<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>النرجس</title><h1>أنت غير متصل</h1><p>تعذر الاتصال. تحقق من الإنترنت ثم حاول مرة أخرى.</p></html>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8'}});
  }
 }

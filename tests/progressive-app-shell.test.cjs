@@ -30,7 +30,7 @@ test('startup reveals only the React root and preserves the legacy failure/retry
   const startup = read('startup.js');
   assert.ok(startup.includes("nargis-react-shell-ready"));
   assert.ok(startup.includes("data-react-shell-ready"));
-  assert.ok(startup.includes("window.addEventListener('nargis-boot-failed',fail)"));
+  assert.ok(startup.includes("window.addEventListener('nargis-boot-failed',()=>fail('boot-failed'))"));
   assert.ok(startup.includes('retry.hidden=false'));
   assert.ok(startup.includes("nargis-boot-ready"));
 });

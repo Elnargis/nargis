@@ -43,7 +43,7 @@
  }
  async function recover(){
   record('manual-retry');
-  try{
+  const cleanup=async()=>{
    if('serviceWorker' in navigator){
     const registrations=await navigator.serviceWorker.getRegistrations();
     await Promise.all(registrations.map(registration=>registration.unregister()));
@@ -52,7 +52,9 @@
     const keys=await caches.keys();
     await Promise.all(keys.filter(key=>key.startsWith('nargis-shell-')).map(key=>caches.delete(key)));
    }
-  }catch(error){record('retry-cleanup-failed',{message:String(error?.message||error).slice(0,180)});}
+  };
+  try{await Promise.race([cleanup(),new Promise(resolve=>setTimeout(resolve,1800))]);}
+  catch(error){record('retry-cleanup-failed',{message:String(error?.message||error).slice(0,180)});}
   location.reload();
  }
  for(const button of [document.getElementById('boot-retry'),document.getElementById('resume-retry')])button?.addEventListener('click',recover);

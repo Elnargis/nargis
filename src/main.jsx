@@ -306,6 +306,7 @@ function AppShell({entryRole}={}) {
     load().catch(error => {
       if(stopped)return;
       document.getElementById('main')?.setAttribute('aria-busy','false');
+      window.nargisRecordStartupDiagnostic?.('boot-load-failed',{message:String(error?.message||error).slice(0,240)});
       window.dispatchEvent(new Event('nargis-boot-failed'));
     });
     return () => { stopped = true; };
