@@ -16,7 +16,7 @@ import './visual-lock-inner.css';
 import {installNavigation} from './navigation-core.jsx';
 import './smart-navigation.css';
 import './commerce-v4.css';
-import './merchant-redesign.css';
+if(document.body.dataset.appRole==='business')import('./merchant-redesign.css');
 class RouteChunkBoundary extends React.Component {
   constructor(props){super(props);this.state={failed:false};}
   static getDerivedStateFromError(){return {failed:true};}
