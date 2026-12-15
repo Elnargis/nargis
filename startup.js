@@ -5,9 +5,10 @@
  const DIAGNOSTICS_KEY='nargis-startup-diagnostics-v1';
  const safeResource=value=>{try{const u=new URL(value,location.href);return u.origin===location.origin?u.pathname:u.origin;}catch{return '';}};
  function record(type,detail={}){
-  const row={at:new Date().toISOString(),type,role:document.body?.dataset.appRole||'unknown',page:location.pathname,...detail};
+  const row={id:typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),at:new Date().toISOString(),type,role:document.body?.dataset.appRole||'unknown',page:location.pathname,...detail};
   try{const rows=JSON.parse(localStorage.getItem(DIAGNOSTICS_KEY)||'[]');rows.push(row);localStorage.setItem(DIAGNOSTICS_KEY,JSON.stringify(rows.slice(-30)));}catch{}
   try{console.error('[NARGIS startup]',row);}catch{}
+  try{window.dispatchEvent(new CustomEvent('nargis-startup-diagnostic',{detail:row}));}catch{}
   return row;
  }
  window.nargisRecordStartupDiagnostic=(type,detail)=>record(String(type||'client-event').slice(0,64),detail&&typeof detail==='object'?detail:{});
