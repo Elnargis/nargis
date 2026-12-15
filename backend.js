@@ -283,7 +283,29 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  async function searchInterest(body){const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token);return scopedResponse('/rest/v1/rpc/record_search_interest_v2',{method:'POST',body,token});}
  function noticeImageUrl(path){return typeof path==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(path)?url+'/storage/v1/object/public/nargis-notice-images-v2/'+path:'';}
  async function uploadNoticeImage(path,file){if(!noticeImageUrl(path)||!file||file.size>204800||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('invalid image');const epoch=identityEpoch,hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,true);const r=await fetch(url+'/storage/v1/object/nargis-notice-images-v2/'+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':file.type,'Cache-Control':'max-age=86400','x-upsert':'false'},body:file,signal:AbortSignal.timeout(20000)});if(!r.ok||epoch!==identityEpoch)throw Error('تعذر رفع الصورة');return true;}
- return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session};
+ async function sendStartupDiagnostics(events){
+  if(!Array.isArray(events)||!events.length)return false;
+  const normalized=events.slice(0,15).map(row=>({
+   id:typeof row?.id==='string'?row.id.slice(0,64):undefined,
+   at:row?.at,
+   type:String(row?.type||'client-error').slice(0,64),
+   role:String(row?.role||'unknown').slice(0,16),
+   page:String(row?.page||'/').slice(0,120),
+   ...(row?.message?{message:String(row.message).slice(0,240)}:{}),
+   ...(row?.resource?{resource:String(row.resource).slice(0,160)}:{}),
+   ...(row?.endpoint?{endpoint:String(row.endpoint).split('?')[0].slice(0,120)}:{}),
+   ...(Number.isFinite(Number(row?.status))?{status:Number(row.status)}:{}),
+   ...(Number.isFinite(Number(row?.elapsedMs??row?.durationMs))?{elapsedMs:Number(row.elapsedMs??row.durationMs)}:{})
+  }));
+  const signal=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(3500):undefined;
+  const response=await fetch(url+'/functions/v1/nargis-startup-diagnostics-v1',{
+   method:'POST',headers:{apikey:key,'Content-Type':'application/json'},
+   body:JSON.stringify({events:normalized}),...(signal?{signal}:{})
+  });
+  if(!response.ok)throw Error('central diagnostics unavailable');
+  return true;
+ }
+ return {sendStartupDiagnostics,rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session};
 })();
 
 
