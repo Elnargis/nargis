@@ -64,3 +64,5 @@ Do not modify:
 The first implementation checkpoint adds the orange merchant design tokens, IBM Plex Sans Arabic, desktop sidebar, mobile bottom navigation, compact live dashboard, and shared presentation rules for React and legacy merchant pages. The route contract and backend integrations remain untouched. The next preview build is configured to run the repository test suite before Vite production build; this build setting is temporary and will be restored immediately after validation.
 
 The existing mobile-layout regression expects the original `<a href="#business/new">إضافة نشاط</a>` anchor contract. The redesigned CTA retains that exact destination and label; visual treatment is applied by CSS rather than changing the route markup.
+
+The latest checkpoint preserves the exact add-business anchor expected by the pre-existing mobile-layout test. The Pages preview build command is restored to the project's original `npm ci && npm run build` pipeline; no deployment workflow or production branch is being changed.
