@@ -244,3 +244,18 @@ body[data-app-role="business"] .quality-business-list>a{display:flex;justify-con
  body[data-app-role="business"] .quality-business-list>a{flex-direction:column;gap:4px}
 }
 @media(max-width:390px){body[data-app-role="business"] #main{padding-inline:11px}}
+
+/* The legacy #main element follows #root in the HTML. Keep the shell content-height
+   on legacy destinations so account/notice routes start immediately below the header. */
+body[data-app-role="business"] #root{min-height:0}
+body[data-app-role="business"] .merchant-shell{min-height:0}
+body[data-app-role="business"] .merchant-main{min-height:0}
+body[data-app-role="business"] .merchant-main-react{min-height:calc(100vh - 68px)}
+body[data-app-role="business"] #main{min-height:0}
+@media(max-width:760px){
+ body[data-app-role="business"] .merchant-main-react{min-height:calc(100vh - 60px)}
+}
+@media(min-width:761px) and (max-width:1100px){
+ body[data-app-role="business"] #main{width:calc(100% - 220px);margin-inline-start:220px}
+ body[data-app-role="business"] .merchant-main{width:calc(100% - 220px)}
+}
