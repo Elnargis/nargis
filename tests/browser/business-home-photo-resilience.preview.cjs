@@ -38,7 +38,7 @@ async function makeScenario(name){
   }));
  },{userId});
  const page=await context.newPage();
- const state={photoRequests:0,businessRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:name==='feed-retry'?2:0};
+ const state={photoRequests:0,businessRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:name==='feed-retry'?4:0};
  page.on('request',request=>{
   const url=new URL(request.url());
   if(url.hostname.endsWith('.supabase.co')&&!['GET','OPTIONS'].includes(request.method()))state.blockedWrites.push({method:request.method(),path:url.pathname});
@@ -117,7 +117,7 @@ async function makeScenario(name){
  {
   const t=await makeScenario('feed-retry');
   try{
-   await waitUntil(()=>t.state.businessRequests>=2,15000);
+   await waitUntil(()=>t.state.businessRequests>=4,15000);
    try{await t.page.waitForSelector('.role-home-message button',{timeout:10000});}
    catch(error){throw new Error('feed retry initial failure did not render; state='+JSON.stringify(t.state)+' pageText='+JSON.stringify((await t.page.locator('.business-home').innerText()).slice(0,500))+' cause='+error.message);}
    assert.match(await t.page.locator('.role-home-message').innerText(),/تعذر تحميل البيانات/);
