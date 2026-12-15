@@ -91,6 +91,7 @@ async function makeScenario(name){
    await t.page.waitForSelector('.owned-business',{timeout:15000});
    await waitUntil(()=>t.state.photoRequests===1);
    await t.page.waitForFunction(()=>window.__businessPhotoErrors>0,null,{timeout:10000});
+   await t.page.locator('.owned-business-photo img').waitFor({state:'detached',timeout:10000});
    await t.page.waitForSelector('.owned-business-photo.resident-business-photo-fallback',{timeout:10000});
    assert.equal(await t.page.locator('.owned-business-photo img').count(),0,'broken image element must be replaced by placeholder');
    results.push({scenario:'corrupt-photo',placeholderRestored:true});
