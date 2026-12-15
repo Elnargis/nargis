@@ -9,7 +9,7 @@ export function createBusinessHome(shared) {
     const pending=businesses.filter(b=>b.status==='pending').length;
     return <div className="role-home business-home">
       <header className="merchant-page-heading">
-        <div><small className="merchant-eyebrow">مساحة صاحب النشاط</small><h1>لوحة نشاطك</h1><p>إدارة أنشطتك ومتابعة حالتها من مكان واحد.</p></div>
+        <div><small className="merchant-eyebrow">مساحة صاحب النشاط</small><h1>لوحة نشاطك</h1><p>إدارة نشاطك ومتابعة أنشطتك وحالتها من مكان واحد.</p></div>
         <a href="#business/new">إضافة نشاط</a>
       </header>
       {feed.state==='loading'?<div className="ux-owned-skeletons" role="status" aria-label="جاري تحميل البيانات">{[0,1,2].map(i=><ContentSkeleton key={i} kind="owned"/>)}</div>:null}
