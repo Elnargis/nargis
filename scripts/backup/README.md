@@ -4,8 +4,10 @@
 
 ## المتطلبات
 
-- Bash وPython 3.
-- PostgreSQL client tools: `pg_dump` و`psql` و`pg_restore`، ويفضل أن تكون من نفس الإصدار الرئيسي لخادم PostgreSQL.
+- Bash وPython 3.9 أو أحدث.
+- PostgreSQL client tools: `pg_dump` و`psql` و`pg_restore`.
+- النظام المدعوم: Linux وmacOS من Terminal باستخدام Bash؛ Windows عبر WSL2 (الموصى به) أو Git Bash. السكريبتات ليست PowerShell scripts ولا تعمل مباشرةً في PowerShell/CMD.
+- قاعدة المصدر تعمل حاليًا على PostgreSQL **17.12**؛ استخدم أدوات PostgreSQL **17.x** (ويُفضّل 17.12 أو أحدث ضمن الإصدار الرئيسي 17) لضمان توافق `pg_dump` و`pg_restore`.
 - صلاحية قراءة كاملة على قاعدة المصدر، بما في ذلك `auth`.
 - PostgreSQL محلي فارغ لاختبار الاستعادة، مع امتدادات PostgreSQL التي يعتمد عليها مخطط Supabase.
 
@@ -39,7 +41,7 @@ chmod +x backup.sh restore-test.sh
 
 ## 3) تجهيز PostgreSQL محلي فارغ
 
-أنشئ قاعدة بيانات محلية جديدة فارغة. لا تستخدم قاعدة المصدر ولا أي قاعدة بعيدة. يجب أن يكون عنوان الاتصال محليًا مثل `localhost` أو `127.0.0.1` أو `::1`.
+أنشئ قاعدة بيانات محلية جديدة فارغة على PostgreSQL 17، مع امتدادات Supabase التي يعتمد عليها المخطط. الأفضل استخدام قاعدة PostgreSQL التي يوفرها Supabase CLI عبر بيئة Docker محلية متوافقة؛ لا تستخدم قاعدة المصدر ولا أي قاعدة بعيدة. يجب أن يكون عنوان الاتصال محليًا مثل `localhost` أو `127.0.0.1` أو `::1`.
 
 ```bash
 export NARGIS_LOCAL_TEST_DB_URL='postgresql://LOCAL_USER@localhost:5432/nargis_restore_test'
@@ -66,3 +68,14 @@ export NARGIS_LOCAL_TEST_DB_URL='postgresql://LOCAL_USER@localhost:5432/nargis_r
 - Manifest الحالي يغطي صور Base64 في الجداول الثلاثة المحددة، ولا يدّعي تغطية أي مصدر صور آخر.
 - لا يشغّل أي Migration ولا يغيّر قاعدة المصدر أو Storage.
 - نجاح الاستعادة المحلية لا يمنح إذنًا لتعديل `nargis-phone-staging`. سنراجع التقرير أولًا ونحدد أي فجوات، ثم نطلب موافقتك الصريحة قبل أي تغيير.
+
+
+## دعم الأنظمة والتحقق
+
+السكريبتات تستخدم Bash وPython، وتوليد/فحص SHA-256 يتم عبر مكتبة Python القياسية بدل الاعتماد على أمر `sha256sum` الخاص ببعض توزيعات Linux؛ لذلك لا يوجد اعتماد على `sha256sum` أو `shasum`، وتعمل هذه الأجزاء على Linux وmacOS وWindows عند تشغيل Bash.
+
+- Linux: شغّلها من Bash.
+- macOS: شغّلها من Terminal باستخدام Bash.
+- Windows: استخدم WSL2 Ubuntu (المفضل) أو Git Bash مع PostgreSQL 17 client tools وPython. لا تشغّلها مباشرة من PowerShell أو CMD.
+
+**حدود التحقق الحالي:** توافق الأوامر مع Bash/Python متعدد الأنظمة، لكن لم تُنفذ حتى الآن استعادة كاملة على أجهزة فعلية لكل من Windows وmacOS وLinux. يلزم تشغيل الاختبار الفعلي على بيئتك؛ لا نعتبر دعم الأنظمة مثبتًا باختبار end-to-end قبل ذلك.
