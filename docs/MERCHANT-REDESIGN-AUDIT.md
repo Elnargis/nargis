@@ -83,6 +83,8 @@ Do not modify:
 
 
 
+- The authenticated-shell Preview check uses a synthetic localStorage session fixture generated only in the temporary Preview artifact; all Supabase requests are blocked, and no real test account or application data is used.
+
 ## Redesign verification gates
 
 - Verify all route hashes listed above at desktop and mobile widths.
