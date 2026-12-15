@@ -58,7 +58,9 @@ test('startup diagnostics are sent centrally in bounded batches without user cre
  assert.match(backend,/sendStartupDiagnostics/);
  assert.match(backend,/nargis-startup-diagnostic/);
  assert.match(backend,/apikey:key/);
- assert.doesNotMatch(backend,/Authorization:\s*['"]Bearer/);
+ const telemetry=backend.slice(backend.indexOf('async function sendStartupDiagnostics'),backend.indexOf('return {rest,rpc'));
+ assert.ok(telemetry.length>0);
+ assert.doesNotMatch(telemetry,/Authorization|access_token|refresh_token/);
 });
 test('central diagnostics endpoint restricts origins, rate and payload and redacts identifiers',()=>{
  const fn=fs.readFileSync('supabase/functions/nargis-startup-diagnostics-v1/index.ts','utf8');
