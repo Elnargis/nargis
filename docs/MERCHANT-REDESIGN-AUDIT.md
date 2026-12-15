@@ -68,3 +68,5 @@ The existing mobile-layout regression expects the original `<a href="#business/n
 The latest checkpoint preserves the exact add-business anchor expected by the pre-existing mobile-layout test. The Pages preview build command is restored to the project's original `npm ci && npm run build` pipeline; no deployment workflow or production branch is being changed.
 
 The merchant stylesheet is loaded conditionally only when the document role is `business`, keeping the consumer and admin startup CSS bundles free of the merchant redesign layer.
+
+Final validation run uses the existing `npm test` command with its output redirected to a temporary build-container log, then prints only the summary tail. This avoids the Pages build-log line cap; the temporary build command will be restored after the run.
