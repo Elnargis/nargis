@@ -310,6 +310,32 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 
 
 if(typeof window!=='undefined'){
+ const sentKey='nargis-startup-diagnostics-sent-v1';
+ let pendingStartupEvents=[],startupFlushTimer=null,startupFlushPromise=null;
+ async function flushStartupDiagnostics(){
+  if(startupFlushPromise)return startupFlushPromise;
+  const sent=new Set((()=>{try{return JSON.parse(localStorage.getItem(sentKey)||'[]')}catch{return []}})());
+  const rows=pendingStartupEvents.splice(0,15).filter(row=>row&&typeof row==='object'&&!sent.has(String(row.id||'')));
+  if(!rows.length)return;
+  startupFlushPromise=api.sendStartupDiagnostics(rows).then(()=>{
+   for(const row of rows)if(row.id)sent.add(String(row.id));
+   try{localStorage.setItem(sentKey,JSON.stringify([...sent].slice(-90)))}catch{}
+  }).catch(()=>{pendingStartupEvents.unshift(...rows);}).finally(()=>{
+   startupFlushPromise=null;
+   if(pendingStartupEvents.length)startupFlushTimer=setTimeout(flushStartupDiagnostics,1500);
+  });
+  return startupFlushPromise;
+ }
+ function queueStartupDiagnostics(rows){
+  if(!Array.isArray(rows))rows=[rows];
+  pendingStartupEvents.push(...rows.slice(0,30));
+  if(pendingStartupEvents.length>60)pendingStartupEvents.splice(0,pendingStartupEvents.length-60);
+  if(startupFlushTimer)clearTimeout(startupFlushTimer);
+  startupFlushTimer=setTimeout(flushStartupDiagnostics,500);
+ }
+ window.nargisSendStartupDiagnostics=queueStartupDiagnostics;
+ window.addEventListener('nargis-startup-diagnostic',event=>queueStartupDiagnostics(event.detail));
+ try{queueStartupDiagnostics((window.nargisGetStartupDiagnostics?.()||[]).slice(-15))}catch{}
  window.nargisIdentityKey=()=>api.identityKey();
  window.nargisRequestDiagnostics=()=>[...(window.__NARGIS_REQUEST_DIAGNOSTICS__||[])];
  const validRatingId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
