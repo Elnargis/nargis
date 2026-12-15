@@ -28,7 +28,7 @@ window.nargisReactShell = true;
 
 const applications = {
   resident: { name: 'النرجس', tagline: 'مجتمع أقرب، يوم أجمل', logo: 'assets/brand/resident-full.svg', icon: 'assets/brand/resident-install-v2-192.png', start: 'home', nav: [['#home','الرئيسية','home'],['#directory-ui','استكشف','search'],['#publish','انشر','plus'],['#favorites','المفضلة','heart'],['#account','حسابي','user']] },
-  business: { name: 'النرجس بيزنس', tagline: 'نشاطك أقرب لجيرانك', logo: 'assets/brand/business-full.svg', icon: 'assets/brand/business-install-v2-192.png', start: 'mine', nav: [['#mine','نشاطي','shop'],['#business/new','أضف نشاطًا','plus'],['#account','حسابي','user']] },
+  business: { name: 'النرجس بيزنس', tagline: 'نشاطك أقرب لجيرانك', logo: 'assets/brand/business-full.svg', icon: 'assets/brand/business-install-v2-192.png', start: 'mine', nav: [['#mine','لوحة النشاط','shop'],['#growth','الترويج','chart-line'],['#business/new','إضافة نشاط','plus'],['#account','حسابي','user']] },
   control: { name: 'إدارة النرجس', tagline: 'إشراف واضح وقرارات موثقة', logo: 'assets/brand/control-full.svg', icon: 'assets/brand/control-install-v2-192.png', start: 'admin-center', nav: [['#admin-center','المراجعات','check'],['#admin-accounts/0','الحسابات','user'],['#audit-log','سجل القرارات','list'],['#account','حسابي','user']] }
 };
 const iconPaths = {
@@ -77,6 +77,7 @@ function selectedNav(role,hash) {
   }
   if(role==='business'){
     if(page==='notices')return '#notices';
+    if(page==='growth')return '#growth';
     if(page==='business'&&String(hash).startsWith('#business/new'))return '#business/new';
     if(['account','recover','reset-password','auth-return'].includes(page))return '#account';
     return '#mine';
@@ -313,19 +314,20 @@ function AppShell({entryRole}={}) {
   return <>
     <ActionFeedback/>
     <button type="button" id="skip16" className="skip16">انتقل إلى المحتوى</button>
-    <div className="shell">
+    <div className={`shell ${role==='business'?'merchant-shell':''}`}>
+      {role==='business'&&<aside className="merchant-sidebar" aria-label="تنقل التاجر"><a className="merchant-sidebar-brand" href="#mine"><BrandLock role="business"/><span><b>النرجس بيزنس</b><small>مساحة إدارة النشاط</small></span></a><nav className="merchant-sidebar-nav" aria-label="الأقسام الرئيسية">{app.nav.map(([href,label,ico])=><a key={href} href={href}><Icon name={ico} size={19}/><span>{label}</span></a>)}</nav><div className="merchant-sidebar-foot"><span className="merchant-sidebar-mark">N</span><span><b>النرجس</b><small>إدارة أعمالك المحلية</small></span></div></aside>}
       <header id="ref-header"><div className={`ref-header-inner app-header-${role}`}>
         <a className="brand" href={'#'+app.start} aria-label={app.name+' الرئيسية'}>
           <BrandLock role={role}/>
         </a>
         {<div className="ref-region-wrap" hidden={role!=='resident'} aria-hidden={role!=='resident'?true:undefined}><label className="region"><span className="region-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span className="region-copy"><small>منطقتك</small><select id="region" aria-label="اختر المنطقة" defaultValue="all"><option value="all">النرجس 1 و 2</option><option value="n1">النرجس 1</option><option value="n2">النرجس 2</option></select></span><span className="region-arrow" aria-hidden="true">⌄</span></label></div>}
-        <div id="ref-head-actions">{role==='resident'&&<button className="video-circle" id="video-menu" type="button" aria-label="فتح القائمة"><Icon name="menu" size={20}/></button>}<NotificationBell ready={legacyReady} routeHash={routeHash} onRouteChange={setRouteHash}/></div>
+        <div id="ref-head-actions">{role==='resident'&&<button className="video-circle" id="video-menu" type="button" aria-label="فتح القائمة"><Icon name="menu" size={20}/></button>}{role==='business'&&<a className="merchant-header-add" href="#business/new"><Icon name="plus" size={18}/><span>إضافة نشاط</span></a>}<NotificationBell ready={legacyReady} routeHash={routeHash} onRouteChange={setRouteHash}/></div>
       </div></header>
       <InstallOffer role={role} ready={legacyReady} routeHash={routeHash} installSlot={installSlot}/>
       <PushOffer role={role} ready={legacyReady} routeHash={routeHash}/>
       {role==='resident'&&!residentStylesReady&&<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري تجهيز الصفحة…</section></main>}
       {role==='resident'&&residentStylesReady&&<LazyRoute key="resident-routes"><ResidentRoutes routeHash={routeHash} legacyReady={legacyReady} residentDiscoveryStylesReady={residentDiscoveryStylesReady} setInstallSlot={setInstallSlot}/></LazyRoute>}
-      {role==='business'&&<LazyRoute key="business-routes"><BusinessRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute>}
+      {role==='business'&&<main className="merchant-main"><LazyRoute key="business-routes"><BusinessRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute></main>}
       {role==='control'&&<LazyRoute key="control-routes"><ControlRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute>}
       <nav aria-label="القائمة الرئيسية" id="nav" ref={navRef}>{app.nav.map(([href,label,ico])=><a key={href} href={href}><Icon name={ico}/><span>{label}</span></a>)}</nav>
     </div>
