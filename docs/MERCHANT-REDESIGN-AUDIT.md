@@ -72,8 +72,12 @@ Do not modify:
 - Implemented on the redesign branch at `d47e974fad09944ac2adf9ddf095cf194b2cfccc` (with the session-order fix in its parent chain).
 - The shell waits for the legacy runtime before calling the read-only session validator, so the helper is available before the first check.
 - Guest state renders only the in-app account entry; merchant feature routes, action CTAs, notification/install/push actions, and legacy content are hidden or redirected.
-- Static source acceptance checks: 12/12 passed. Merchant React and legacy workflow files were scanned for direct external navigation patterns; none were found in the reviewed merchant modules.
-- Vite build, complete `npm test`, Playwright guest/authenticated route matrix, and visual viewport checks are still pending. No pass is claimed for those gates.
+- Static source acceptance checks: 15/15 passed manually, covering guest session gating, deep-link redirects, removal of pre-login feature navigation/actions, internal merchant workflow destinations, and guest responsive layout rules.
+- Cloudflare Pages build succeeded for code commit `0111693878ae1087274f1796ff5245880e2d41cf`; deployment `79697e95`; preview: https://79697e95.nargis-business.pages.dev.
+- Browser Rendering checks on that preview:
+  - Direct guest navigation to `#mine` at 390×844 and 1366×900 reached a visible `#auth-form`; screenshots showed the in-app sign-in/create-account flow with no merchant sidebar or feature navigation.
+  - Direct guest navigation to legacy `#notices` at 390×844 reached the same authentication flow. Its accessibility tree contained only the in-app sign-in link, email/password fields, sign-in button, password-recovery link, and create-account button; no merchant feature actions or external contact links appeared.
+- Complete `npm test` has not been run; GitHub Actions returned no check statuses or workflow runs for this branch. Authenticated-session route/viewport acceptance remains pending; no test accounts were created.
 
 - The latest guest-layout source checkpoint is commit `fe310f2455896aeaacc3555ecadbb3271119a238`; the guest header and account content no longer reserve space for the authenticated sidebar. Preview rebuild is queued.
 
