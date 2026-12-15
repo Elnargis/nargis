@@ -1,0 +1,60 @@
+# Merchant UI/UX Redesign — Feature Inventory and Preservation Contract
+
+Base: `work/nargis-business-home-photo-resilience-v1` at `300a69f619e3d7b55d1024a2cfae2844e335391f`.
+
+## Architecture observed
+
+- Merchant entry document: `business.html` (`lang="ar"`, `dir="rtl"`, business PWA manifest).
+- React 19 + Vite shell: `src/main.jsx`; merchant route composition: `src/business-routes.jsx`.
+- Merchant React workspaces: `src/business-home-workspace.jsx`, `src/business-workspace.jsx`, `src/growth-v1.jsx`, `src/rating-feedback.jsx`.
+- The application remains hybrid. `reference-ui.js` and the ordered legacy modules included by `vite.config.js` continue to own some account/auth, notices, business lifecycle, image, inbox, catalog, and verification/loyalty destinations.
+- Supabase calls and business rules remain in the existing `window.nargis*` integrations. The redesign changes presentation and navigation only.
+
+## Merchant route and feature inventory
+
+| Route | Existing responsibility | Preservation rule |
+|---|---|---|
+| `#mine` | Owner-scoped business list, status, add/manage/edit shortcuts, ratings shortcut | Keep owner feed, status meanings, retry and links |
+| `#business/new` | Two-step business submission form | Keep every field, validation, consent and save contract |
+| `#edit/:businessId` | Edit business details and resubmit where applicable | Keep identity/status rules and save contract |
+| `#manage/:businessId` | Business details, status, edit, products/services, offers, 30-day interaction counts | Keep owner-scoped feed and all existing actions |
+| `#item/catalog_items/:businessId/:itemId?` | Product, menu and service create/edit; availability and image editing | Keep item type, fields, save path and ListingPhotoEditor |
+| `#item/offers/:businessId/:itemId?` | Offer create/edit; price, old price, start/end dates and image editing | Keep existing offer semantics and save path |
+| `#growth` | Ad package and request flow, demand/search signals, creative upload, quote acceptance, campaign results | Keep package data, eligibility, approval/payment rules and existing RPC wrappers |
+| `#rating-feedback/:businessId` | Quality metrics, customer feedback, owner replies and pagination | Keep visibility, permissions, metrics and reply integration |
+| `#account` and auth subroutes | Profile, sign-in/sign-up, recovery and security actions | Legacy auth remains authoritative; no auth logic changes |
+| `#notices` | Merchant notifications and notification destinations | Keep existing notification service, unread state and route mapping |
+| `#business-life/:businessId` | Business lifecycle/status/hours controls | Preserve existing workflow and owner checks |
+| `#photo/business/:businessId` | Business photo management | Preserve image processing and upload contract |
+| `#merchant-inbox/:businessId/0` | Merchant requests/inbox | Preserve current request data and actions |
+| `#catalog-tools/:businessId` | Catalog management tools | Preserve existing catalog behavior |
+| `#merchant05/:businessId` | Verification and loyalty-related merchant tools | Preserve existing eligibility and server-side checks |
+| Push/install overlays | PWA installation and opt-in notifications | Keep opt-in explicit; do not request browser permission without user action |
+
+## Data-backed dashboard policy
+
+The current owner feed provides businesses and their status, not aggregate product counts, offer counts, total views, or total customer interactions across all businesses. The redesigned dashboard therefore derives only:
+- Total businesses in the returned owner feed.
+- Approved businesses in that feed.
+- Pending businesses in that feed.
+
+Per-business 30-day views, contact clicks, and product opens remain on the existing manage screen, sourced from its existing metrics. No fabricated numbers or new analytics queries are introduced.
+
+## Protected integration boundaries
+
+Do not modify:
+- Supabase schema, tables, columns, relationships, records, RLS policies or migrations.
+- Supabase Auth logic or session handling.
+- Existing `window.nargis*` API contracts, Supabase queries, mutations, RPC functions or business rules.
+- Existing route hashes or the legacy runtime source order.
+- Cloudflare Pages configuration, bindings, secrets or GitHub workflows.
+
+## Redesign verification gates
+
+- Verify all route hashes listed above at desktop and mobile widths.
+- Verify add/edit/manage product/service/offer workflows using isolated synthetic fixtures or authorized test accounts only.
+- Verify existing image upload/edit flows without touching real merchant images.
+- Verify review replies, growth request and quote acceptance only in a safe isolated environment; do not write to the live Supabase project.
+- Check 360, 390, 430, tablet, 1366 and 1920 CSS viewports.
+- Confirm no horizontal overflow, clipping, dead links, console errors, or regressions to consumer/admin entry points.
+- Keep PR Draft until these checks pass. Do not merge or deploy production without explicit approval.
