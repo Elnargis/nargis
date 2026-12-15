@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 
 const roleHomeCache = new Map();
 let roleHomeCacheEpoch = 0;
-const ROLE_HOME_TIMEOUT_MS = 12000;
+const ROLE_HOME_TIMEOUT_MS = 22000;
 const ADMIN_REVIEW_TIMEOUT_MS = 10000;
 const roleHomeKey = role => {
   let identity = 'anon';
