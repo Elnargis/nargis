@@ -259,3 +259,46 @@ body[data-app-role="business"] #main{min-height:0}
  body[data-app-role="business"] #main{width:calc(100% - 220px);margin-inline-start:220px}
  body[data-app-role="business"] .merchant-main{width:calc(100% - 220px)}
 }
+
+/* Account, lifecycle, verification, photo and notification surfaces used by legacy merchant routes. */
+body[data-app-role="business"] #main .auth-flow{width:min(100%,520px);margin:24px auto;padding:22px}
+body[data-app-role="business"] #main .auth-flow h1{font-size:22px}
+body[data-app-role="business"] #main .auth-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--merchant-border);font-size:12px}
+body[data-app-role="business"] #main .google-signin{width:100%;min-height:44px;border:1px solid var(--merchant-border);border-radius:7px;background:#fff;color:#262626;font-size:12px;font-weight:700}
+body[data-app-role="business"] #main .auth-primary{width:100%}
+body[data-app-role="business"] #main .auth-recover{margin-top:12px}
+body[data-app-role="business"] #main .commerce-account-hero{display:flex;align-items:center;gap:13px;margin:0 0 14px;padding:17px;background:#fff;border:1px solid var(--merchant-border);border-radius:10px}
+body[data-app-role="business"] #main .commerce-account-avatar{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:10px;background:var(--merchant-orange-soft);color:var(--merchant-orange-deep);font-size:20px;font-weight:800}
+body[data-app-role="business"] #main .commerce-account-shortcuts{display:flex;gap:9px;margin:10px 0}
+body[data-app-role="business"] #main .commerce-account-shortcuts>a{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 11px;border:1px solid var(--merchant-border);border-radius:8px;background:#fff;font-size:11px}
+body[data-app-role="business"] #main .activity-cover{width:100%;max-width:420px;min-height:150px;overflow:hidden;border-radius:9px;background:#F3F4F6}
+body[data-app-role="business"] #main .activity-cover img,body[data-app-role="business"] #main .photo-preview img{width:100%;height:100%;max-height:320px;object-fit:cover}
+body[data-app-role="business"] #main .photo-preview{display:grid;place-items:center;min-height:160px;margin:12px 0;padding:12px;border:1px dashed #D1D5DB;border-radius:9px;background:#F8FAFC}
+body[data-app-role="business"] #main .photo-preview:empty{display:none}
+body[data-app-role="business"] #main #photo-form{max-width:760px}
+body[data-app-role="business"] #main .activity-row12,body[data-app-role="business"] #main .catalog-row13,body[data-app-role="business"] #main .tax-row13{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:13px;background:#fff;border:1px solid var(--merchant-border);border-radius:8px}
+body[data-app-role="business"] #main .notice13{border:1px solid var(--merchant-border);border-inline-start:3px solid var(--merchant-orange);border-radius:8px;background:#fff;padding:13px}
+body[data-app-role="business"] #main .notice13[data-read="true"]{background:#F8FAFC}
+body[data-app-role="business"] #main .hours14{padding:15px;background:#fff;border:1px solid var(--merchant-border);border-radius:9px}
+body[data-app-role="business"] #main .hours-inputs14{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body[data-app-role="business"] #main .day14{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #F3F4F6}
+body[data-app-role="business"] #main .day14:last-child{border-bottom:0}
+body[data-app-role="business"] #main .day14 input[type="checkbox"],body[data-app-role="business"] #main .consent input[type="checkbox"]{width:18px;height:18px;accent-color:var(--merchant-orange)}
+body[data-app-role="business"] #main .appeal-form14,body[data-app-role="business"] #main .account-control15{padding:15px;border:1px solid var(--merchant-border);border-radius:9px;background:#fff}
+body[data-app-role="business"] #main .account-suspension15{border-inline-start:3px solid var(--merchant-danger);background:#FEF2F2;color:#991B1B}
+body[data-app-role="business"] #main .business-action18,body[data-app-role="business"] #main .account-action18{padding:15px;border:1px solid var(--merchant-border);border-radius:9px;background:#fff}
+body[data-app-role="business"] #main .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+body[data-app-role="business"] #main .search{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--merchant-border);border-radius:8px;background:#fff;box-shadow:none}
+body[data-app-role="business"] #main .search input{min-width:0;width:100%;border:0;background:transparent;font-size:14px}
+body[data-app-role="business"] #main .chips{display:flex;flex-wrap:wrap;gap:7px}
+body[data-app-role="business"] #main .chip{min-height:36px;padding:7px 10px;border:1px solid var(--merchant-border);border-radius:7px;font-size:11px}
+body[data-app-role="business"] #main .chip[aria-current=true],body[data-app-role="business"] #main .chip[aria-current=page]{border-color:#FDBA74;background:var(--merchant-orange-soft);color:var(--merchant-orange-deep)}
+body[data-app-role="business"] #main .directory-pagination{display:flex;gap:8px;justify-content:flex-start;margin-top:16px}
+body[data-app-role="business"] #main dialog{width:min(calc(100vw - 28px),520px);max-height:min(82vh,760px);padding:0;border:1px solid var(--merchant-border);border-radius:12px;background:#fff;color:var(--merchant-ink);box-shadow:0 24px 70px #1113}
+body[data-app-role="business"] #main dialog::backdrop{background:#17171766}
+@media(max-width:760px){
+ body[data-app-role="business"] #main .auth-flow{margin:12px auto;padding:17px 13px}
+ body[data-app-role="business"] #main .hours-inputs14{grid-template-columns:1fr}
+ body[data-app-role="business"] #main .activity-row12,body[data-app-role="business"] #main .catalog-row13,body[data-app-role="business"] #main .tax-row13{grid-template-columns:1fr}
+ body[data-app-role="business"] #main .commerce-account-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
