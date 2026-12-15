@@ -13,6 +13,7 @@ const profile={display_name:'حساب اختبار معزول',contact_phone:'01
 const business={id:businessId,name:'نشاط اختبار صور معزول',status:'approved',category_id:'shops',area_id:'n1',paused:false};
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function waitUntil(predicate,timeout=10000){const end=Date.now()+timeout;while(Date.now()<end){if(predicate())return;await sleep(50);}throw new Error('Timed out waiting for synthetic route condition');}
 async function reply(route,status,data){
  await route.fulfill({status,contentType:'application/json',headers:{
   'access-control-allow-origin':'*',
@@ -74,7 +75,7 @@ async function makeScenario(name){
   const t=await makeScenario('slow-photo');
   try{
    await t.page.waitForSelector('.owned-business',{timeout:15000});
-   assert.equal(t.state.photoRequests,1,'visible activity should request its cover image');
+   await waitUntil(()=>t.state.photoRequests===1&&t.state.photoPending);
    assert.equal(t.state.photoPending,true,'slow image request should still be pending after list paint');
    assert.equal(await t.page.locator('.owned-business').count(),1,'activity card must render before photo response');
    await t.page.waitForFunction(()=>!!document.querySelector('.owned-business-photo img'),null,{timeout:10000});
@@ -86,6 +87,8 @@ async function makeScenario(name){
   const t=await makeScenario('corrupt-photo');
   try{
    await t.page.waitForSelector('.owned-business',{timeout:15000});
+   await waitUntil(()=>t.state.photoRequests===1);
+   await t.page.waitForSelector('.owned-business-photo img',{timeout:10000});
    await t.page.waitForSelector('.owned-business-photo.resident-business-photo-fallback',{timeout:10000});
    assert.equal(await t.page.locator('.owned-business-photo img').count(),0,'broken image element must be replaced by placeholder');
    results.push({scenario:'corrupt-photo',placeholderRestored:true});
@@ -96,7 +99,9 @@ async function makeScenario(name){
   const t=await makeScenario('photo-500');
   try{
    await t.page.waitForSelector('.owned-business',{timeout:15000});
-   await t.page.waitForSelector('.owned-business-photo.resident-business-photo-fallback',{timeout:15000});
+   await waitUntil(()=>t.state.photoRequests>=2,15000);
+   await t.page.waitForTimeout(100);
+   assert.equal(await t.page.locator('.owned-business-photo.resident-business-photo-fallback').count(),1,'photo HTTP 500 must leave the placeholder visible');
    assert.equal(await t.page.locator('.owned-business').count(),1,'photo HTTP 500 must not hide activity');
    results.push({scenario:'photo-500',activityRetained:true,photoRequests:t.state.photoRequests});
   }finally{await t.context.close();await t.browser.close();}
