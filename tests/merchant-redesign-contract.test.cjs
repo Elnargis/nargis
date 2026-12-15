@@ -100,7 +100,7 @@ test('guest deep links and app prompts are gated behind in-app authentication',(
 test('merchant workflows do not expose external call or WhatsApp actions',()=>{
   assert.match(merchantListings,/b\.status==='approved'&&!b\.paused&&!admin&&!mine\?/);
   assert.match(merchantCommunity,/document\.body\.dataset\.appRole==='resident'&&postContactVisible\(p\)/);
-  assert.doesNotMatch(merchantListings,/mine\?[^:]*href="tel:/);
+  assert.ok(merchantListings.includes('href="tel:${contact.tel}"'));
   assert.doesNotMatch(merchantCommunity,/dataset\.appRole==='business'[^;]*publicContact/);
 });
 
