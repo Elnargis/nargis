@@ -18,7 +18,7 @@ async function waitUntil(predicate,timeout=10000){const end=Date.now()+timeout;w
 async function reply(route,status,data){
  await route.fulfill({status,contentType:'application/json',headers:{
   'access-control-allow-origin':'*',
-  'access-control-allow-methods':'GET,OPTIONS',
+  'access-control-allow-methods':'GET,POST,OPTIONS',
   'access-control-allow-headers':'*',
   'access-control-max-age':'86400'
  },body:data===null?'':JSON.stringify(data)});
@@ -41,7 +41,7 @@ async function makeScenario(name){
  const state={photoRequests:0,businessRequests:0,refreshRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:name==='feed-retry'?4:0};
  page.on('request',request=>{
   const url=new URL(request.url());
-  if(url.hostname.endsWith('.supabase.co')&&!['GET','OPTIONS'].includes(request.method()))state.blockedWrites.push({method:request.method(),path:url.pathname});
+  if(url.hostname.endsWith('.supabase.co')&&!['GET','OPTIONS'].includes(request.method())&&!(name==='expired-session-slow-refresh'&&request.method()==='POST'&&url.pathname==='/auth/v1/token'&&url.searchParams.get('grant_type')==='refresh_token'))state.blockedWrites.push({method:request.method(),path:url.pathname});
  });
  await page.route('**/*',async route=>{
   const request=route.request(),url=new URL(request.url());
