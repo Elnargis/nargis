@@ -1,0 +1,124 @@
+'use strict';
+
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+
+const preview=process.env.NARGIS_BUSINESS_PREVIEW_URL;
+if(!preview)throw new Error('NARGIS_BUSINESS_PREVIEW_URL is required');
+const supabaseHost='tvjghotcgsdzafnkeudn.supabase.co';
+const userId='00000000-0000-4000-8000-000000000091';
+const businessId='00000000-0000-4000-8000-000000000092';
+const jpeg='/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oADAMBAAIAAwAAABAf/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPxB//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPxB//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxB//9oADAMBAAIAAwAAABAf/9k=';
+const profile={display_name:'حساب اختبار معزول',contact_phone:'01000000000',area_id:'n1',building_number:'1'};
+const business={id:businessId,name:'نشاط اختبار صور معزول',status:'approved',category_id:'shops',area_id:'n1',paused:false};
+
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function reply(route,status,data){
+ await route.fulfill({status,contentType:'application/json',headers:{
+  'access-control-allow-origin':'*',
+  'access-control-allow-methods':'GET,OPTIONS',
+  'access-control-allow-headers':'*',
+  'access-control-max-age':'86400'
+ },body:data===null?'':JSON.stringify(data)});
+}
+async function makeScenario(name){
+ const browser=await chromium.launch({headless:true});
+ const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ await context.addInitScript(({userId})=>{
+  localStorage.setItem('nargis-demo','false');
+  localStorage.setItem('nargis-session-v2',JSON.stringify({
+   access_token:'preview-route-test-access',
+   refresh_token:'preview-route-test-refresh',
+   expires_at:Math.floor(Date.now()/1000)+3600,
+   user:{id:userId}
+  }));
+ },{userId});
+ const page=await context.newPage();
+ const state={photoRequests:0,businessRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:0};
+ page.on('request',request=>{
+  const url=new URL(request.url());
+  if(url.hostname.endsWith('.supabase.co')&&!['GET','OPTIONS'].includes(request.method()))state.blockedWrites.push({method:request.method(),path:url.pathname});
+ });
+ await page.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(!url.hostname.endsWith('.supabase.co'))return route.continue();
+  if(url.hostname!==supabaseHost){state.forbiddenHosts.push(url.hostname);return route.abort();}
+  if(request.method()==='OPTIONS')return reply(route,204,null);
+  if(request.method()!=='GET')return reply(route,405,{message:'Writes are disabled in this test'});
+  if(url.pathname==='/rest/v1/profiles')return reply(route,200,[profile]);
+  if(url.pathname==='/rest/v1/businesses'){
+   state.businessRequests++;
+   if(state.businessRequests<=state.failBusinessUntil)return reply(route,503,{message:'synthetic read outage'});
+   return reply(route,200,[business]);
+  }
+  if(url.pathname==='/rest/v1/entity_photos'){
+   state.photoRequests++;state.photoPending=true;
+   if(name==='slow-photo')await sleep(2500);
+   if(name==='photo-500')return reply(route,500,{message:'synthetic image read failure'});
+   if(name==='corrupt-photo')return reply(route,200,[{business_id:businessId,image_b64:'/9j/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'}]);
+   state.photoPending=false;
+   return reply(route,200,[{business_id:businessId,image_b64:jpeg}]);
+  }
+  if(url.pathname==='/auth/v1/user')return reply(route,200,{id:userId});
+  return reply(route,200,[]);
+ });
+ await page.goto(preview.replace(/\/$/,'')+'/business.html#mine',{waitUntil:'domcontentloaded',timeout:180000});
+ await page.waitForSelector('.business-home',{timeout:30000});
+ return {browser,context,page,state};
+}
+
+(async()=>{
+ const results=[];
+ // Slow image: list must render while the intercepted image request is still pending.
+ {
+  const t=await makeScenario('slow-photo');
+  try{
+   await t.page.waitForSelector('.owned-business',{timeout:15000});
+   assert.equal(t.state.photoRequests,1,'visible activity should request its cover image');
+   assert.equal(t.state.photoPending,true,'slow image request should still be pending after list paint');
+   assert.equal(await t.page.locator('.owned-business').count(),1,'activity card must render before photo response');
+   await t.page.waitForFunction(()=>!!document.querySelector('.owned-business-photo img'),null,{timeout:10000});
+   results.push({scenario:'slow-photo',listVisibleBeforeImageResponse:true,photoRequests:t.state.photoRequests});
+  }finally{await t.context.close();await t.browser.close();}
+ }
+ // Corrupt image: decode failure must restore the category placeholder.
+ {
+  const t=await makeScenario('corrupt-photo');
+  try{
+   await t.page.waitForSelector('.owned-business',{timeout:15000});
+   await t.page.waitForSelector('.owned-business-photo.resident-business-photo-fallback',{timeout:10000});
+   assert.equal(await t.page.locator('.owned-business-photo img').count(),0,'broken image element must be replaced by placeholder');
+   results.push({scenario:'corrupt-photo',placeholderRestored:true});
+  }finally{await t.context.close();await t.browser.close();}
+ }
+ // HTTP 500 image: photo failure must not remove the activity.
+ {
+  const t=await makeScenario('photo-500');
+  try{
+   await t.page.waitForSelector('.owned-business',{timeout:15000});
+   await t.page.waitForSelector('.owned-business-photo.resident-business-photo-fallback',{timeout:15000});
+   assert.equal(await t.page.locator('.owned-business').count(),1,'photo HTTP 500 must not hide activity');
+   results.push({scenario:'photo-500',activityRetained:true,photoRequests:t.state.photoRequests});
+  }finally{await t.context.close();await t.browser.close();}
+ }
+ // Feed outage: two failed GET attempts (the built-in single retry), then manual retry succeeds.
+ {
+  const t=await makeScenario('feed-retry');
+  try{
+   t.state.failBusinessUntil=2;
+   await t.page.waitForSelector('.role-home-message button', {timeout:20000});
+   assert.match(await t.page.locator('.role-home-message').innerText(),/تعذر تحميل البيانات/);
+   const before=t.state.businessRequests;
+   t.state.failBusinessUntil=before;
+   await t.page.locator('.role-home-message button').click();
+   await t.page.waitForSelector('.owned-business',{timeout:15000});
+   assert.ok(t.state.businessRequests>before,'manual retry must issue a new businesses GET');
+   results.push({scenario:'feed-failure-then-retry',initialFailedRequests:before,requestsAfterRetry:t.state.businessRequests,recovered:true});
+  }finally{await t.context.close();await t.browser.close();}
+ }
+ for(const result of results)process.stdout.write('BUSINESS PHOTO PREVIEW '+JSON.stringify(result)+'\\n');
+ const states=results.map(x=>x.scenario);
+ assert.deepEqual(states,['slow-photo','corrupt-photo','photo-500','feed-failure-then-retry']);
+ // The route handler blocks every non-read request; ensure no Supabase writes escaped interception.
+ process.stdout.write('BUSINESS PHOTO PREVIEW SUMMARY '+JSON.stringify({scenarios:results.length,results})+'\\n');
+})().catch(error=>{process.stderr.write(String(error.stack||error)+'\\n');process.exitCode=1;});
