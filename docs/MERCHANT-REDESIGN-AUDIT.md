@@ -64,7 +64,7 @@ Do not modify:
 - The guest mobile shell omits the bottom navigation entirely, avoiding a duplicate sign-in action; the header entry and account form remain the only visible authentication path. The header entry uses a dedicated, branded secondary CTA style. The guest shell also omits the skip-to-content control because no merchant navigation exists before authentication. The guest-only shell now removes the redundant pre-login banner and releases the reserved desktop sidebar width so the account form is centered. Authenticated-user viewport acceptance remains pending.
 - After a valid session is confirmed, the existing merchant navigation and feature routes are restored unchanged.
 - The check reuses the existing `api.sessionUser` helper. If the stored access token has expired, it may use the existing Auth refresh-token flow; it does not write application tables or alter Auth configuration, API contracts, database schema, RLS, or existing write handlers. Server-side authorization remains authoritative.
-- Merchant workflow destinations remain hash routes within the application. Public phone/WhatsApp contact actions are retained for resident-facing cards only; they are hidden in merchant activity and community-post views. This gate is a UI/route-access rule, not a replacement for backend authorization.
+- Merchant workflow destinations remain hash routes within the application. Public phone/WhatsApp contact actions are retained for resident-facing cards only; both business directory cards and community-post views now explicitly require the `resident` role before rendering those outbound actions. This gate is a UI/route-access rule, not a replacement for backend authorization.
 - The final guest-gate pass also removes non-authentication feedback actions from the guest shell and keeps the boot/retry/accessibility affordances separate from merchant feature actions.
 
 ## Guest-gate implementation checkpoint
@@ -84,6 +84,17 @@ Do not modify:
 
 
 - An attempted synthetic authenticated-shell check did not complete: Browser Rendering did not transition to the authenticated state. No authenticated UI pass is claimed; the temporary fixture deployments were deleted. No real account or Supabase application data was used.
+
+
+
+## Follow-up: merchant-only external-action hardening
+
+- Updated `n02.js`: public business-card phone and WhatsApp links now render only when `document.body.dataset.appRole === 'resident'`. This closes the remaining case where a signed-in merchant browsing another business could leave the app through a call or WhatsApp action. The resident-facing behavior is unchanged.
+- Added contract assertions for resident-only contact actions and for the React merchant route components not containing external URL schemes, `target="_blank"`, or `window.open` workflow actions.
+- Expanded `.github/workflows/n29-roles.yml` to include this redesign branch in its push filter and branch guard. GitHub Actions returned no workflow run for the latest branch commit, so the updated test file has not yet been executed by CI.
+- Manually rechecked 18 focused source conditions against the latest branch files; all passed. This is not a substitute for running `npm test` on the latest commit.
+- A Cloudflare Pages Preview deployment record was created for the latest commit but remained `idle`; it did not reach the build stage. The temporary preview-branch allowlist change was reverted immediately. The previous successful preview remains at the earlier code commit and does not contain this final `n02.js` change.
+- No Supabase requests, real accounts, application writes, production deployment, merge, or production configuration changes were performed.
 
 ## Redesign verification gates
 
