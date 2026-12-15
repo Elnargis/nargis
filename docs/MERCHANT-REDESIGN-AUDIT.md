@@ -75,9 +75,9 @@ Do not modify:
 - Static source acceptance checks: 18/18 passed manually, covering guest session gating, deep-link redirects, removal of pre-login feature navigation/actions, internal merchant workflow destinations, and guest responsive layout rules.
 - Full Node test suite: 333 passed, 0 failed, 0 skipped. The suite ran in an isolated Preview build; a separate clean Preview build then succeeded with the original Pages build command.
 - Browser Rendering checks on that preview:
-  - Direct guest navigation to `#mine` at 390×844 and 1366×900 reached a visible `#auth-form`; screenshots showed the in-app sign-in/create-account flow with no merchant sidebar or feature navigation.
+  - Direct guest navigation to `#mine` at 360×800, 390×844, 430×932, 768×1024, and 1366×900 reached a visible `#auth-form`; screenshots showed the in-app sign-in/create-account flow with no merchant sidebar or feature navigation. The 1920×1080 viewport remains pending.
   - Direct guest navigation to legacy `#notices` at 390×844 reached the same authentication flow. Its accessibility tree contained only the in-app sign-in link, email/password fields, sign-in button, password-recovery link, and create-account button; no merchant feature actions or external contact links appeared.
-- Complete `npm test` has not been run; GitHub Actions returned no check statuses or workflow runs for this branch. Authenticated-session route/viewport acceptance remains pending; no test accounts were created.
+- Authenticated-session route/viewport acceptance remains pending; no test accounts were created. GitHub Actions has no run for this branch; the full Node suite was executed separately in the isolated Preview build and passed 333/333.
 
 - The guest header and account content no longer reserve space for the authenticated sidebar; the account form is centered on desktop and mobile.
 
@@ -91,7 +91,7 @@ Do not modify:
 - Verify add/edit/manage product/service/offer workflows using isolated synthetic fixtures or authorized test accounts only.
 - Verify existing image upload/edit flows without touching real merchant images.
 - Verify review replies, growth request and quote acceptance only in a safe isolated environment; do not write to the live Supabase project.
-- Check 360, 390, 430, tablet, 1366 and 1920 CSS viewports.
+- Guest view checked at 360, 390, 430, 768 (tablet), and 1366 CSS pixels; 1920 CSS pixels and authenticated-user viewports remain pending.
 - Confirm no horizontal overflow, clipping, dead links, console errors, or regressions to consumer/admin entry points.
 - Keep PR Draft until these checks pass. Do not merge or deploy production without explicit approval.
 
