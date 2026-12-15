@@ -61,7 +61,7 @@ Do not modify:
 
 ## Current UI implementation checkpoint
 
-The first implementation checkpoint adds the orange merchant design tokens, IBM Plex Sans Arabic, desktop sidebar, mobile bottom navigation, compact live dashboard, and shared presentation rules for React and legacy merchant pages. The route contract and backend integrations remain untouched. The next preview build is configured to run the repository test suite before Vite production build; this build setting is temporary and will be restored immediately after validation.
+The first implementation checkpoint adds the orange merchant design tokens, IBM Plex Sans Arabic, desktop sidebar, mobile bottom navigation, compact live dashboard, and shared presentation rules for React and legacy merchant pages. The route contract and backend integrations remain untouched.
 
 The existing mobile-layout regression expects the original `<a href="#business/new">إضافة نشاط</a>` anchor contract. The redesigned CTA retains that exact destination and label; visual treatment is applied by CSS rather than changing the route markup.
 
@@ -69,4 +69,6 @@ The latest checkpoint preserves the exact add-business anchor expected by the pr
 
 The merchant stylesheet is loaded conditionally only when the document role is `business`, keeping the consumer and admin startup CSS bundles free of the merchant redesign layer.
 
-Final validation run uses the existing `npm test` command with its output redirected to a temporary build-container log, then prints only the summary tail. This avoids the Pages build-log line cap; the temporary build command will be restored after the run.
+The full `npm test` suite remains pending on the redesign head. Attempts to invoke it through the Pages build wrapper did not produce a complete test report, so no test-suite pass is claimed. The Pages build command has been restored to the original Vite build pipeline.
+
+The latest successful Pages build for the current UI code is commit `d1385188fd708357c6802e025e29319502dcc5f0`. The subsequent branch commits are documentation-only. Cloudflare's preview branch allowlist was restored to its original value after the build; the production branch and build command remain unchanged.
