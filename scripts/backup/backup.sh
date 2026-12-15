@@ -83,6 +83,7 @@ with open(src, newline="", encoding="utf-8") as f:
         items.append({"source_table": row["source_table"], "source_id": row["source_id"],
                       "decoded_bytes": len(payload), "format": fmt,
                       "sha256": hashlib.sha256(payload).hexdigest()})
+items.sort(key=lambda x: (x["source_table"], x["source_id"], x["sha256"]))
 with open(dst, "w", encoding="utf-8") as f:
     json.dump({"algorithm":"SHA-256","image_count":len(items),"images":items},
               f, ensure_ascii=False, indent=2, sort_keys=True)
