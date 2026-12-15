@@ -22,7 +22,7 @@ test('navigation fetches current HTML before falling back to cache',()=>{
  const end=sw.indexOf('async function hdImageResponse(',start);
  assert.ok(start>=0&&end>start);
  const handler=sw.slice(start,end);
- assert.match(handler,/fetch\(new Request\(request,\{cache:'no-store'\}\)\)/);
+  assert.match(handler,/fetch\(request,\{cache:'no-store'\}\)/);
  assert.ok(handler.indexOf('await fetch(')<handler.indexOf('await c.match(key)'));
 });
 
