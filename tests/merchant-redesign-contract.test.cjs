@@ -52,3 +52,8 @@ test('both navigation systems expose the same active destination and mobile has 
   assert.match(styles,/@media\(max-width:760px\)\s*\{\s*\.merchant-sidebar\{display:none\}/);
   assert.match(styles,/\.merchant-shell #nav\{position:fixed/);
 });
+
+test('primary add-business shortcut preserves the original route and receives the new visual treatment',()=>{
+  assert.match(home,/<a href="#business\/new">إضافة نشاط<\/a>/);
+  assert.match(styles,/merchant-page-heading>a\[href="#business\/new"\]/);
+});
