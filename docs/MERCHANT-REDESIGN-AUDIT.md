@@ -29,6 +29,13 @@ Base: `work/nargis-business-home-photo-resilience-v1` at `300a69f619e3d7b55d1024
 | `#merchant-inbox/:businessId/0` | Merchant requests/inbox | Preserve current request data and actions |
 | `#catalog-tools/:businessId` | Catalog management tools | Preserve existing catalog behavior |
 | `#merchant05/:businessId` | Verification and loyalty-related merchant tools | Preserve existing eligibility and server-side checks |
+| `#verification-details/:businessId` | Business verification status and submission details | Preserve verification method, owner checks and existing submit action |
+| `#decisions/businesses/:page` | Business moderation decision history | Preserve owner-scoped decision visibility and pagination |
+| `#decisions/business_verifications/:page` | Verification decision history and appeal entry | Preserve entity permissions and appeal revision checks |
+| `#my-appeals/:page` | Merchant appeals and their statuses | Preserve appeal creation, pagination and account scoping |
+| `#account-requests/:page` | Privacy and account-management request center | Preserve export/deletion request rules and confirmation gates |
+| `#loyalty-member-search/:businessId` | Merchant search for loyalty members | Preserve business ownership and loyalty member visibility |
+| `#post/:postId` and request categories | Open a community request from merchant inbox and review/update the merchant response | Preserve request ownership, reply status and existing actions |
 | Push/install overlays | PWA installation and opt-in notifications | Keep opt-in explicit; do not request browser permission without user action |
 
 ## Data-backed dashboard policy
