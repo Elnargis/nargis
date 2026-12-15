@@ -302,3 +302,57 @@ body[data-app-role="business"] #main dialog::backdrop{background:#17171766}
  body[data-app-role="business"] #main .activity-row12,body[data-app-role="business"] #main .catalog-row13,body[data-app-role="business"] #main .tax-row13{grid-template-columns:1fr}
  body[data-app-role="business"] #main .commerce-account-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Page-specific form, offer, campaign and review hierarchy. */
+body[data-app-role="business"] .business-form-page{display:grid;gap:14px}
+body[data-app-role="business"] .business-form-page .business-form-card{display:grid;gap:15px}
+body[data-app-role="business"] .business-form-page .business-form-step{display:grid;gap:13px}
+body[data-app-role="business"] .business-form-page .lock-form-section{display:grid;gap:12px;margin:0;padding:15px;border:1px solid var(--merchant-border);border-radius:9px;background:#fff}
+body[data-app-role="business"] .business-form-page .lock-form-section>h2{margin:0;font-size:14px}
+body[data-app-role="business"] .business-form-page .business-form-row{align-items:start}
+body[data-app-role="business"] .business-form-page .business-directory-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+body[data-app-role="business"] .business-form-page .business-directory-options{display:flex;flex-wrap:wrap;gap:8px}
+body[data-app-role="business"] .business-form-page .business-directory-options>label{display:flex;align-items:center;gap:7px;min-height:38px;padding:7px 10px;border:1px solid var(--merchant-border);border-radius:7px;background:#fff;font-size:11px}
+body[data-app-role="business"] .business-form-page .business-directory-options input{width:16px;height:16px;accent-color:var(--merchant-orange)}
+body[data-app-role="business"] .business-form-page .ux-fold{padding:12px;border:1px solid var(--merchant-border);border-radius:8px;background:#F8FAFC}
+body[data-app-role="business"] .business-form-page .business-next,body[data-app-role="business"] .business-form-page .business-submit{background:var(--merchant-orange);border-color:var(--merchant-orange);color:#fff}
+body[data-app-role="business"] .business-form-page .business-prev{background:#fff;border-color:var(--merchant-border);color:#404040}
+body[data-app-role="business"] .business-form-page .v5-offer-period{display:grid;gap:8px;padding:13px;border:1px solid #FED7AA;border-radius:8px;background:#FFF7ED}
+body[data-app-role="business"] .business-form-page .v5-offer-period>b{font-size:12px;color:#9A3412}
+body[data-app-role="business"] .business-form-page .v5-offer-period .actions{display:flex;flex-wrap:wrap;gap:7px;margin:0}
+body[data-app-role="business"] .business-form-page .v5-offer-period .actions .btn{min-height:34px;padding:5px 10px}
+body[data-app-role="business"] .business-form-page .business-form-status{min-height:22px;margin:0;color:var(--merchant-danger);font-size:12px}
+body[data-app-role="business"] .rating-feedback-page{display:grid;gap:13px}
+body[data-app-role="business"] .rating-feedback-page .quality-dashboard{margin:0}
+body[data-app-role="business"] .rating-feedback-page .quality-note{padding:12px 14px;border:1px solid #FED7AA;border-radius:8px;background:#FFF7ED;color:#9A3412;font-size:12px;line-height:1.7}
+body[data-app-role="business"] .rating-feedback-page .quality-section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 0}
+body[data-app-role="business"] .rating-feedback-page .quality-section-title h2{margin:0;font-size:15px}
+body[data-app-role="business"] .rating-feedback-page .quality-review-reason{margin:10px 0;padding:10px 12px;border-radius:7px;background:#F8FAFC;color:#404040;font-size:12px;line-height:1.8}
+body[data-app-role="business"] .rating-feedback-page .quality-status{display:inline-flex;width:max-content;max-width:100%;padding:4px 8px;border-radius:5px;background:#F3F4F6;color:#525252;font-size:10px}
+body[data-app-role="business"] .rating-feedback-page .quality-owner-reply{margin:10px 0;padding:12px;border-inline-start:3px solid var(--merchant-success);border-radius:7px;background:#F0FDF4}
+body[data-app-role="business"] .rating-feedback-page .quality-owner-reply>b{font-size:11px;color:#166534}
+body[data-app-role="business"] .rating-feedback-page .quality-owner-reply p{margin:5px 0 0;color:#14532D;font-size:12px}
+body[data-app-role="business"] .rating-feedback-page .quality-reply-form{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--merchant-border)}
+body[data-app-role="business"] .rating-feedback-page .quality-reply-form label{display:grid;gap:7px;font-size:12px;font-weight:700}
+body[data-app-role="business"] .rating-feedback-page .quality-reply-form textarea{min-height:88px;padding:10px;border:1px solid #D1D5DB;border-radius:7px;font-size:13px}
+body[data-app-role="business"] .rating-feedback-page .quality-moderation-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+body[data-app-role="business"] .rating-feedback-page .directory-pagination{display:flex;flex-wrap:wrap;gap:8px}
+body[data-app-role="business"] .growth-page .smart-campaign-editor{display:grid;gap:13px}
+body[data-app-role="business"] .growth-page .smart-campaign-editor .field{margin:0}
+body[data-app-role="business"] .growth-page .smart-campaign-editor .ad-upload-field{padding:12px;border:1px dashed #FDBA74;border-radius:8px;background:#FFFAF5}
+body[data-app-role="business"] .growth-page .smart-campaign-editor .ad-upload-field input[type=file]{width:100%;font-size:11px}
+body[data-app-role="business"] .growth-page .growth-pitch{display:grid;gap:8px;border-inline-start:3px solid var(--merchant-orange)}
+body[data-app-role="business"] .growth-page .growth-pitch h2{margin:0}
+body[data-app-role="business"] .growth-page .growth-pitch p{margin:0;max-width:760px;color:var(--merchant-muted);font-size:12px;line-height:1.8}
+body[data-app-role="business"] .growth-page>h2{margin:17px 0 8px;font-size:15px;font-weight:800}
+body[data-app-role="business"] .growth-page .studio-campaign-card{gap:9px}
+body[data-app-role="business"] .growth-page .studio-campaign-card h3{margin:0;font-size:14px}
+body[data-app-role="business"] .growth-page .studio-campaign-card>span{font-size:11px}
+body[data-app-role="business"] .growth-page .studio-campaign-card>small{color:var(--merchant-muted);font-size:10px}
+@media(max-width:760px){
+ body[data-app-role="business"] .business-form-page .business-directory-sections{grid-template-columns:1fr}
+ body[data-app-role="business"] .business-form-page .business-step-indicator{gap:5px}
+ body[data-app-role="business"] .business-form-page .business-step-indicator span{padding:8px 6px;font-size:10px}
+ body[data-app-role="business"] .rating-feedback-page .quality-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body[data-app-role="business"] .rating-feedback-page .quality-review-top{align-items:flex-start;flex-direction:column}
+}
