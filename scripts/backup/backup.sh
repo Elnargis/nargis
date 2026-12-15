@@ -4,7 +4,7 @@ umask 077
 
 # NARGIS full database backup (schema + data, including auth schema).
 # Set NARGIS_SOURCE_DB_URL to a connection URI WITHOUT a password.
-# libpq will prompt securely when needed; no credential is written to disk.
+# Prompt once; PGPASSWORD is held only in this process environment, never written to disk.
 
 command -v pg_dump >/dev/null || { echo "pg_dump is required" >&2; exit 1; }
 command -v psql >/dev/null || { echo "psql is required" >&2; exit 1; }
@@ -12,8 +12,13 @@ command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
 : "${NARGIS_SOURCE_DB_URL:?Set NARGIS_SOURCE_DB_URL to the source database URI (omit password)}"
 
 if [[ "$NARGIS_SOURCE_DB_URL" =~ ://[^/@:]+:[^/@]+@ ]]; then
-  echo "Do not put a password in the URI; remove it and let libpq prompt." >&2
+  echo "Do not put a password in the URI." >&2
   exit 1
+fi
+if [[ -z "${PGPASSWORD:-}" ]]; then
+  read -rsp "Source database password (hidden): " PGPASSWORD
+  echo
+  export PGPASSWORD
 fi
 
 ROOT="${1:-./nargis-backup-$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -24,36 +29,36 @@ TMP="$ROOT/.image-payloads.csv"
 trap 'rm -f "$TMP"' EXIT
 
 echo "[1/5] Full custom archive (all schemas and data, including auth)..."
-pg_dump --password --format=custom --no-owner --no-acl --verbose \
+pg_dump --format=custom --no-owner --no-acl --verbose \
   --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/database.dump"
 
 echo "[2/5] Readable schema and data exports..."
-pg_dump --password --schema-only --no-owner --no-acl \
+pg_dump --schema-only --no-owner --no-acl \
   --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/schema.sql"
-pg_dump --password --data-only --no-owner --no-acl \
+pg_dump --data-only --no-owner --no-acl \
   --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/data.sql"
 
 echo "[3/5] Count every non-system table (includes auth)..."
 : > "$ROOT/row-counts.tsv"
 while IFS= read -r query; do
   [[ -z "$query" ]] && continue
-  psql --password -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_SOURCE_DB_URL" -c "$query" >> "$ROOT/row-counts.tsv"
-done < <(psql --password -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_SOURCE_DB_URL" -c "
+  psql -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_SOURCE_DB_URL" -c "$query" >> "$ROOT/row-counts.tsv"
+done < <(psql -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_SOURCE_DB_URL" -c "
   SELECT format('SELECT %L, count(*) FROM %I.%I;', schemaname||'.'||tablename, schemaname, tablename)
   FROM pg_tables
   WHERE schemaname NOT IN ('pg_catalog','information_schema')
   ORDER BY schemaname, tablename;")
 
 echo "[4/5] Build SHA-256 manifest for legacy Base64 image rows..."
-psql --password -X -v ON_ERROR_STOP=1 --dbname "$NARGIS_SOURCE_DB_URL" -c "\\copy (
+psql -X -v ON_ERROR_STOP=1 --dbname "$NARGIS_SOURCE_DB_URL" -c "\\copy (
   SELECT 'public.entity_photos' AS source_table,
-         COALESCE(to_jsonb(t)->>'id', t.ctid::text) AS source_id, image_b64
+         COALESCE(to_jsonb(t)->>'id', md5(image_b64)) AS source_id, image_b64
   FROM public.entity_photos t WHERE image_b64 IS NOT NULL
   UNION ALL
-  SELECT 'public.listing_photos_v5', COALESCE(to_jsonb(t)->>'id', t.ctid::text), image_b64
+  SELECT 'public.listing_photos_v5', COALESCE(to_jsonb(t)->>'id', md5(image_b64)), image_b64
   FROM public.listing_photos_v5 t WHERE image_b64 IS NOT NULL
   UNION ALL
-  SELECT 'public.ad_requests_v1', COALESCE(to_jsonb(t)->>'id', t.ctid::text), creative_b64
+  SELECT 'public.ad_requests_v1', COALESCE(to_jsonb(t)->>'id', md5(creative_b64)), creative_b64
   FROM public.ad_requests_v1 t WHERE creative_b64 IS NOT NULL
 ) TO STDOUT WITH CSV HEADER" > "$TMP"
 
