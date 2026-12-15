@@ -81,7 +81,7 @@ Do not modify:
 
 - The latest guest-layout source checkpoint is commit `fe310f2455896aeaacc3555ecadbb3271119a238`; the guest header and account content no longer reserve space for the authenticated sidebar. Preview rebuild is queued.
 
-- A second isolated Preview build captures the full `npm test` output in a temporary Preview-only report; production deployments remain disabled during the run and will be restored afterward.
+- A second isolated Preview build emits the full `npm test` output and exit code directly into the Pages build log; production deployments remain disabled during the run and will be restored afterward.
 
 ## Redesign verification gates
 
