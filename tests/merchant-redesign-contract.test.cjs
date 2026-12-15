@@ -1,0 +1,41 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const read=path=>fs.readFileSync(path,'utf8');
+
+const shell=read('src/main.jsx');
+const routes=read('src/business-routes.jsx');
+const business=read('src/business-workspace.jsx');
+const growth=read('src/growth-v1.jsx');
+const ratings=read('src/rating-feedback.jsx');
+const home=read('src/business-home-workspace.jsx');
+const styles=read('src/merchant-redesign.css');
+
+test('merchant redesign keeps the existing business route contract',()=>{
+  for(const route of ["routeHash==='#mine'","routeHash==='#growth'","routeHash.startsWith('#rating-feedback/')","routeHash==='#business/new'","routeHash.startsWith('#edit/')","routeHash.startsWith('#manage/')","routeHash.startsWith('#item/')"])assert.ok(routes.includes(route),route);
+  for(const path of ['#mine','#growth','#business/new','#account'])assert.ok(shell.includes(path),path);
+  assert.match(shell,/NotificationBell ready=\{legacyReady\} routeHash=\{routeHash\}/);
+});
+
+test('existing merchant write and data integrations remain wired',()=>{
+  for(const api of ['nargisBusinessFormData','nargisSaveBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'])assert.ok(business.includes(api),api);
+  for(const api of ['nargisGrowthRead','nargisGrowthRequest','nargisGrowthAccept','nargisMerchantDemand','nargisMerchantSearchInterest'])assert.ok(growth.includes(api),api);
+  for(const api of ['nargisRatingFeedback','nargisRatingQualityMetrics','nargisReplyRating'])assert.ok(ratings.includes(api),api);
+  assert.match(business,/ListingPhotoEditor/);
+});
+
+test('dashboard indicators are derived from the authenticated live feed only',()=>{
+  assert.match(home,/useRoleHomeFeed\('business',active,ready\)/);
+  assert.match(home,/businesses\.filter\(b=>b\.status==='approved'\)/);
+  assert.match(home,/businesses\.filter\(b=>b\.status==='pending'\)/);
+  assert.doesNotMatch(home,/\b(?:1200|5000|99|150)\b/);
+});
+
+test('merchant visual system uses the approved orange palette and responsive layouts',()=>{
+  for(const token of ['#F97316','#C45A13','#F8FAFC','#FFFFFF','#171717','#737373','#E5E7EB','#16A34A','#D97706','#DC2626'])assert.ok(styles.includes(token),token);
+  for(const width of ['1100px','760px','390px'])assert.ok(styles.includes(width),width);
+  assert.match(styles,/prefers-reduced-motion/);
+  assert.match(styles,/merchant-sidebar/);
+  assert.match(styles,/merchant-main/);
+});
