@@ -33,12 +33,12 @@ async function makeScenario(name){
   localStorage.setItem('nargis-session-v2',JSON.stringify({
    access_token:'preview-route-test-access',
    refresh_token:'preview-route-test-refresh',
-   expires_at:Math.floor(Date.now()/1000)+3600,
+   expires_at:Math.floor(Date.now()/1000)+(name==='expired-session-slow-refresh'?-60:3600),
    user:{id:userId}
   }));
  },{userId});
  const page=await context.newPage();
- const state={photoRequests:0,businessRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:name==='feed-retry'?4:0};
+ const state={photoRequests:0,businessRequests:0,refreshRequests:0,blockedWrites:[],forbiddenHosts:[],photoPending:false,failBusinessUntil:name==='feed-retry'?4:0};
  page.on('request',request=>{
   const url=new URL(request.url());
   if(url.hostname.endsWith('.supabase.co')&&!['GET','OPTIONS'].includes(request.method()))state.blockedWrites.push({method:request.method(),path:url.pathname});
@@ -48,11 +48,15 @@ async function makeScenario(name){
   if(!url.hostname.endsWith('.supabase.co'))return route.continue();
   if(url.hostname!==supabaseHost){state.forbiddenHosts.push(url.hostname);return route.abort();}
   if(request.method()==='OPTIONS')return reply(route,204,null);
+  if(request.method()==='POST'&&url.pathname==='/auth/v1/token'&&url.searchParams.get('grant_type')==='refresh_token'&&name==='expired-session-slow-refresh'){
+   state.refreshRequests++;await sleep(6500);
+   return reply(route,200,{access_token:'synthetic-refreshed-access',refresh_token:'synthetic-refreshed-refresh',expires_in:3600,token_type:'bearer',user:{id:userId}});
+  }
   if(request.method()!=='GET')return reply(route,405,{message:'Writes are disabled in this test'});
   if(url.pathname==='/rest/v1/profiles')return reply(route,200,[profile]);
   if(url.pathname==='/rest/v1/businesses'){
    state.businessRequests++;
-   if(name==='slow-feed')await sleep(6500);
+   if(name==='slow-feed'||name==='expired-session-slow-refresh')await sleep(6500);
    if(state.businessRequests<=state.failBusinessUntil)return reply(route,503,{message:'synthetic read outage'});
    return reply(route,200,[business]);
   }
@@ -96,6 +100,23 @@ async function makeScenario(name){
    assert.equal(await t.page.locator('.owned-business').count(),1,'list must render after a 6.5s metadata response');
    assertSafe(t.state);
    results.push({scenario:'slow-feed-metadata',businessRequests:t.state.businessRequests,listRendered:true,delayMs:6500});
+  }finally{await t.context.close();await t.browser.close();}
+ }
+ // Expired session: token refresh and metadata fetch each take 6.5s. The overall
+ // feed deadline must include both phases instead of expiring at the former 12s budget.
+ {
+  const t=await makeScenario('expired-session-slow-refresh');
+  try{
+   const started=Date.now();
+   await t.page.waitForSelector('.owned-business',{timeout:20000});
+   const elapsed=Date.now()-started;
+   assert.equal(t.state.refreshRequests,1,'expired session must trigger one synthetic refresh request');
+   assert.ok(t.state.businessRequests>=1,'metadata request must follow successful token refresh');
+   assert.ok(elapsed>=12000,'scenario must exercise sequential refresh and feed latency');
+   assert.ok(elapsed<22000,'combined refresh and feed latency must fit the overall feed deadline');
+   assert.equal(await t.page.locator('.owned-business').count(),1,'activity list must render after refresh and delayed metadata');
+   assertSafe(t.state);
+   results.push({scenario:'expired-session-slow-refresh',refreshRequests:t.state.refreshRequests,businessRequests:t.state.businessRequests,elapsedMs:elapsed,listRendered:true});
   }finally{await t.context.close();await t.browser.close();}
  }
  // Corrupt image: decode failure must restore the category placeholder.
@@ -144,11 +165,11 @@ async function makeScenario(name){
  }
  for(const result of results)process.stdout.write('BUSINESS PHOTO PREVIEW '+JSON.stringify(result)+'\\n');
  const states=results.map(x=>x.scenario);
- assert.deepEqual(states,['slow-photo','slow-feed-metadata','corrupt-photo','photo-500','feed-failure-then-retry']);
+ assert.deepEqual(states,['slow-photo','slow-feed-metadata','expired-session-slow-refresh','corrupt-photo','photo-500','feed-failure-then-retry']);
  // Every Supabase request is intercepted. GET/OPTIONS receive synthetic fixtures;
- // every other method is fulfilled with HTTP 405 before it can reach Supabase.
+ // the one synthetic auth refresh is fulfilled locally; every other non-read method is fulfilled with HTTP 405 before it can reach Supabase.
  // Any listed blockedSupabaseRequests are attempts that were stopped by page.route, not writes performed.
- assert.equal(results.length,5);
- // The route handler blocks every non-read request before network I/O.
+ assert.equal(results.length,6);
+ // The route handler blocks every non-read request except the synthetic token refresh before network I/O.
  process.stdout.write('BUSINESS PHOTO PREVIEW SUMMARY '+JSON.stringify({scenarios:results.length,allSupabaseTrafficIntercepted:true,nonReadRequestsBlocked:true,results})+'\\n');
 })().catch(error=>{process.stderr.write(String(error.stack||error)+'\\n');process.exitCode=1;});
