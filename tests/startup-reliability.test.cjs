@@ -1,0 +1,43 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+
+const sw=fs.readFileSync('sw.js','utf8');
+const startup=fs.readFileSync('startup.js','utf8');
+const app=fs.readFileSync('app.js','utf8');
+
+test('service worker precaches only the active Pages role entry and manifest',()=>{
+ assert.match(sw,/const CACHE='nargis-shell-react-vite-v3'/);
+ assert.match(sw,/const ROLE_MANIFEST=runtimeRole==='business'\?'\.\/business\.webmanifest':runtimeRole==='control'\?'\.\/control\.webmanifest':'\.\/manifest\.webmanifest'/);
+ const shell=sw.match(/const SHELL=\[([\s\S]*?)\];/);
+ assert.ok(shell,'role-aware shell list must exist');
+ assert.doesNotMatch(shell[1],/\.\/(?:business|control)\.html/);
+ assert.doesNotMatch(shell[1],/\.\/(?:business|control|manifest)\.webmanifest/);
+ assert.match(shell[1],/ROLE_MANIFEST/);
+});
+
+test('navigation fetches current HTML before falling back to cache',()=>{
+ const start=sw.indexOf('async function navigationResponse(');
+ const end=sw.indexOf('async function hdImageResponse(',start);
+ assert.ok(start>=0&&end>start);
+ const handler=sw.slice(start,end);
+ assert.match(handler,/fetch\(new Request\(request,\{cache:'no-store'\}\)\)/);
+ assert.ok(handler.indexOf('await fetch(')<handler.indexOf('await c.match(key)'));
+});
+
+test('startup failure is bounded, visible, recoverable and recorded locally',()=>{
+ assert.match(startup,/setTimeout\(\(\)=>fail\('boot-timeout'\),12000\)/);
+ assert.match(startup,/تعذر فتح التطبيق/);
+ assert.match(startup,/nargis-startup-diagnostics-v1/);
+ assert.match(startup,/unhandledrejection/);
+ assert.match(startup,/resource-load-failed/);
+ assert.match(startup,/manual-retry/);
+ assert.match(startup,/serviceWorker\.getRegistrations/);
+ assert.match(startup,/caches\.delete/);
+});
+
+test('service worker registration and update failures are recorded',()=>{
+ assert.match(app,/service-worker-registration-failed/);
+ assert.match(app,/service-worker-update-failed/);
+ assert.match(app,/service-worker-install-failed/);
+});

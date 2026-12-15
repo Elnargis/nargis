@@ -1,11 +1,25 @@
-const CACHE='nargis-shell-react-vite-v2';
-const SHELL=['./','./index.html','./assets/brand/resident-install-v2-192.png','./assets/brand/resident-install-v2-512.png','./assets/brand/business-install-v2-192.png','./assets/brand/business-install-v2-512.png','./assets/brand/control-install-v2-192.png','./assets/brand/control-install-v2-512.png','./startup.js','./boot-mode.js','./legacy-runtime.js','./assets/hd/basket.webp','./assets/hd/offer.webp','./assets/hd/store.webp','./assets/hd/tools.webp','./assets/hd/bowl.webp','./assets/hd/coffee.webp','./assets/hd/request.webp','./assets/hd/news.webp','./assets/hd/used.webp','./business.html','./control.html','./business.webmanifest','./control.webmanifest','./assets/brand/resident-full.svg','./assets/brand/business-full.svg','./assets/brand/control-full.svg','./assets/visual-lock/category-basket.webp','./assets/visual-lock/category-offer.webp','./assets/visual-lock/category-store.webp','./assets/visual-lock/category-tools.webp','./assets/visual-lock/category-bowl.webp','./assets/visual-lock/category-coffee.webp','./assets/visual-lock/resident-logo.webp','./assets/visual-lock/business-symbol.webp','./assets/visual-lock/control-symbol.webp','./assets/visual-lock/hero-food.webp','./assets/editorial-hero-640.webp','./assets/editorial-merchant-640.webp','./icon.svg','./manifest.webmanifest'];
-// The generated legacy-runtime contains these source scripts; do not precache a second copy.
+const CACHE='nargis-shell-react-vite-v3';
 const ROOT=new URL('./',self.location.href);
-const ROLE_RUNTIME={};
 const runtimeHost=ROOT.hostname;
 const runtimeRole=runtimeHost==='nargis-business.pages.dev'||runtimeHost.endsWith('.nargis-business.pages.dev')?'business':runtimeHost==='nargis-admin.pages.dev'||runtimeHost.endsWith('.nargis-admin.pages.dev')?'control':'resident';
-if(Object.hasOwn(ROLE_RUNTIME,runtimeRole))SHELL.push(ROLE_RUNTIME[runtimeRole]);
+const ROLE_MANIFEST=runtimeRole==='business'?'./business.webmanifest':runtimeRole==='control'?'./control.webmanifest':'./manifest.webmanifest';
+const SHELL=[
+ './','./index.html',
+ './assets/brand/resident-install-v2-192.png','./assets/brand/resident-install-v2-512.png',
+ './assets/brand/business-install-v2-192.png','./assets/brand/business-install-v2-512.png',
+ './assets/brand/control-install-v2-192.png','./assets/brand/control-install-v2-512.png',
+ './startup.js','./boot-mode.js','./legacy-runtime.js',
+ './assets/hd/basket.webp','./assets/hd/offer.webp','./assets/hd/store.webp','./assets/hd/tools.webp',
+ './assets/hd/bowl.webp','./assets/hd/coffee.webp','./assets/hd/request.webp','./assets/hd/news.webp','./assets/hd/used.webp',
+ './assets/brand/resident-full.svg','./assets/brand/business-full.svg','./assets/brand/control-full.svg',
+ './assets/visual-lock/category-basket.webp','./assets/visual-lock/category-offer.webp','./assets/visual-lock/category-store.webp',
+ './assets/visual-lock/category-tools.webp','./assets/visual-lock/category-bowl.webp','./assets/visual-lock/category-coffee.webp',
+ './assets/visual-lock/resident-logo.webp','./assets/visual-lock/business-symbol.webp','./assets/visual-lock/control-symbol.webp',
+ './assets/visual-lock/hero-food.webp','./assets/editorial-hero-640.webp','./assets/editorial-merchant-640.webp',
+ './icon.svg',ROLE_MANIFEST
+];
+// The generated legacy-runtime contains these source scripts; do not precache a second copy.
+const ROLE_RUNTIME={};
 // On local multi-entry previews, role modules can be cached after actual use.
 const ROLE_ASSETS=new Set(Object.values(ROLE_RUNTIME).map(p=>new URL(p,ROOT).href));
 const ASSETS=new Set(SHELL.map(p=>new URL(p,ROOT).href));
@@ -14,13 +28,37 @@ const LAZY_ASSETS=new Set(LAZY_CHUNKS.map(p=>new URL(p,ROOT).href));
 // Higher-density editorial photos are fetched only when selected by srcset.
 const HD_IMAGES=new Map(['hero','merchant'].map(n=>[new URL('./assets/editorial-'+n+'-960.webp',ROOT).href,new URL('./assets/editorial-'+n+'-640.webp',ROOT).href]));
 // Install the complete release before activation. An updated worker may take control of old tabs; it never forces them to navigate.
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(p=>new Request(new URL(p,ROOT).href,{cache:'reload'})))).then(()=>self.skipWaiting())));
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+ try{const c=await caches.open(CACHE);await c.addAll(SHELL.map(p=>new Request(new URL(p,ROOT).href,{cache:'reload'})));await self.skipWaiting();}
+ catch(error){console.error('[NARGIS] service worker install failed',error);throw error;}
+})()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('nargis-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 // Read only this version's static shell. Never cache API responses or private data.
 async function shellResponse(key,request){try{const c=await caches.open(CACHE);const hit=await c.match(key);if(hit)return hit;}catch{}return fetch(request);}
 // Keep the HTML and its assets on the same installed release until the next worker activates.
 // A cached response followed through a Pages redirect cannot be returned directly to a manual navigation request.
-async function navigationResponse(key,request){try{const c=await caches.open(CACHE);const hit=await c.match(key);if(hit){if(hit.redirected)return new Response(hit.body,{status:hit.status,statusText:hit.statusText,headers:hit.headers});return hit;}}catch{}try{const response=await fetch(request);if(response.ok||response.type==='opaqueredirect')return response;}catch{}return new Response('<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>النرجس</title><h1>أنت غير متصل</h1><p>افتح التطبيق مرة أخرى عند توفر الإنترنت.</p></html>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8'}});}
+async function navigationResponse(key,request){
+ // Prefer the current Pages HTML. A failed worker update must never pin users to an
+ // old cached entry document whose hashed Vite chunks have already been removed.
+ let c;try{c=await caches.open(CACHE);}catch{}
+ try{
+  const response=await fetch(new Request(request,{cache:'no-store'}));
+  if(response.ok){
+   if(c)try{
+    const cacheable=response.redirected
+      ?new Response(response.clone().body,{status:response.status,statusText:response.statusText,headers:response.headers})
+      :response.clone();
+    await c.put(key,cacheable);
+   }catch{}
+   return response;
+  }
+  if(response.status>=500&&c){const hit=await c.match(key);if(hit)return hit;}
+  return response;
+ }catch{
+  if(c)try{const hit=await c.match(key);if(hit)return hit;}catch{}
+  return new Response('<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>النرجس</title><h1>أنت غير متصل</h1><p>تعذر الاتصال. تحقق من الإنترنت ثم حاول مرة أخرى.</p></html>',{status:503,headers:{'Content-Type':'text/html; charset=utf-8'}});
+ }
+}
 async function hdImageResponse(request,fallback){const c=await caches.open(CACHE);const cached=await c.match(request);if(cached)return cached;try{const response=await fetch(request);if(response.ok){try{await c.put(request,response.clone());}catch{}return response;}return await c.match(fallback)||response;}catch(error){const offline=await c.match(fallback);if(offline)return offline;throw error;}}
 // Cache only versioned, build-generated JavaScript chunks after their first actual use.
 async function lazyChunkResponse(request){const c=await caches.open(CACHE);const hit=await c.match(request);if(hit)return hit;const response=await fetch(request);if(response.ok&&!response.redirected&&/(?:java|ecma)script/i.test(response.headers.get('content-type')||'')){try{await c.put(request,response.clone());}catch{}}return response;}
