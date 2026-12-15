@@ -83,7 +83,7 @@ Do not modify:
 
 
 
-- The authenticated-shell Preview check uses a temporary same-origin fixture that overrides only the UI session-check result and returns an explicit data-load error state; all Supabase requests are blocked. This checks conditional UI rendering, not real Auth/session validation, and creates no test account or application data.
+- An attempted synthetic authenticated-shell check did not complete: Browser Rendering did not transition to the authenticated state. No authenticated UI pass is claimed; the temporary fixture deployments were deleted. No real account or Supabase application data was used.
 
 ## Redesign verification gates
 
