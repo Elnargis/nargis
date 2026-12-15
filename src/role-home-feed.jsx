@@ -41,8 +41,21 @@ function useRoleHomeFeed(role,active,ready) {
     Promise.race([Promise.resolve().then(()=>window.nargisRoleHomeFeed(role)),timeout]).then(result=>{
       if((role==='control'||role==='business')&&epoch===roleHomeCacheEpoch&&result?.state==='ready')roleHomeCache.set(key,{at:Date.now(),value:result});
       if(!cancelled)setFeed(result);
-    }).catch(()=>{
-      if(!cancelled&&!cached)setFeed({state:'error'});
+    }).catch(error=>{
+      if(!cancelled&&!cached){
+        const code=String(error?.code||'');
+        const status=Number(error?.status||0);
+        const message=code==='FEED_TIMEOUT'||code==='NARGIS_TIMEOUT'
+          ?'استغرق الاتصال وقتًا أطول من المتوقع.'
+          :code==='NARGIS_NETWORK'
+            ?'تعذر الاتصال بالخادم. تحقق من الإنترنت.'
+            :status>=500
+              ?'الخادم واجه مشكلة مؤقتة. حاول بعد قليل.'
+              :status===401||status===403
+                ?'انتهت صلاحية الجلسة أو لا تملك صلاحية الوصول.'
+                :'تعذر تحميل البيانات من الخادم.';
+        setFeed({state:'error',message});
+      }
     }).finally(()=>clearTimeout(timer));
     return()=>{cancelled=true;clearTimeout(timer);};
   },[role,active,ready,reload,isAdminReview]);
