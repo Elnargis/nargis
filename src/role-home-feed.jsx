@@ -43,7 +43,7 @@ function useRoleHomeFeed(role,active,ready) {
       if(!cancelled)setFeed(result);
     }).catch(error=>{
       if(!cancelled&&!cached){
-        const code=String(error?.code||'');
+        const code=String(error?.code||error?.message||'');
         const status=Number(error?.status||0);
         const message=code==='FEED_TIMEOUT'||code==='NARGIS_TIMEOUT'
           ?'استغرق الاتصال وقتًا أطول من المتوقع.'
