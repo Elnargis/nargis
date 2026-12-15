@@ -354,7 +354,6 @@ function AppShell({entryRole}={}) {
       {role==='resident'&&!residentStylesReady&&<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري تجهيز الصفحة…</section></main>}
       {role==='resident'&&residentStylesReady&&<LazyRoute key="resident-routes"><ResidentRoutes routeHash={routeHash} legacyReady={legacyReady} residentDiscoveryStylesReady={residentDiscoveryStylesReady} setInstallSlot={setInstallSlot}/></LazyRoute>}
       {role==='business'&&!merchantGuest&&<main className={`merchant-main ${(['#mine','#growth','#business/new'].includes(routeHash)||routeHash.startsWith('#rating-feedback/')||routeHash.startsWith('#edit/')||routeHash.startsWith('#manage/')||routeHash.startsWith('#item/'))?'merchant-main-react':''}`}><LazyRoute key="business-routes"><BusinessRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute></main>}
-      {role==='business'&&merchantGuest&&<main className="merchant-main merchant-guest-main" aria-live="polite"><p>إدارة نشاطك متاحة بعد تسجيل الدخول.</p></main>}
       {role==='control'&&<LazyRoute key="control-routes"><ControlRoutes routeHash={routeHash} legacyReady={legacyReady}/></LazyRoute>}
       {!merchantGuest&&<nav aria-label="القائمة الرئيسية" id="nav" ref={navRef}>{app.nav.map(([href,label,ico])=><a key={href} href={href}><Icon name={ico}/><span>{label}</span></a>)}</nav>}
     </div>

@@ -43,6 +43,9 @@ body[data-app-role="business"] :focus-visible{outline:3px solid #FDBA74;outline-
 .merchant-shell .merchant-header-auth{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:1px solid var(--merchant-orange);border-radius:8px;background:#fff;color:var(--merchant-orange-deep);font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}
 .merchant-shell .merchant-header-auth:hover{background:var(--merchant-soft);border-color:var(--merchant-orange-deep)}
 .merchant-shell .merchant-header-auth:focus-visible{outline:3px solid #FDBA74;outline-offset:3px}
+body[data-app-role="business"][data-merchant-auth="guest"] .merchant-shell #ref-header{margin-inline-start:0}
+body[data-app-role="business"][data-merchant-auth="guest"] #main{width:100%;max-width:none;margin-inline:0;padding:26px 34px 58px}
+@media(max-width:760px){body[data-app-role="business"][data-merchant-auth="guest"] #main{padding:20px 14px 34px}}
 .merchant-main{width:calc(100% - 252px);max-width:1540px;min-height:calc(100vh - 68px);margin:0;margin-inline-start:252px;padding:27px 34px 58px;overflow-wrap:anywhere}
 .merchant-main>div{width:100%;max-width:1360px;margin-inline:auto}
 .merchant-shell #nav{display:none}
