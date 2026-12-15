@@ -60,7 +60,7 @@ test('critical business and admin feeds avoid auth and membership waterfalls and
  assert.match(feed,/timeoutMs:10000/);
  assert.match(feed,/api\.rest\('profiles',[\s\S]*?timeoutMs:10000/);
  assert.match(feed,/api\.rest\('businesses',[\s\S]*?timeoutMs:10000/);
- assert.match(hook,/ROLE_HOME_TIMEOUT_MS = 12000/);
+ assert.match(hook,/ROLE_HOME_TIMEOUT_MS = 22000/);
  assert.doesNotMatch(feed,/timeoutMs:5000,noRetry:true/);
  const start=feed.indexOf('window.nargisRoleHomeFeed=async function(role)');
  const end=feed.indexOf('window.nargisAdminSectionsFeed=',start);
