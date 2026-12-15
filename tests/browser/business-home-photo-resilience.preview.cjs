@@ -96,7 +96,7 @@ async function makeScenario(name){
    await t.page.locator('img.owned-business-photo').waitFor({state:'detached',timeout:10000});
    await t.page.waitForSelector('.owned-business-photo.resident-business-photo-fallback',{timeout:10000});
    assert.equal(await t.page.locator('img.owned-business-photo').count(),0,'broken image element must be replaced by placeholder');
-   assertNoWrites(t.state);
+   assertSafe(t.state);
    results.push({scenario:'corrupt-photo',placeholderRestored:true,blockedSupabaseRequests:t.state.blockedWrites});
   }finally{await t.context.close();await t.browser.close();}
  }
@@ -109,7 +109,7 @@ async function makeScenario(name){
    await t.page.waitForTimeout(100);
    assert.equal(await t.page.locator('.owned-business-photo.resident-business-photo-fallback').count(),1,'photo HTTP 500 must leave the placeholder visible');
    assert.equal(await t.page.locator('.owned-business').count(),1,'photo HTTP 500 must not hide activity');
-   assertNoWrites(t.state);
+   assertSafe(t.state);
    results.push({scenario:'photo-500',activityRetained:true,photoRequests:t.state.photoRequests});
   }finally{await t.context.close();await t.browser.close();}
  }
@@ -125,7 +125,7 @@ async function makeScenario(name){
    await t.page.locator('.role-home-message button').click();
    await t.page.waitForSelector('.owned-business',{timeout:15000});
    assert.ok(t.state.businessRequests>before,'manual retry must issue a new businesses GET');
-   assertNoWrites(t.state);
+   assertSafe(t.state);
    results.push({scenario:'feed-failure-then-retry',initialFailedRequests:before,requestsAfterRetry:t.state.businessRequests,recovered:true,blockedSupabaseRequests:t.state.blockedWrites});
   }finally{await t.context.close();await t.browser.close();}
  }
