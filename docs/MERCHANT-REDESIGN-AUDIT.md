@@ -63,7 +63,7 @@ Do not modify:
 - Before authentication, the sidebar, add-business CTA, notification bell, install/push prompts, merchant React routes, and feature navigation are not rendered. The only merchant-shell navigation entry is the in-app sign-in/create-account entry.
 - After a valid session is confirmed, the existing merchant navigation and feature routes are restored unchanged.
 - The session check is read-only and reuses the existing `api.sessionUser` helper. It does not change Auth behavior, API contracts, database schema, RLS, or existing write handlers; server-side authorization remains authoritative.
-- Merchant workflow destinations remain hash routes within the application. This gate is a UI/route-access rule, not a replacement for backend authorization.
+- Merchant workflow destinations remain hash routes within the application. Public phone/WhatsApp contact actions are retained for resident-facing cards only; they are hidden in merchant activity and community-post views. This gate is a UI/route-access rule, not a replacement for backend authorization.
 
 ## Guest-gate implementation checkpoint
 

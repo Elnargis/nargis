@@ -14,6 +14,8 @@ const styles=read('src/merchant-redesign.css');
 const businessHtml=read('business.html');
 const businessManifest=JSON.parse(read('business.webmanifest'));
 const backend=read('backend.js');
+const merchantListings=read('n02.js');
+const merchantCommunity=read('n04.js');
 
 test('merchant redesign keeps the existing business route contract',()=>{
   for(const route of ["routeHash==='#mine'","routeHash==='#growth'","routeHash.startsWith('#rating-feedback/')","routeHash==='#business/new'","routeHash.startsWith('#edit/')","routeHash.startsWith('#manage/')","routeHash.startsWith('#item/')"])assert.ok(routes.includes(route),route);
@@ -89,6 +91,13 @@ test('guest deep links and app prompts are gated behind in-app authentication',(
   assert.match(shell,/\\(!merchantGuest\\|\\|role!=='business'\\)&&<NotificationBell/);
   assert.match(shell,/role==='business'&&!merchantGuest&&<main className=\{\x60merchant-main/);
   assert.match(shell,/href="#account"/);
+});
+
+test('merchant workflows do not expose external call or WhatsApp actions',()=>{
+  assert.match(merchantListings,/b\\.status==='approved'&&!b\\.paused&&!admin&&!mine\\?/);
+  assert.match(merchantCommunity,/document\\.body\\.dataset\\.appRole==='resident'&&postContactVisible\\(p\\)/);
+  assert.doesNotMatch(merchantListings,/mine\\?[^:]*href="tel:/);
+  assert.doesNotMatch(merchantCommunity,/dataset\\.appRole==='business'[^;]*publicContact/);
 });
 
 test('merchant PWA browser chrome follows the refined orange brand',()=>{
