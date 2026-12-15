@@ -115,7 +115,7 @@ Page-specific styling now covers business submission/edit forms, product and off
 
 Cloudflare Pages preview build `eaaed329-fd3c-45aa-91eb-097136c0cf4f` succeeded for commit `7b32301b449d4b9573de8ea82bd81a7b18c28c4a`. Vite reported the merchant stylesheet as a separate deferred CSS chunk (41,650 bytes raw) rather than part of the initial CSS. Compared with the prior preview build, initial CSS decreased from 199,123 to 163,768 bytes (-35,355 bytes, about 17.8%); gzip initial CSS decreased from 36,054 to 31,571 bytes (-4,483 bytes). This is a build-output comparison, not a browser RUM measurement.
 
-Eighteen focused source acceptance checks passed manually. The full `npm test` suite also passed (333/333). Guest Browser Rendering checks covered 390×844 and 1366×900; authenticated-session workflow/viewport acceptance remains pending.
+Eighteen focused source acceptance checks passed manually. The full `npm test` suite also passed (333/333). Guest Browser Rendering screenshots covered 360×800, 390×844, 430×932, 768×1024, 1366×900, and 1920×1080; the legacy `#notices` route was checked at 390×844. Authenticated-session workflow/viewport acceptance remains pending.
 
 The merchant PWA theme color in both `business.html` and `business.webmanifest` now matches the refined primary orange `#F97316`; Arabic RTL metadata and existing icons/start URL remain unchanged.
 
