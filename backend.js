@@ -334,7 +334,7 @@ if(typeof window!=='undefined'){
   startupFlushTimer=setTimeout(flushStartupDiagnostics,500);
  }
  window.nargisSendStartupDiagnostics=queueStartupDiagnostics;
- window.addEventListener('nargis-startup-diagnostic',event=>queueStartupDiagnostics(event.detail));
+ if(typeof window.addEventListener==='function')window.addEventListener('nargis-startup-diagnostic',event=>queueStartupDiagnostics(event.detail));
  try{queueStartupDiagnostics((window.nargisGetStartupDiagnostics?.()||[]).slice(-15))}catch{}
  window.nargisIdentityKey=()=>api.identityKey();
  window.nargisRequestDiagnostics=()=>[...(window.__NARGIS_REQUEST_DIAGNOSTICS__||[])];
