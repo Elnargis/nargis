@@ -142,3 +142,11 @@ body[data-app-role=business] .business-metrics-grid article{border:1px solid #f4
 .control-ad-review-actions>a b{font-size:13px}
 .control-ad-review-actions>a small{font-size:11px;line-height:1.6;color:var(--muted,#737373)}
 @media(max-width:560px){.control-ad-review-actions{grid-template-columns:1fr}}
+
+.business-state.state-deleted{background:#f1f1f1;color:#555}
+.business-social-fields{margin:14px 0;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}
+.business-social-fields>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.business-social-fields>summary::-webkit-details-marker{display:none}
+.business-social-fields>p{margin:10px 0;color:#737373;font-size:12px;line-height:1.7}
+.business-social-fields .business-form-row{margin-top:10px}
+.business-social-fields>.field{margin-top:10px}
