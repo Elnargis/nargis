@@ -18,6 +18,7 @@ const photoPipeline=read('n09.js');
 const listingPhoto=read('src/listing-photo-v5.jsx');
 const adminHome=read('src/control-home-workspace.jsx');
 const smartAds=read('src/smart-ads-studio.jsx');
+const growthAdmin=read('src/growth-admin.jsx');
 const businessManifest=JSON.parse(read('business.webmanifest'));
 const backend=read('backend.js');
 const merchantListings=read('n02.js');
@@ -174,4 +175,6 @@ test('admin can reach request moderation and campaign approval/rejection from th
   assert.match(smartAds,/بانتظار قرار الإدارة/);
   assert.match(smartAds,/value="pending"/);
   assert.match(reference,/window\.nargisSmartAdSave=async function/);
+  assert.match(growthAdmin,/خدمة الترويج غير مفعّلة حاليًا/);
+  assert.match(growthAdmin,/open=\{!d\.packages\.some\(p=>p\.enabled\)\}/);
 });
