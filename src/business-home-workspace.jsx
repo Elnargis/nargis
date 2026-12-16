@@ -5,8 +5,8 @@ export function createBusinessHome(shared) {
     if(!active)return null;
     const login=<section className="role-home-message"><b>{feed.state==='unauthorized'?'الحساب غير مخوّل للإدارة':'سجّل الدخول للمتابعة'}</b><p>{feed.state==='unauthorized'?'قدّم طلب صلاحية الإدارة من حسابك؛ يراجع المالك الطلب.':'استخدم حسابك للوصول إلى بياناتك المحفوظة.'}</p><a className="btn" href="#account">{feed.state==='unauthorized'?'طلب صلاحية الإدارة':'تسجيل الدخول'}</a></section>;
     const businesses=feed.businesses||[];
-    const approved=businesses.filter(b=>b.status==='approved').length;
-    const pending=businesses.filter(b=>b.status==='pending').length;
+    const approved=businesses.filter(b=>b.status==='approved'&&!b.deletedAt).length;
+    const pending=businesses.filter(b=>b.status==='pending'&&!b.deletedAt).length;
     return <div className="role-home business-home">
       <header className="merchant-page-heading">
         <div><small className="merchant-eyebrow">مساحة صاحب النشاط</small><h1>لوحة نشاطك</h1><p>إدارة نشاطك ومتابعة أنشطتك وحالتها من مكان واحد.</p></div>
@@ -25,10 +25,10 @@ export function createBusinessHome(shared) {
         <div className="merchant-section-heading"><div><h2>أنشطتك</h2><p>بيانات وحالات الأنشطة المسجلة على حسابك.</p></div></div>
         {businesses.length?<div className="owned-businesses">{feed.businesses.map((b,i)=><article className="owned-business" key={b.id}>
           <ApprovedBusinessPhoto businessId={b.id} index={i} className="owned-business-photo"/>
-          <div className="owned-business-copy"><small>{b.area} · {b.category}</small><b>{b.name}</b><span className={`business-state state-${b.status}`}>{businessState[b.status]||'الحالة قيد التحقق'}{b.paused?' · متوقف مؤقتًا':''}</span></div>
+          <div className="owned-business-copy"><small>{b.area} · {b.category}</small><b>{b.name}</b><span className={`business-state state-${b.deletedAt?'deleted':b.status}`}>{b.deletedAt?'محذوف من دليل السكان':businessState[b.status]||'الحالة قيد التحقق'}{!b.deletedAt&&b.paused?' · متوقف مؤقتًا':''}</span></div>
           <a className="owned-business-action" href={`#manage/${encodeURIComponent(b.id)}`}>إدارة</a>
-          {b.status==='approved'?<a className="owned-business-quality" href={`#rating-feedback/${encodeURIComponent(b.id)}`}>التقييمات والجودة</a>:null}
-          {b.status==='rejected'?<a className="owned-business-edit" href={`#edit/${encodeURIComponent(b.id)}`}>تعديل وإعادة التقديم</a>:null}
+          {b.status==='approved'&&!b.deletedAt?<a className="owned-business-quality" href={`#rating-feedback/${encodeURIComponent(b.id)}`}>التقييمات والجودة</a>:null}
+          {b.status==='rejected'&&!b.deletedAt?<a className="owned-business-edit" href={`#edit/${encodeURIComponent(b.id)}`}>تعديل وإعادة التقديم</a>:null}
         </article>)}</div>:<section className="role-home-message"><b>لسه ما أضفتش نشاطًا</b><p>أضف محلًا أو خدمة أو مشروعًا منزليًا لبدء المراجعة.</p><a className="btn" href="#business/new">إضافة أول نشاط</a></section>}
         <div className="role-home-shortcuts"><a href="#growth"><Icon name="chart-line" size={18}/> روّج لنشاطك</a><a href="#account"><Icon name="user" size={18}/> الحساب والإعدادات</a><a href="#notices"><Icon name="bell" size={18}/> الإشعارات</a></div>
       </>:null}
