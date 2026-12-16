@@ -117,7 +117,10 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS storage;
-          ALTER SCHEMA storage OWNER TO postgres;
+          SET ROLE supabase_storage_admin;
+          GRANT USAGE, CREATE ON SCHEMA storage TO postgres;
+          GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+          RESET ROLE;
           CREATE TABLE IF NOT EXISTS storage.buckets (
             id text PRIMARY KEY,
             name text NOT NULL,
