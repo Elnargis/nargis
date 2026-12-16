@@ -99,7 +99,7 @@ jobs:
       PGHOST: 127.0.0.1
       PGPORT: 5432
       PGDATABASE: postgres
-      PGUSER: postgres
+      PGUSER: supabase_admin
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -117,10 +117,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS storage;
-          SET ROLE supabase_storage_admin;
-          GRANT USAGE, CREATE ON SCHEMA storage TO postgres;
           GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
-          RESET ROLE;
           CREATE TABLE IF NOT EXISTS storage.buckets (
             id text PRIMARY KEY,
             name text NOT NULL,
