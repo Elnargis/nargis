@@ -190,6 +190,14 @@ async function main() {
     assert.ok(await page.locator('.merchant-sidebar').isVisible(), 'authenticated merchant sidebar should be visible');
     assert.equal(await page.locator('a[href^="http"],a[href^="tel:"],a[href^="mailto:"]').count(), 0, 'merchant workflow must not expose outbound links');
 
+    // Dismiss the separate PWA-install prompt so it cannot intercept merchant workflow clicks.
+    const installPrompt = page.locator('dialog.install-offer[open]');
+    if (await installPrompt.count()) {
+      const promptButtons = await installPrompt.locator('button').allTextContents();
+      console.log('PWA install prompt buttons: ' + json(promptButtons));
+      await installPrompt.evaluate(dialog => dialog.close());
+    }
+
     await page.locator('a[href="#business/new"]').first().click();
     await page.locator('input[name="name"]').waitFor({ state: 'visible', timeout: 20000 });
     await page.locator('input[name="name"]').fill('مشروع اختبار جديد');
