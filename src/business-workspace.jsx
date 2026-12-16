@@ -7,7 +7,7 @@ export function BusinessForm({active,ready,routeHash,shared}) {
   const editId=(()=>{try{return routeHash.startsWith('#edit/')?(decodeURIComponent(routeHash.slice(6))||'__invalid__'):'';}catch{return '__invalid__';}})();
   const [state,setState]=useState('loading');
   const [config,setConfig]=useState({categories:[],specialties:[],directorySections:[],modes:{}});
-  const [form,setForm]=useState({name:'',category_id:'shops',subcategory_id:'',area_id:'n1',description:'',public_location:'',hours_text:'',service_mode:'contact',public_phone:'',contact_consent:false,directory_section_ids:['shops']});
+  const [form,setForm]=useState({name:'',category_id:'shops',subcategory_id:'',area_id:'n1',description:'',public_location:'',hours_text:'',service_mode:'contact',public_phone:'',social_links:{facebook:'',instagram:'',tiktok:'',youtube:'',website:''},contact_consent:false,directory_section_ids:['shops']});
   const [notice,setNotice]=useState('');
   const [saving,setSaving]=useState(false);
   const [attempt,setAttempt]=useState(0);
@@ -50,6 +50,12 @@ export function BusinessForm({active,ready,routeHash,shared}) {
       <div className="lock-form-section"><Icon name="phone" size={20}/><h2>التواصل مع الجيران</h2></div>
       <label className="field">رقم التواصل المعلن<input name="public_phone" type="tel" inputMode="numeric" pattern="01[0125][0-9]{8}" maxLength="11" required value={form.public_phone||''} onChange={e=>set('public_phone',e.target.value.replace(/[^0-9]/g,'').slice(0,11))} placeholder="01xxxxxxxxx"/><small>لن يظهر الرقم للجمهور إلا بعد اعتماد النشاط وموافقتك.</small></label>
       <label className="business-consent"><input type="checkbox" checked={form.contact_consent} onChange={e=>set('contact_consent',e.target.checked)} required/><span>أوافق على نشر رقم التواصل للجمهور بعد اعتماد النشاط. لن أضع عنوان منزلي أو بيانات خاصة بالآخرين.</span></label>
+      <details className="ux-fold business-social-fields" open={editId?true:undefined}><summary><span className="lock-form-section"><Icon name="share-2" size={20}/><span>حسابات التواصل الاجتماعي</span></span><small>اختياري</small></summary>
+        <p className="muted">أضف روابط صفحات نشاطك الرسمية. لن تظهر أي خانة تتركها فارغة.</p>
+        <div className="business-form-row"><label className="field">Facebook<input type="url" inputMode="url" maxLength="300" placeholder="https://facebook.com/..." value={form.social_links?.facebook||''} onChange={e=>set('social_links',{...form.social_links,facebook:e.target.value})}/></label><label className="field">Instagram<input type="url" inputMode="url" maxLength="300" placeholder="https://instagram.com/..." value={form.social_links?.instagram||''} onChange={e=>set('social_links',{...form.social_links,instagram:e.target.value})}/></label></div>
+        <div className="business-form-row"><label className="field">TikTok<input type="url" inputMode="url" maxLength="300" placeholder="https://tiktok.com/@..." value={form.social_links?.tiktok||''} onChange={e=>set('social_links',{...form.social_links,tiktok:e.target.value})}/></label><label className="field">YouTube<input type="url" inputMode="url" maxLength="300" placeholder="https://youtube.com/..." value={form.social_links?.youtube||''} onChange={e=>set('social_links',{...form.social_links,youtube:e.target.value})}/></label></div>
+        <label className="field">الموقع الإلكتروني<input type="url" inputMode="url" maxLength="300" placeholder="https://example.com" value={form.social_links?.website||''} onChange={e=>set('social_links',{...form.social_links,website:e.target.value})}/></label>
+      </details>
       <button type="button" className="btn secondary business-prev" onClick={()=>moveStep(1)} disabled={saving}>رجوع للبيانات</button>
       <button className="btn business-submit" type="submit" disabled={saving}>{saving?'جارٍ الإرسال…':editId?'حفظ التعديلات':'إرسال للاعتماد الأول'}</button><p className="business-form-status" role="status" aria-live="polite">{notice}</p>
       </div>
