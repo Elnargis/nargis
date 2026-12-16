@@ -217,6 +217,7 @@ async function main() {
     await page.locator('textarea[name="description"]').fill('وصف تجريبي صالح لاختبار نموذج النشاط.');
     await page.getByRole('button', { name: /التالي: التواصل/ }).click();
     await page.locator('input[name="public_phone"]').fill('01012345678');
+    await page.locator('details.business-social-fields > summary').click();
     await page.locator('input[type="checkbox"]').last().check();
     await page.locator('input[placeholder="https://facebook.com/..."]').fill('https://facebook.com/test-shop');
     await page.locator('input[placeholder="https://instagram.com/..."]').fill('https://instagram.com/test-shop');
