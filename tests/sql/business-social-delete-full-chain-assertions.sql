@@ -60,6 +60,20 @@ BEGIN
     END IF;
   END LOOP;
 
+  IF pg_catalog.to_regclass('public.listing_photos_v5') IS NULL THEN
+    RAISE EXCEPTION 'listing_photos_v5 is missing after the tracked migration chain';
+  END IF;
+  SELECT count(*) INTO policy_count
+  FROM pg_catalog.pg_policies
+  WHERE schemaname='public' AND tablename='listing_photos_v5'
+    AND policyname='nargis_listing_photo_deleted_business_guard_v1'
+    AND permissive='RESTRICTIVE' AND cmd='ALL'
+    AND qual LIKE '%deleted_at%'
+    AND with_check LIKE '%deleted_at%';
+  IF policy_count <> 1 THEN
+    RAISE EXCEPTION 'restrictive deleted-business guard missing from listing_photos_v5';
+  END IF;
+
   SELECT pg_catalog.pg_get_viewdef('nargis_public_lookup.visible_business_ids'::regclass, true)
   INTO view_definition;
   IF position('deleted_at' IN view_definition) = 0 THEN
