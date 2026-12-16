@@ -140,6 +140,80 @@ BEGIN
 END
 $guard$;
 
+-- listing_photos_v5 links to catalog_items/offers rather than directly to
+-- businesses, so it is not covered by the FK-based business_id policy loop.
+-- Keep archived photos visible only to their owner/admin for recovery, while
+-- denying writes by the owner until the parent business is restored.
+DO $photo_guard$
+BEGIN
+  IF pg_catalog.to_regclass('public.listing_photos_v5') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS nargis_listing_photo_deleted_business_guard_v1 ON public.listing_photos_v5';
+    EXECUTE $policy$
+      CREATE POLICY nargis_listing_photo_deleted_business_guard_v1
+      ON public.listing_photos_v5 AS RESTRICTIVE FOR ALL TO anon, authenticated
+      USING (
+        EXISTS (
+          SELECT 1
+          FROM public.catalog_items c
+          JOIN public.businesses b ON b.id = c.business_id
+          WHERE c.id = listing_photos_v5.catalog_id
+            AND (
+              b.deleted_at IS NULL
+              OR b.owner_id = (SELECT auth.uid())
+              OR EXISTS (
+                SELECT 1 FROM public.admin_members a
+                WHERE a.user_id = (SELECT auth.uid())
+              )
+            )
+        )
+        OR EXISTS (
+          SELECT 1
+          FROM public.offers o
+          JOIN public.businesses b ON b.id = o.business_id
+          WHERE o.id = listing_photos_v5.offer_id
+            AND (
+              b.deleted_at IS NULL
+              OR b.owner_id = (SELECT auth.uid())
+              OR EXISTS (
+                SELECT 1 FROM public.admin_members a
+                WHERE a.user_id = (SELECT auth.uid())
+              )
+            )
+        )
+      )
+      WITH CHECK (
+        EXISTS (
+          SELECT 1
+          FROM public.catalog_items c
+          JOIN public.businesses b ON b.id = c.business_id
+          WHERE c.id = listing_photos_v5.catalog_id
+            AND (
+              b.deleted_at IS NULL
+              OR EXISTS (
+                SELECT 1 FROM public.admin_members a
+                WHERE a.user_id = (SELECT auth.uid())
+              )
+            )
+        )
+        OR EXISTS (
+          SELECT 1
+          FROM public.offers o
+          JOIN public.businesses b ON b.id = o.business_id
+          WHERE o.id = listing_photos_v5.offer_id
+            AND (
+              b.deleted_at IS NULL
+              OR EXISTS (
+                SELECT 1 FROM public.admin_members a
+                WHERE a.user_id = (SELECT auth.uid())
+              )
+            )
+        )
+      )
+    $policy$;
+  END IF;
+END
+$photo_guard$;
+
 -- Keep the narrow anonymous lookup view aligned with the new lifecycle state.
 CREATE OR REPLACE VIEW nargis_public_lookup.visible_business_ids
 WITH (security_barrier = true)
