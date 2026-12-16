@@ -157,6 +157,13 @@ async function main() {
         return response(route, [{ ...body, id: CREATED_ITEM_ID, status: 'pending' }]);
       }
       if (path === '/rest/v1/offers' && method === 'GET') return response(route, []);
+      if (path === '/rest/v1/ad_packages_v1' && method === 'GET') return response(route, [
+        { id: 'reach', title: 'انتشار', placements: ['A01'], duration_days: 7, price: 100, enabled: true }
+      ]);
+      if (path === '/rest/v1/ad_requests_v1' && method === 'GET') return response(route, []);
+      if (path === '/rest/v1/ad_requests_v1' && method === 'POST') {
+        return response(route, [{ ...body, id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' }]);
+      }
       if (path.startsWith('/rest/v1/rpc/')) {
         if (path.endsWith('/merchant_metrics')) return response(route, []);
         if (path.endsWith('/merchant_ad_campaigns_v1')) return response(route, []);
@@ -235,6 +242,27 @@ async function main() {
     await page.goto(BASE_URL + '/business.html#growth', { waitUntil: 'domcontentloaded' });
     await page.getByText('روّج لنشاطك').first().waitFor({ state: 'visible', timeout: 20000 });
 
+    await page.getByRole('button', { name: /اطلب إعلان/ }).click();
+    await page.locator('select[aria-label="النشاط المعلن"]').waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByRole('button', { name: /التالي: اختار الباقة/ }).click();
+    await page.locator('input[name="package"][value="reach"]').check();
+    await page.getByRole('button', { name: /التالي: جهّز الإعلان/ }).click();
+    await page.locator('input[accept="image/*,video/mp4"]').setInputFiles({
+      name: 'synthetic-ad.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/W3sAAAAASUVORK5CYII=', 'base64')
+    });
+    await page.locator('input[maxlength="80"]').last().fill('إعلان اختبار WebP');
+    await page.getByRole('button', { name: 'إرسال طلب الإعلان' }).click();
+    await page.waitForFunction(() => document.querySelector('.growth-page')?.innerText.includes('تم إرسال طلبك للإدارة'), null, { timeout: 20000 });
+
+    const adRequestWrite = interceptedWrites.find(item => item.path === '/rest/v1/ad_requests_v1' && item.method === 'POST');
+    assert.ok(adRequestWrite, 'merchant ad request should reach the mocked API boundary');
+    assert.equal(adRequestWrite.body.title, 'إعلان اختبار WebP');
+    assert.equal(adRequestWrite.body.creative_type, 'image/webp');
+    assert.ok(adRequestWrite.body.creative_b64.length < 128000, 'compressed ad creative should be below 128 KB');
+    assert.ok(adRequestWrite.body.creative_b64.startsWith('UklGR'), 'stored creative should have a WebP RIFF signature');
+
     const responsiveWidths = [360, 390, 430, 768, 1366, 1920];
     for (const width of responsiveWidths) {
       await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
@@ -254,6 +282,7 @@ async function main() {
       createBusiness: 'PASS (synthetic intercepted response)',
       createCatalogItem: 'PASS (synthetic intercepted response)',
       growthRoute: 'PASS',
+      createAdRequest: 'PASS (synthetic intercepted request; WebP <=128KB)',
       mobile390NoOverflow: true,
       supabaseRequestsIntercepted: supabaseRequests.length,
       syntheticWritesIntercepted: interceptedWrites.length,
