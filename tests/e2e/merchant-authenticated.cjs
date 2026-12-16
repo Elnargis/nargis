@@ -186,7 +186,7 @@ async function main() {
     await page.locator('textarea[name="description"]').fill('وصف تجريبي صالح لاختبار نموذج النشاط.');
     await page.getByRole('button', { name: /التالي: التواصل/ }).click();
     await page.locator('input[name="public_phone"]').fill('01012345678');
-    await page.locator('input[type="checkbox"]').check();
+    await page.locator('input[type="checkbox"]').last().check();
     await page.getByRole('button', { name: /إرسال للاعتماد الأول/ }).click();
     await page.waitForFunction(() => location.hash === '#mine', { timeout: 20000 });
 
@@ -198,12 +198,11 @@ async function main() {
     assert.equal(businessWrite.body.contact_consent, true);
 
     await page.goto(BASE_URL + '/business.html#item/catalog_items/' + BUSINESS_ID, { waitUntil: 'domcontentloaded' });
-    await page.locator('input').filter({ has: page.locator(':scope') }).first().waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
     await page.getByText('نوع العنصر').waitFor({ state: 'visible', timeout: 20000 });
-    const itemName = page.locator('input').filter({ hasNot: page.locator('[type="file"]') }).first();
-    await page.locator('input').nth(0).fill('منتج اختبار');
-    await page.locator('textarea').first().fill('وصف المنتج التجريبي.');
-    const numeric = page.locator('input[type="number"]').first();
+    const itemForm = page.locator('form.business-form-card');
+    await itemForm.locator('input').first().fill('منتج اختبار');
+    await itemForm.locator('textarea').first().fill('وصف المنتج التجريبي.');
+    const numeric = itemForm.locator('input[type="number"]').first();
     await numeric.fill('125');
     await page.getByRole('button', { name: 'نشر الآن' }).click();
     await page.waitForFunction(() => location.hash.startsWith('#manage/'), { timeout: 20000 });
@@ -217,14 +216,14 @@ async function main() {
     await page.goto(BASE_URL + '/business.html#growth', { waitUntil: 'domcontentloaded' });
     await page.getByText('روّج لنشاطك').first().waitFor({ state: 'visible', timeout: 20000 });
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(BASE_URL + '/business.html#mine', { waitUntil: 'domcontentloaded' });
-    await page.getByText('إجمالي الأنشطة').waitFor({ state: 'visible', timeout: 20000 });
-    const dimensions = await page.evaluate(() => ({
-      viewport: window.innerWidth,
-      document: document.documentElement.scrollWidth
-    }));
-    assert.ok(dimensions.document <= dimensions.viewport, 'mobile merchant page must not overflow horizontally: ' + JSON.stringify(dimensions));
+    const responsiveWidths = [360, 390, 430, 768, 1366, 1920];
+    for (const width of responsiveWidths) {
+      await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+      await page.goto(BASE_URL + '/business.html#mine', { waitUntil: 'domcontentloaded' });
+      await page.getByText('إجمالي الأنشطة').waitFor({ state: 'visible', timeout: 20000 });
+      const dimensions = await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth }));
+      assert.ok(dimensions.document <= dimensions.viewport, 'merchant page overflow at ' + width + 'px: ' + JSON.stringify(dimensions));
+    }
 
     assert.ok(supabaseRequests.length > 0, 'expected intercepted Supabase requests');
     assert.ok(supabaseRequests.every(item => item.path), 'all Supabase requests must be recorded');
