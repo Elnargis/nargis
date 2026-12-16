@@ -12,6 +12,8 @@ const ratings=read('src/rating-feedback.jsx');
 const home=read('src/business-home-workspace.jsx');
 const styles=read('src/merchant-redesign.css');
 const businessHtml=read('business.html');
+const reference=read('reference-ui.js');
+const residentStyles=read('style.css');
 const businessManifest=JSON.parse(read('business.webmanifest'));
 const backend=read('backend.js');
 const merchantListings=read('n02.js');
@@ -128,4 +130,12 @@ test('React merchant workflow destinations stay inside the application',()=>{
     assert.doesNotMatch(source,/window\.open\(/);
   }
   for(const destination of ['#mine','#growth','#business/new','#manage/','#item/','#rating-feedback/','#account'])assert.ok([routes,business,growth,ratings,home].some(source=>source.includes(destination)),destination);
+});
+
+
+test('merchant business names are capped at 40 characters and never clipped in resident cards',()=>{
+  assert.match(business,/name="name" required minLength="2" maxLength="40"/);
+  assert.match(reference,/draft\.name\.slice\(0,40\)/);
+  assert.match(reference,/payload\.name\.length>40/);
+  assert.match(residentStyles,/\.business h2\{display:block;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere/);
 });
