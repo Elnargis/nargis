@@ -314,6 +314,8 @@ async function main() {
       result: 'PASS',
       authenticatedShell: true,
       createBusiness: 'PASS (synthetic intercepted response)',
+      saveSocialLinks: 'PASS (five validated HTTPS URLs)',
+      softDeleteAndRestore: 'PASS (synthetic owner RPC responses)',
       createCatalogItem: 'PASS (synthetic intercepted response)',
       growthRoute: 'PASS',
       createAdRequest: 'PASS (synthetic intercepted request; WebP <=128KB)',
