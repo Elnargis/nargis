@@ -32,6 +32,16 @@ async function inspectRole(browser, role, path) {
   const requested = [];
   page.on('request', request => requested.push(new URL(request.url()).pathname));
   await page.addInitScript(() => {
+    // Merchant route profiling is an authenticated-user scenario. Supply a local-only
+    // synthetic session so the shell does not correctly redirect this test to #account.
+    if (location.pathname === '/business.html') {
+      localStorage.setItem('nargis-session-v2', JSON.stringify({
+        access_token: 'synthetic-role-performance-access',
+        refresh_token: 'synthetic-role-performance-refresh',
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: '00000000-0000-4000-8000-000000000093' }
+      }));
+    }
     // Intercept the real role-feed function at assignment time. This keeps the
     // React rendering measurement deterministic without contacting any backend.
     let feed;
