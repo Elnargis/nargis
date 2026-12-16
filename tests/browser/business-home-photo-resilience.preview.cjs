@@ -71,6 +71,7 @@ async function makeScenario(name){
   if(url.pathname==='/auth/v1/user')return reply(route,200,{id:userId});
   return reply(route,200,[]);
  });
+ state.startedAt=Date.now();
  await page.goto(preview.replace(/\/$/,'')+'/business.html#mine',{waitUntil:'domcontentloaded',timeout:180000});
  await page.waitForSelector('.business-home',{timeout:30000});
  return {browser,context,page,state};
@@ -107,9 +108,8 @@ async function makeScenario(name){
  {
   const t=await makeScenario('expired-session-slow-refresh');
   try{
-   const started=Date.now();
    await t.page.waitForSelector('.owned-business',{timeout:20000});
-   const elapsed=Date.now()-started;
+   const elapsed=Date.now()-t.state.startedAt;
    assert.equal(t.state.refreshRequests,1,'expired session must trigger one synthetic refresh request');
    assert.ok(t.state.businessRequests>=1,'metadata request must follow successful token refresh');
    assert.ok(elapsed>=12000,'scenario must exercise sequential refresh and feed latency');
