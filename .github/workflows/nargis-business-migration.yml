@@ -111,7 +111,7 @@ jobs:
           sudo apt-get install -y postgresql-client
       - name: Verify isolated Supabase PostgreSQL 17
         run: |
-          psql -v ON_ERROR_STOP=1 -Atc "SELECT version();" | grep -q 'PostgreSQL 17\\.'
+          psql -v ON_ERROR_STOP=1 -Atc "SELECT version();" | grep -q 'PostgreSQL 17\.'
           psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_available_extensions WHERE name IN ('pgcrypto','postgis','pg_stat_statements');" | grep -qx '3'
       - name: Apply every tracked NARGIS migration in timestamp order
         run: |
