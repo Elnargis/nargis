@@ -174,7 +174,7 @@ async function main() {
     await page.locator('#auth-form input[name="password"]').fill('SyntheticPassword123!');
     await page.locator('#auth-form button[type="submit"]').click();
     try {
-      await page.waitForFunction(() => location.hash === '#mine', { timeout: 12000 });
+      await page.waitForFunction(() => location.hash === '#mine', null, { timeout: 12000 });
     } catch {
       const diagnostic = await page.evaluate(() => ({
         hash: location.hash,
@@ -199,7 +199,7 @@ async function main() {
     await page.locator('input[name="public_phone"]').fill('01012345678');
     await page.locator('input[type="checkbox"]').last().check();
     await page.getByRole('button', { name: /إرسال للاعتماد الأول/ }).click();
-    await page.waitForFunction(() => location.hash === '#mine', { timeout: 20000 });
+    await page.waitForFunction(() => location.hash === '#mine', null, { timeout: 20000 });
 
     const businessWrite = interceptedWrites.find(item => item.path === '/rest/v1/businesses' && item.method === 'POST');
     assert.ok(businessWrite, 'new business submission should reach the mocked API boundary');
@@ -216,7 +216,7 @@ async function main() {
     const numeric = itemForm.locator('input[type="number"]').first();
     await numeric.fill('125');
     await page.getByRole('button', { name: 'نشر الآن' }).click();
-    await page.waitForFunction(() => location.hash.startsWith('#manage/'), { timeout: 20000 });
+    await page.waitForFunction(() => location.hash.startsWith('#manage/'), null, { timeout: 20000 });
 
     const itemWrite = interceptedWrites.find(item => item.path === '/rest/v1/catalog_items' && item.method === 'POST');
     assert.ok(itemWrite, 'catalog item submission should reach the mocked API boundary');
