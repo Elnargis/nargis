@@ -423,7 +423,14 @@ window.nargisSmartAdList=async function(placements){
   const creatives=await api.rest('ad_creatives_v1',{select:'campaign_id',campaign_id:'in.('+chunk.join(',')+')',limit:String(chunk.length)});
   for(const row of Array.isArray(creatives)?creatives:[])if(validId(row.campaign_id))creativeIds.add(row.campaign_id);
  }
- const eligible=batch.filter(row=>creativeIds.has(row.id));
+ const businessIds=[...new Set(batch.map(row=>row.business_id).filter(validId))],activeBusinessIds=new Set();
+ try{
+  for(let start=0;start<businessIds.length;start+=100){
+   const chunk=businessIds.slice(start,start+100),active=await api.rest('businesses',{select:'id',id:'in.('+chunk.join(',')+')',status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:String(chunk.length)});
+   for(const row of Array.isArray(active)?active:[])if(validId(row.id))activeBusinessIds.add(row.id);
+  }
+ }catch{return [];}
+ const eligible=batch.filter(row=>creativeIds.has(row.id)&&activeBusinessIds.has(row.business_id));
  if(!eligible.length)return [];
  const loads=new Map();
  try{
