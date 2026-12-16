@@ -197,29 +197,35 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
-DECLARE
-  linked_business_id uuid;
 BEGIN
-  linked_business_id := NEW.business_id;
-
-  IF linked_business_id IS NULL THEN
-    IF NEW.target_kind = 'business' THEN
-      linked_business_id := NEW.target_value::uuid;
-    ELSIF NEW.target_kind = 'product' THEN
-      SELECT i.business_id INTO linked_business_id
-      FROM public.catalog_items i
-      WHERE i.id = NEW.target_value::uuid;
-    ELSIF NEW.target_kind = 'offer' THEN
-      SELECT o.business_id INTO linked_business_id
-      FROM public.offers o
-      WHERE o.id = NEW.target_value::uuid;
-    END IF;
-  END IF;
-
-  IF linked_business_id IS NOT NULL
+  IF NEW.business_id IS NOT NULL
      AND EXISTS (
        SELECT 1 FROM public.businesses b
-       WHERE b.id = linked_business_id AND b.deleted_at IS NOT NULL
+       WHERE b.id = NEW.business_id AND b.deleted_at IS NOT NULL
+     ) THEN
+    NEW.enabled := false;
+  END IF;
+
+  IF NEW.target_kind = 'business'
+     AND EXISTS (
+       SELECT 1 FROM public.businesses b
+       WHERE b.id = NEW.target_value::uuid AND b.deleted_at IS NOT NULL
+     ) THEN
+    NEW.enabled := false;
+  ELSIF NEW.target_kind = 'product'
+     AND EXISTS (
+       SELECT 1
+       FROM public.catalog_items i
+       JOIN public.businesses b ON b.id = i.business_id
+       WHERE i.id = NEW.target_value::uuid AND b.deleted_at IS NOT NULL
+     ) THEN
+    NEW.enabled := false;
+  ELSIF NEW.target_kind = 'offer'
+     AND EXISTS (
+       SELECT 1
+       FROM public.offers o
+       JOIN public.businesses b ON b.id = o.business_id
+       WHERE o.id = NEW.target_value::uuid AND b.deleted_at IS NOT NULL
      ) THEN
     NEW.enabled := false;
   END IF;
