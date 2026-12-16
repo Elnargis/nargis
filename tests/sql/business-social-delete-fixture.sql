@@ -194,7 +194,7 @@ CREATE TABLE public.listing_photos_v5 (
   id uuid PRIMARY KEY,
   catalog_id uuid UNIQUE REFERENCES public.catalog_items(id) ON DELETE CASCADE,
   offer_id uuid UNIQUE REFERENCES public.offers(id) ON DELETE CASCADE,
-  image_b64 text NOT NULL,
+  image_b64 text NOT NULL CHECK (length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and (image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2}$' or image_b64 ~ '^UklGR[A-Za-z0-9+/]*={0,2}$')),
   status text NOT NULL DEFAULT 'approved',
   review_reason text,
   review_revision bigint NOT NULL DEFAULT 1,
@@ -202,12 +202,31 @@ CREATE TABLE public.listing_photos_v5 (
 );
 INSERT INTO public.listing_photos_v5(id,catalog_id,image_b64)
 VALUES
-  ('aaaaaaaa-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','test-photo-deleted-business'),
-  ('bbbbbbbb-2222-4222-8222-222222222222','44444444-4444-4444-8444-444444444444','test-photo-active-business');
+  ('aaaaaaaa-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','/9j/AAAAAAAAAAAA'),
+  ('bbbbbbbb-2222-4222-8222-222222222222','44444444-4444-4444-8444-444444444444','UklGRBBBBBBBBBBB');
 INSERT INTO public.listing_photos_v5(id,offer_id,image_b64)
 VALUES
-  ('cccccccc-3333-4333-8333-333333333333','88888888-8888-4888-8888-888888888888','test-offer-photo-deleted-business'),
-  ('dddddddd-4444-4444-8444-444444444444','99999999-9999-4999-8999-999999999999','test-offer-photo-active-business');
+  ('cccccccc-3333-4333-8333-333333333333','88888888-8888-4888-8888-888888888888','UklGRCCCCCCCCCCC'),
+  ('dddddddd-4444-4444-8444-444444444444','99999999-9999-4999-8999-999999999999','/9j/DDDDDDDDDDDD');
+
+INSERT INTO public.catalog_items(id,business_id,status,available)
+VALUES ('eeeeeeee-5555-4555-8555-555555555555','22222222-2222-4222-8222-222222222222','approved',true);
+
+DO $photo_format$
+BEGIN
+  IF (SELECT count(*) FROM public.listing_photos_v5 WHERE image_b64 LIKE '/9j/%') <> 2
+     OR (SELECT count(*) FROM public.listing_photos_v5 WHERE image_b64 LIKE 'UklGR%') <> 2 THEN
+    RAISE EXCEPTION 'listing photo fixture did not accept both JPEG and WebP formats';
+  END IF;
+  BEGIN
+    INSERT INTO public.listing_photos_v5(id,catalog_id,image_b64)
+    VALUES ('eeeeeeee-5555-4555-8555-555555555556','eeeeeeee-5555-4555-8555-555555555555','not-an-image-payload');
+    RAISE EXCEPTION 'invalid listing photo format unexpectedly accepted';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+END
+$photo_format$;
 
 ALTER TABLE public.listing_photos_v5 ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.listing_photos_v5 TO anon,authenticated;
