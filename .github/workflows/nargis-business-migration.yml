@@ -99,7 +99,7 @@ jobs:
       PGHOST: 127.0.0.1
       PGPORT: 5432
       PGDATABASE: postgres
-      PGUSER: supabase_admin
+      PGUSER: postgres
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -115,7 +115,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_available_extensions WHERE name IN ('pgcrypto','postgis','pg_stat_statements');" | grep -qx '3'
       - name: Initialize the isolated Supabase Storage metadata schema
         run: |
-          psql -v ON_ERROR_STOP=1 <<'SQL'
+          container="$(docker ps --filter ancestor=supabase/postgres:17.6.1.136 --format '{{.ID}}' | head -n 1)"
+          test -n "$container"
+          docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS storage;
           GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
           CREATE TABLE IF NOT EXISTS storage.buckets (
@@ -154,11 +156,16 @@ jobs:
           set -euo pipefail
           mapfile -t migrations < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | sort)
           test "${#migrations[@]}" -ge 77
+          container="$(docker ps --filter ancestor=supabase/postgres:17.6.1.136 --format '{{.ID}}' | head -n 1)"
+          test -n "$container"
           echo "Applying ${#migrations[@]} tracked migration files to isolated Supabase PostgreSQL 17."
           for migration in "${migrations[@]}"; do
             echo "::group::$(basename "$migration")"
-            psql -v ON_ERROR_STOP=1 -f "$migration"
+            docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < "$migration"
             echo "::endgroup::"
           done
       - name: Assert merchant lifecycle guards on the full tracked schema
-        run: psql -v ON_ERROR_STOP=1 -f tests/sql/business-social-delete-full-chain-assertions.sql
+        run: |
+          container="$(docker ps --filter ancestor=supabase/postgres:17.6.1.136 --format '{{.ID}}' | head -n 1)"
+          test -n "$container"
+          docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < tests/sql/business-social-delete-full-chain-assertions.sql
