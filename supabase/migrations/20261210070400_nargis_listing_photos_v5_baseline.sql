@@ -1,10 +1,10 @@
 -- Recovered V5 listing-photo baseline; promoted because later tracked migrations depend on its table and policy names.
--- Preserve the accepted one-photo-per-product-or-offer contract and JPEG compatibility.
+-- Preserve the accepted one-photo-per-product-or-offer contract, including legacy JPEG and new WebP.
 create table if not exists public.listing_photos_v5 (
  id uuid primary key default gen_random_uuid(),
  catalog_id uuid unique references public.catalog_items(id) on delete cascade,
  offer_id uuid unique references public.offers(id) on delete cascade,
- image_b64 text not null check(length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and (image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2}
+ image_b64 text not null check(length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and (image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2}$' or image_b64 ~ '^UklGR[A-Za-z0-9+/]*={0,2}$')),
  check(num_nonnulls(catalog_id,offer_id)=1),
  status text not null default 'approved' check(status in ('approved','suspended')),
  review_reason text check(char_length(review_reason)<=500),
@@ -13,7 +13,7 @@ create table if not exists public.listing_photos_v5 (
 alter table public.listing_photos_v5
   drop constraint if exists listing_photos_v5_image_b64_check;
 alter table public.listing_photos_v5
-  add constraint listing_photos_v5_image_b64_check check (length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and (image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2}
+  add constraint listing_photos_v5_image_b64_check check (length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and (image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2}$' or image_b64 ~ '^UklGR[A-Za-z0-9+/]*={0,2}$'));
 revoke all on public.listing_photos_v5 from public,anon,authenticated;
 grant select on public.listing_photos_v5 to anon,authenticated;
 grant insert(catalog_id,offer_id,image_b64),update(image_b64,status,review_reason) on public.listing_photos_v5 to authenticated;
