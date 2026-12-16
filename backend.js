@@ -39,8 +39,8 @@ function nargisValidatePublicWrite(table,body){
 function nargisRequestCacheKey(identity,path,mode='auth'){return String(identity||'anon')+'|'+String(mode||'auth')+'|'+String(path);}
 function nargisRequestInflightKey(identity,method,path,mode='auth'){return String(identity||'anon')+'|'+String(method||'GET')+'|'+String(mode||'auth')+'|'+String(path);}
 function nargisRpcInflightKey(identity,name,body){return nargisRequestInflightKey(identity,'POST','/rest/v1/rpc/'+String(name)+'|'+JSON.stringify(body??{}));}
-function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','admin_queue_counts','v5_admin_access_status','my_account_control','ad_delivery_load_v2','notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','ad_admin_campaigns_read_v1'].includes(name);}
-function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status'].includes(name))return 30000;if(name==='admin_queue_counts')return 30000;if(['ad_admin_summary_v1','ad_admin_campaigns_read_v1','notice_permissions_read_v2','broadcast_stats_v2'].includes(name))return 15000;return 0;}
+function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','business_rating_public_comments','admin_queue_counts','v5_admin_access_status','my_account_control','ad_delivery_load_v2','notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','ad_admin_campaigns_read_v1'].includes(name);}
+function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status'].includes(name))return 30000;if(name==='admin_queue_counts')return 30000;if(name==='business_rating_public_comments')return 30000;if(['ad_admin_summary_v1','ad_admin_campaigns_read_v1','notice_permissions_read_v2','broadcast_stats_v2'].includes(name))return 15000;return 0;}
 function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false}={}){
  const safe=method==='GET'||(method==='POST'&&idempotent===true&&String(path).startsWith('/rest/v1/rpc/'));
  return safe&&attempt===0&&(network||[500,502,503,504].includes(status));
@@ -102,6 +102,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   if(resource==='smart_broadcasts_v1')return 15000;
   if(resource.startsWith('admin_')||resource.includes('moderation')||resource==='smart_notice_inbox_v1'||resource==='favorites'||resource==='profiles')return 0;
   if(resource==='app_sections')return 60000;
+  if(resource==='entity_photos'&&params.get('status')==='eq.approved'&&params.get('select')==='business_id,image_b64')return 300000;
   if(['categories','areas','business_subcategories'].includes(resource))return 600000;
   if(resource==='home_ad_slots'&&params.get('limit')==='3'&&params.get('enabled')==='eq.true')return 60000;
   if(resource==='businesses'&&params.get('limit')==='6')return 60000;
@@ -279,6 +280,8 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
 
 if(typeof window!=='undefined'){
  window.nargisIdentityKey=()=>api.identityKey();
+ // Auth-only session check; an expired token may use the existing Auth refresh flow.
+ window.nargisMerchantSessionCheck=async()=>Boolean(await api.sessionUser({timeoutMs:10000,diagnosticScope:'merchant-shell-auth'}));
  window.nargisRequestDiagnostics=()=>[...(window.__NARGIS_REQUEST_DIAGNOSTICS__||[])];
  const validRatingId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
  const ratingSummaryCache=new Map(),ratingSummaryInflight=new Map(),ratingSummaryTtlMs=60000;let ratingSummaryEpoch=0;
@@ -290,7 +293,7 @@ if(typeof window!=='undefined'){
   if(ratingSummaryInflight.has(key))return ratingSummaryInflight.get(key);
   const epoch=ratingSummaryEpoch;
   const task=(async()=>{
-   const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:2500,noRetry:true});
+   const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:4500});
    const value=Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
    if(epoch===ratingSummaryEpoch){ratingSummaryCache.set(key,{at:Date.now(),value});while(ratingSummaryCache.size>30)ratingSummaryCache.delete(ratingSummaryCache.keys().next().value);}
    return value;
@@ -331,7 +334,7 @@ if(typeof window!=='undefined'){
  };
  window.nargisPublicRatingComments=async businessId=>{
   if(!validRatingId(businessId))throw Error('نشاط غير صالح');
-  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20});
+  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20},{timeoutMs:4500});
   return Array.isArray(rows)?rows:[];
  };
 }

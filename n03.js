@@ -54,7 +54,7 @@ const priceText=n=>n==null?'السعر عند التواصل':new Intl.NumberFor
 const kinds={product:'منتج',menu:'منيو',service:'خدمة'};
 function queryParams(type,{q='',area='all',cat='',offset=0,kind='',maxPrice=''}={}){
  const biz=type==='businesses',offer=type==='offers',p={select:biz?businessFields:(offer?offerFields:catalogFields)+','+embedded,status:'eq.approved',order:'created_at.desc,id.asc',limit:String(PAGE_SIZE),offset:String(Math.max(0,offset))};
- const prefix=biz?'':'businesses.';if(!biz)p['businesses.status']='eq.approved';p[prefix+'paused']='eq.false';if(area!=='all')p[prefix+'area_id']='eq.'+area;if(cat)p[prefix+'category_id']='eq.'+cat;
+ const prefix=biz?'':'businesses.';if(!biz)p['businesses.status']='eq.approved';p[prefix+'paused']='eq.false';p[prefix+'deleted_at']='is.null';if(area!=='all')p[prefix+'area_id']='eq.'+area;if(cat)p[prefix+'category_id']='eq.'+cat;
  if(!biz&&!offer){p.available='eq.true';if(kind)p.kind='eq.'+kind;}if(offer){const now=new Date().toISOString();p.starts_at='lte.'+now;p.ends_at='gt.'+now;}
  if(!biz&&maxPrice!==''&&Number.isFinite(Number(maxPrice))&&Number(maxPrice)>=0)p.price='lte.'+Number(maxPrice);
  const term=cleanSearch(q);if(term)Object.assign(p,smartSearchV51(q,[offer?'title':'name','description']));return p;

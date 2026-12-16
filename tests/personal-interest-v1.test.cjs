@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const n03=fs.readFileSync('n03.js','utf8'),notices=fs.readFileSync('notices-v52.js','utf8');
 const migration=fs.readFileSync('supabase/migrations/20261212193000_nargis_personal_interest_notifications_v1.sql','utf8');
+const sessionGuardMigration=fs.readFileSync('supabase/migrations/20261213153654_nargis_personal_interest_notifications_session_guard_v1.sql','utf8');
 
 test('search-interest taxonomy recognizes specific Arabic intent and ignores broad queries',()=>{
  const start=n03.indexOf('const personalInterestAliasesV1='),end=n03.indexOf('// Bounded Arabic spelling alternatives',start);
@@ -63,6 +64,15 @@ test('business and control roles never read resident personal-interest notificat
  assert.equal(f.calls.some(x=>x.table==='personal_interest_notifications_v1'),false);
  const c=fixture('control');await c.window.nargisRelevantV52({id:'10000000-0000-4000-8000-000000000001'});
  assert.equal(c.calls.length,0);
+});
+
+
+test('personal-interest notification reads and writes require an active authenticated session',()=>{
+ assert.match(sessionGuardMigration,/CREATE POLICY nargis_active_session_guard[\s\S]*AS RESTRICTIVE[\s\S]*FOR ALL[\s\S]*TO authenticated/);
+ assert.match(sessionGuardMigration,/USING[\s\S]*nargis_private\.is_account_access_allowed/);
+ assert.match(sessionGuardMigration,/WITH CHECK[\s\S]*nargis_private\.is_account_access_allowed/);
+ assert.match(sessionGuardMigration,/personal_interest_notifications_v1/);
+ assert.match(sessionGuardMigration,/permissive = 'RESTRICTIVE'/);
 });
 
 test('migration keeps personal signals private, deduplicated, bounded and separate from marketing/push',()=>{

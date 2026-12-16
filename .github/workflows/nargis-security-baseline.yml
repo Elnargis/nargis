@@ -1,0 +1,45 @@
+name: NARGIS Security Baseline
+
+on:
+  pull_request:
+    branches:
+      - work/nargis-performance-repair-v1
+  push:
+    branches:
+      - security/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nargis-security-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Audit dependency vulnerabilities
+        run: npm audit --audit-level=high
+      - name: Run application and security regression tests
+        run: npm test
+      - name: Build isolated staging artifact
+        env:
+          NARGIS_PHONE_STAGING: '1'
+          NARGIS_PHONE_STAGING_URL: https://abcdefghijklmnopqrst.supabase.co
+          NARGIS_PHONE_STAGING_KEY: sb_publishable_test_dummy_key_000000000000
+        run: npm run build
+      - name: Verify deploy artifact security headers
+        run: |
+          test -f dist/_headers
+          grep -q 'Strict-Transport-Security: max-age=31536000' dist/_headers
+          grep -q 'Content-Security-Policy:' dist/_headers

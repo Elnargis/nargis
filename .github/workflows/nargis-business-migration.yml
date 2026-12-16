@@ -1,0 +1,224 @@
+name: NARGIS business schema migration — isolated PostgreSQL 17
+on:
+  push:
+    branches: [work/nargis-merchant-operations-v1]
+    paths:
+      - 'supabase/migrations/**'
+      - 'tests/sql/**'
+      - 'tests/merchant-redesign-contract.test.cjs'
+      - '.github/workflows/nargis-business-migration.yml'
+  pull_request:
+    branches: [work/nargis-performance-repair-v1]
+    paths:
+      - 'supabase/migrations/**'
+      - 'tests/sql/**'
+      - '.github/workflows/nargis-business-migration.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres-17:
+    if: github.repository == 'abdelrahmanalaaegy/nargis'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: supabase/postgres:17.6.1.136
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Verify isolated Supabase PostgreSQL 17 and extensions
+        run: |
+          psql -v ON_ERROR_STOP=1 -Atc "SELECT version();" | tee /tmp/postgres-version.txt
+          grep -q 'PostgreSQL 17\.' /tmp/postgres-version.txt
+          psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_available_extensions WHERE name IN ('pgcrypto','postgis','pg_stat_statements');" | grep -qx '3'
+      - name: Generate migration skeleton with the pinned Supabase CLI
+        run: |
+          mkdir -p "$RUNNER_TEMP/nargis-migration-cli"
+          cd "$RUNNER_TEMP/nargis-migration-cli"
+          npx --yes supabase@3.5.0 init
+          npx --yes supabase@3.5.0 migration new nargis_business_social_links_soft_delete
+          generated="$(find supabase/migrations -maxdepth 1 -type f -name '*_nargis_business_social_links_soft_delete.sql' -print -quit)"
+          test -n "$generated"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261216091100_nargis_business_social_links_soft_delete.sql" "$generated"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql" "$RUNNER_TEMP/nargis-migration-cli/supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql"
+          test -s "$generated"
+          test -s "$RUNNER_TEMP/nargis-migration-cli/supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql"
+          echo "CLI generated migration path: $generated"
+      - name: Build an isolated schema fixture matching current business RLS
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/business-social-delete-fixture.sql
+      - name: Apply both migrations twice (idempotency)
+        run: |
+          generated="$(find "$RUNNER_TEMP/nargis-migration-cli/supabase/migrations" -maxdepth 1 -type f -name '*_nargis_business_social_links_soft_delete.sql' -print -quit)"
+          hardening="$RUNNER_TEMP/nargis-migration-cli/supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql"
+          psql -v ON_ERROR_STOP=1 -f "$generated"
+          psql -v ON_ERROR_STOP=1 -f "$hardening"
+          psql -v ON_ERROR_STOP=1 -f "$generated"
+          psql -v ON_ERROR_STOP=1 -f "$hardening"
+      - name: Verify grants, RLS visibility, archived-write denial, campaign shutdown, and restore
+        run: psql -v ON_ERROR_STOP=1 -f tests/sql/business-social-delete-assertions.sql
+
+  tracked-migration-chain:
+    if: github.repository == 'abdelrahmanalaaegy/nargis'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: supabase/postgres:17.6.1.136
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Verify isolated Supabase PostgreSQL 17
+        run: |
+          psql -v ON_ERROR_STOP=1 -Atc "SELECT version();" | grep -q 'PostgreSQL 17\.'
+          psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_available_extensions WHERE name IN ('pgcrypto','postgis','pg_stat_statements');" | grep -qx '3'
+      - name: Initialize the isolated Supabase Storage metadata schema
+        run: |
+          container="$(docker ps --filter ancestor=supabase/postgres:17.6.1.136 --format '{{.ID}}' | head -n 1)"
+          test -n "$container"
+          docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS storage;
+          GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+          CREATE TABLE IF NOT EXISTS storage.buckets (
+            id text PRIMARY KEY,
+            name text NOT NULL,
+            owner uuid,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now(),
+            public boolean NOT NULL DEFAULT false,
+            file_size_limit bigint,
+            allowed_mime_types text[],
+            owner_id text
+          );
+          CREATE TABLE IF NOT EXISTS storage.objects (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            bucket_id text REFERENCES storage.buckets(id),
+            name text NOT NULL,
+            owner uuid,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now(),
+            last_accessed_at timestamptz,
+            metadata jsonb,
+            path_tokens text[],
+            version text,
+            owner_id text,
+            user_metadata jsonb,
+            UNIQUE(bucket_id,name)
+          );
+          ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+          GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+          GRANT SELECT ON storage.buckets TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated, service_role;
+          SQL
+      - name: Initialize isolated Supabase Auth identity metadata
+        run: |
+          container="$(docker ps --filter ancestor=supabase/postgres:17.6.1.136 --format '{{.ID}}' | head -n 1)"
+          test -n "$container"
+          docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE TABLE IF NOT EXISTS auth.users (
+            id uuid PRIMARY KEY,
+            email text,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          ALTER TABLE auth.users
+            ADD COLUMN IF NOT EXISTS email text,
+            ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz,
+            ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+            ADD COLUMN IF NOT EXISTS phone text,
+            ADD COLUMN IF NOT EXISTS phone_confirmed_at timestamptz,
+            ADD COLUMN IF NOT EXISTS phone_change text,
+            ADD COLUMN IF NOT EXISTS email_change text;
+          CREATE TABLE IF NOT EXISTS auth.identities (
+            user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+            provider text NOT NULL
+          );
+          ALTER TABLE auth.identities
+            ADD COLUMN IF NOT EXISTS user_id uuid,
+            ADD COLUMN IF NOT EXISTS provider text;
+          ALTER TABLE auth.users
+            ADD COLUMN IF NOT EXISTS banned_until timestamptz;
+          CREATE TABLE IF NOT EXISTS auth.sessions (
+            id uuid PRIMARY KEY,
+            user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+            not_after timestamptz
+          );
+          ALTER TABLE auth.sessions
+            ADD COLUMN IF NOT EXISTS user_id uuid,
+            ADD COLUMN IF NOT EXISTS not_after timestamptz;
+          CREATE OR REPLACE FUNCTION auth.jwt()
+          RETURNS jsonb
+          LANGUAGE sql
+          STABLE
+          AS $$
+            SELECT COALESCE(NULLIF(current_setting('request.jwt.claims', true), ''), '{}')::jsonb;
+          $$;
+          GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
+          SQL
+      - name: Apply every tracked NARGIS migration in timestamp order
+        run: |
+          set -euo pipefail
+          mapfile -t migrations < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | sort)
+          test "${#migrations[@]}" -ge 77
+          container="$(docker ps --filter ancestor=supabase/postgres:17.6.1.136 --format '{{.ID}}' | head -n 1)"
+          test -n "$container"
+          echo "Applying ${#migrations[@]} tracked migration files to isolated Supabase PostgreSQL 17."
+          for migration in "${migrations[@]}"; do
+            migration_name="$(basename "$migration")"
+            if [[ "$migration_name" == "20261210070710_nargis_cleanup_v2_foreign_key_indexes.sql" ]]; then
+              relation_exists="$(docker exec "$container" psql -U supabase_admin -d postgres -Atc "SELECT to_regclass('nargis_private.admin_access_requests_v5') IS NOT NULL")"
+              if [[ "$relation_exists" != "t" ]]; then
+                echo "::error::Tracked migration $migration_name requires nargis_private.admin_access_requests_v5, but no earlier tracked migration creates it. Reconcile the missing baseline before hosted rollout."
+                exit 1
+              fi
+            fi
+            echo "::group::$migration_name"
+            docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < "$migration"
+            echo "::endgroup::"
+          done
+      - name: Assert merchant lifecycle guards on the full tracked schema
+        run: |
+          container="$(docker ps --filter ancestor=supabase/postgres:17.6.1.136 --format '{{.ID}}' | head -n 1)"
+          test -n "$container"
+          docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < tests/sql/business-social-delete-full-chain-assertions.sql

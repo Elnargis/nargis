@@ -36,6 +36,9 @@ async function waitForServer() {
     ]) {
       const context = await browser.newContext({ serviceWorkers: 'block' });
       const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Network.enable');
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
       const requested = [];
       page.on('request', request => requested.push(new URL(request.url()).pathname));
       await page.route('https://fonts.googleapis.com/**', route => route.abort());

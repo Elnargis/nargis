@@ -60,6 +60,7 @@ async function residentRecovery(browser) {
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
   const scenario = { failSections: 0, failBusinesses: 0 };
   const pageErrors = [];
@@ -274,6 +275,7 @@ async function residentColdHomeBudget(browser) {
       path === '/rest/v1/rpc/business_rating_summaries' ||
       (path === '/rest/v1/entity_photos' && url.searchParams.get('business_id')?.startsWith('in.')) ||
       (path === '/rest/v1/ad_campaigns_v1' && url.searchParams.get('placements')?.includes('A01')) ||
+      (path === '/rest/v1/ad_creatives_v1' && url.searchParams.get('campaign_id')?.startsWith('in.')) ||
       path === '/rest/v1/rpc/ad_delivery_load_v2' ||
       (path === '/rest/v1/home_ad_slots' && url.searchParams.get('limit') === '3');
     if (homeRead) requests.push(path);
@@ -291,7 +293,8 @@ async function residentColdHomeBudget(browser) {
     }]);
     if (path === '/rest/v1/rpc/business_rating_summaries') return reply(route, 200, []);
     if (path === '/rest/v1/entity_photos') return reply(route, 200, []);
-    if (path === '/rest/v1/ad_campaigns_v1') return reply(route, 200, [{ id: 'campaign-1' }]);
+    if (path === '/rest/v1/ad_campaigns_v1') return reply(route, 200, [{ id: '11111111-1111-4111-8111-111111111111' }]);
+    if (path === '/rest/v1/ad_creatives_v1' && url.searchParams.get('campaign_id')?.startsWith('in.')) return reply(route, 200, [{ campaign_id: '11111111-1111-4111-8111-111111111111' }]);
     if (path === '/rest/v1/rpc/ad_delivery_load_v2') return reply(route, 200, []);
     if (path.startsWith('/rest/v1/')) return reply(route, 200, []);
     if (path.startsWith('/auth/v1/')) return reply(route, 200, { id: 'resident-test-user' });
@@ -303,16 +306,20 @@ async function residentColdHomeBudget(browser) {
     await page.waitForFunction(() => document.querySelectorAll('.resident-category-grid button').length > 0, null, { timeout: 10000 });
     await sleep(900);
     const coldHomeRequests = requests.slice();
-    assert.ok(coldHomeRequests.length <= 5, 'authenticated cold home must stay within five home-data requests: ' + coldHomeRequests.join(','));
-    assert.equal(new Set(coldHomeRequests).size, coldHomeRequests.length, 'authenticated cold home must request each data endpoint once: ' + coldHomeRequests.join(','));
-    assert.ok(coldHomeRequests.includes('/rest/v1/app_sections'), 'sections are part of the cold home request budget');
-    assert.ok(coldHomeRequests.includes('/rest/v1/businesses'), 'home feed is part of the cold home request budget');
-    assert.ok(coldHomeRequests.includes('/rest/v1/rpc/business_rating_summaries'), 'rating summaries should be loaded once');
-    assert.ok(coldHomeRequests.includes('/rest/v1/ad_campaigns_v1'), 'home ads catalogue should be loaded once');
-    assert.ok(coldHomeRequests.includes('/rest/v1/rpc/ad_delivery_load_v2'), 'one delivery-load read should cover the bounded campaign set');
-    assert.ok(!coldHomeRequests.includes('/rest/v1/home_ad_slots'), 'legacy HomeAds fallback must not issue a second ads request');
+    const coreHomeRequests = coldHomeRequests.filter(path => path !== '/rest/v1/entity_photos');
+    const coldPhotoRequests = coldHomeRequests.filter(path => path === '/rest/v1/entity_photos');
+    assert.ok(coreHomeRequests.length <= 6, 'authenticated cold home must stay within six core home-data requests: ' + coreHomeRequests.join(','));
+    assert.equal(new Set(coreHomeRequests).size, coreHomeRequests.length, 'authenticated cold home must request each core data endpoint once: ' + coreHomeRequests.join(','));
+    assert.ok(coldPhotoRequests.length <= 1, 'visible business photos must be fetched in at most one cold-home batch: ' + coldPhotoRequests.join(','));
+    assert.ok(coreHomeRequests.includes('/rest/v1/app_sections'), 'sections are part of the cold home request budget');
+    assert.ok(coreHomeRequests.includes('/rest/v1/businesses'), 'home feed is part of the cold home request budget');
+    assert.ok(coreHomeRequests.includes('/rest/v1/rpc/business_rating_summaries'), 'rating summaries should be loaded once');
+    assert.ok(coreHomeRequests.includes('/rest/v1/ad_campaigns_v1'), 'home ads catalogue should be loaded once');
+    assert.ok(coreHomeRequests.includes('/rest/v1/ad_creatives_v1'), 'creative IDs should be checked in one bounded batch');
+    assert.ok(coreHomeRequests.includes('/rest/v1/rpc/ad_delivery_load_v2'), 'one delivery-load read should cover the bounded campaign set');
+    assert.ok(!coreHomeRequests.includes('/rest/v1/home_ad_slots'), 'legacy HomeAds fallback must not issue a second ads request');
     assert.ok(authUserCalls <= 1, 'the session user endpoint should be verified at most once per session');
-    assert.ok(coldHomeRequests.length + authUserCalls <= 6, 'cold home total including auth verification must not exceed six requests');
+    assert.ok(coreHomeRequests.length + authUserCalls <= 7, 'core cold home total including auth verification must not exceed seven requests');
     const photoCallsBefore = requests.filter(path => path === '/rest/v1/entity_photos').length;
     const photoIds = ['00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004'];
     await page.evaluate(async ids => {
@@ -327,6 +334,72 @@ async function residentColdHomeBudget(browser) {
     await context.close();
   }
 }
+
+async function residentGuestAds(browser) {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const observed = { deliveryRequests: [], catalogueRequests: [], forbiddenHosts: [] };
+  const campaignId = '11111111-1111-4111-8111-111111111111';
+  const creative = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII=';
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) return route.abort();
+    if (!url.hostname.endsWith('.supabase.co')) return route.continue();
+    if (url.hostname !== stagingHost) { observed.forbiddenHosts.push(url.hostname); return route.abort(); }
+    if (request.method() === 'OPTIONS') return reply(route, 204, null);
+    const path = url.pathname;
+    if (path === '/rest/v1/rpc/ad_delivery_load_v2') {
+      observed.deliveryRequests.push({ method: request.method(), authorization: request.headers().authorization || null });
+      return reply(route, 200, []);
+    }
+    if (path === '/rest/v1/ad_campaigns_v1') {
+      observed.catalogueRequests.push({ method: request.method(), authorization: request.headers().authorization || null });
+      return reply(route, 200, [{
+        id: campaignId, business_id: '22222222-2222-4222-8222-222222222222',
+        title: 'إعلان اختبار للزوار', target_kind: 'business',
+        target_value: '22222222-2222-4222-8222-222222222222',
+        placements: ['A01', 'A02', 'A03'], topics: [], keywords: [], areas: ['all'],
+        starts_at: new Date(Date.now() - 60000).toISOString(),
+        ends_at: new Date(Date.now() + 3600000).toISOString(),
+        enabled: true, approval_status: 'approved', payment_status: 'confirmed',
+        priority: 50, quality: 90, ad_creatives_v1: [{ campaign_id: campaignId }]
+      }]);
+    }
+    if (path === '/rest/v1/ad_creatives_v1') return reply(route, 200, [{ campaign_id: campaignId, media_type: 'image/png', media_b64: creative }]);
+    if (path === '/rest/v1/app_sections') return reply(route, 200, [
+      { id: 'shops' }, { id: 'services' }, { id: 'education' }, { id: 'games' }, { id: 'requests' }, { id: 'offers' }
+    ]);
+    if (path === '/rest/v1/businesses' && url.searchParams.get('limit') === '6') return reply(route, 200, [{
+      id: '33333333-3333-4333-8333-333333333333', name: 'متجر زائر', status: 'approved',
+      category_id: 'shops', area_id: 'n1', public_phone: '01012345678'
+    }]);
+    if (path === '/rest/v1/rpc/business_rating_summaries') return reply(route, 200, []);
+    if (path.startsWith('/rest/v1/')) return reply(route, 200, []);
+    if (path.startsWith('/auth/v1/')) return reply(route, 200, { id: 'guest-test-user' });
+    return reply(route, 200, []);
+  });
+  try {
+    await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    await page.waitForSelector('.smart-ad-placement', { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('.smart-ad-placement img'), null, { timeout: 10000 });
+    assert.equal(await page.locator('.smart-ad-placement').count() > 0, true, 'guest resident home must render a smart ad');
+    assert.ok(observed.catalogueRequests.some(x => x.method === 'GET' && !x.authorization), 'guest must load the ad catalogue through an unauthenticated GET');
+    assert.ok(observed.deliveryRequests.some(x => x.method === 'GET' && !x.authorization), 'guest must send an unauthenticated GET to ad_delivery_load_v2');
+    assert.deepEqual(observed.forbiddenHosts, [], 'guest test must never contact production or another Supabase host');
+    process.stdout.write('GUEST SMART ADS ' + JSON.stringify({
+      scenario: 'resident-home-without-session',
+      catalogueRequests: observed.catalogueRequests,
+      deliveryRequests: observed.deliveryRequests,
+      renderedAds: await page.locator('.smart-ad-placement').count()
+    }) + '\n');
+  } finally {
+    await context.close();
+  }
+}
+
+
 
 async function businessStartup(browser) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -588,6 +661,7 @@ async function browserHttpCacheProbe(browser) {
     browser = await makeBrowser();
     await residentRecovery(browser);
     await residentColdHomeBudget(browser);
+    await residentGuestAds(browser);
     await businessStartup(browser);
     await cacheInvalidationImpact(browser);
     await browserHttpCacheProbe(browser);

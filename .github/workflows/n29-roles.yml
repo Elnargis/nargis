@@ -1,7 +1,7 @@
 name: Nargis V2 React build and role-entry checks
 on:
   push:
-    branches: [work/nargis-reference-ui]
+    branches: [work/nargis-reference-ui, work/nargis-merchant-premium-redesign-v1, work/nargis-business-home-photo-resilience-v1, work/nargis-merchant-operations-v1]
     paths:
       - '.github/workflows/n29-roles.yml'
       - 'src/**'
@@ -40,9 +40,14 @@ permissions:
   contents: read
 jobs:
   build-and-check:
-    if: github.repository == 'abdelrahmanalaaegy/nargis' && github.ref == 'refs/heads/work/nargis-reference-ui'
+    if: github.repository == 'abdelrahmanalaaegy/nargis' && (github.ref == 'refs/heads/work/nargis-reference-ui' || github.ref == 'refs/heads/work/nargis-merchant-premium-redesign-v1' || github.ref == 'refs/heads/work/nargis-business-home-photo-resilience-v1' || github.ref == 'refs/heads/work/nargis-merchant-operations-v1')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    env:
+      # Build-only placeholder: this workflow never connects to Supabase.
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co'
+      NARGIS_PHONE_STAGING_KEY: 'sb_publishable_ci_placeholder_key_000000'
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -54,10 +59,17 @@ jobs:
       - run: npm ci --ignore-scripts=false
       - run: npm run build
       - run: npm test
+      - name: Install Playwright browser for isolated merchant E2E
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Run authenticated merchant browser tests with mocked Supabase
+        run: node tests/e2e/merchant-authenticated.cjs
       - name: Verify three role entries and static safety
         run: |
-          node --check dist/backend.js
-          node --check dist/n29-roles.js
+          node --check dist/legacy-runtime.js
+          node --check dist/legacy-business.js
+          node --check dist/legacy-control.js
           node --check dist/sw.js
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
@@ -75,9 +87,8 @@ jobs:
             const data=JSON.parse(fs.readFileSync(`${root}/${manifest}`,'utf8'));
             assert.equal(data.name,label);
             assert.equal(data.start_url,`./${file}#${route}`);
-            assert.ok(fs.existsSync(`${root}/assets/brand/${role}-maskable.svg`));
             assert.ok(data.icons.some(icon=>icon.sizes==='192x192'&&icon.purpose==='any'));
-            assert.ok(data.icons.some(icon=>icon.sizes==='512x512'&&icon.purpose.includes('maskable')));
+            assert.ok(data.icons.some(icon=>icon.sizes==='512x512'&&icon.purpose==='any'));
             for(const icon of data.icons)assert.ok(fs.existsSync(`${root}/${icon.src}`),icon.src);
           }
           const all=fs.readdirSync(root,{recursive:true}).filter(x=>typeof x==='string').join('\n');

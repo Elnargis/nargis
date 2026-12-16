@@ -1,10 +1,10 @@
 -- V5 independent listing photographs. Parent moderation controls public visibility.
--- One bounded JPEG per product or offer. No paid storage or external image URLs.
+-- One bounded JPEG/WebP per product or offer. Legacy JPEG rows remain readable; new uploads use WebP.
 create table public.listing_photos_v5 (
  id uuid primary key default gen_random_uuid(),
  catalog_id uuid unique references public.catalog_items(id) on delete cascade,
  offer_id uuid unique references public.offers(id) on delete cascade,
- image_b64 text not null check(length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2}$'),
+ image_b64 text not null check(length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and (image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2}$' or image_b64 ~ '^UklGR[A-Za-z0-9+/]*={0,2}$')),
  check(num_nonnulls(catalog_id,offer_id)=1),
  status text not null default 'approved' check(status in ('approved','suspended')),
  review_reason text check(char_length(review_reason)<=500),

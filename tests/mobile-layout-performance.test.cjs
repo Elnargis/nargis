@@ -48,21 +48,26 @@ test('resident rating summary slot is reserved before the asynchronous response'
  assert.match(read('backend.js'),/ratingSummaryCache=new Map\(\),ratingSummaryInflight=new Map\(\),ratingSummaryTtlMs=60000/);
  assert.match(read('backend.js'),/ratingSummaryInflight\.has\(key\)/);
  assert.match(read('backend.js'),/ratingSummaryEpoch\+\+;ratingSummaryCache\.clear\(\);ratingSummaryInflight\.clear\(\)/);
- assert.match(read('backend.js'),/business_rating_summaries[\s\S]{0,180}public:true,timeoutMs:2500,noRetry:true/);
+ assert.match(read('backend.js'),/business_rating_summaries[\s\S]{0,180}public:true,timeoutMs:4500/);
+ assert.doesNotMatch(read('backend.js'),/business_rating_summaries[\s\S]{0,180}noRetry:true/);
  assert.match(css,/\.rating-summary,\.rating-summary-placeholder\{display:inline-flex;align-items:center;gap:5px;min-height:18px;line-height:18px/);
  assert.match(css,/\.rating-summary-placeholder\{visibility:hidden;min-width:78px/);
 });
 
 test('critical business and admin feeds avoid auth and membership waterfalls and fail within a bounded retry budget',()=>{
  const feed=read('reference-ui.js'),hook=read('src/role-home-feed.jsx'),backend=read('backend.js');
- assert.match(feed,/api\.sessionUser\(\{timeoutMs:2500,diagnosticScope:role==='control'\?'admin-review':'role-home'\}\)/);
- assert.match(feed,/timeoutMs:2500,noRetry:true/);
+ assert.match(feed,/api\.sessionUser\(\{timeoutMs:10000,diagnosticScope:role==='control'\?'admin-review':'role-home'\}\)/);
+ assert.match(feed,/timeoutMs:10000/);
+ assert.match(feed,/api\.rest\('profiles',[\s\S]*?timeoutMs:10000/);
+ assert.match(feed,/api\.rest\('businesses',[\s\S]*?timeoutMs:10000/);
+ assert.match(hook,/ROLE_HOME_TIMEOUT_MS = 22000/);
+ assert.doesNotMatch(feed,/timeoutMs:5000,noRetry:true/);
  const start=feed.indexOf('window.nargisRoleHomeFeed=async function(role)');
  const end=feed.indexOf('window.nargisAdminSectionsFeed=',start);
  const roleFeed=feed.slice(start,end);
  assert.doesNotMatch(roleFeed,/api\.rest\('admin_members'/);
  assert.match(roleFeed,/Promise\.all\(\[api\.rest\('profiles'/);
- assert.match(hook,/ADMIN_REVIEW_TIMEOUT_MS = 8000/);
+ assert.match(hook,/ADMIN_REVIEW_TIMEOUT_MS = 10000/);
  assert.match(hook,/setFeed\(\{state:'error'\}\)/);
  assert.match(backend,/\[NARGIS_REQUEST\]/);
  assert.match(backend,/async function sessionUser\(\{timeoutMs=2600,diagnosticScope\}=\{\}\)/);

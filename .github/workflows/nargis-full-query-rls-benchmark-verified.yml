@@ -1,0 +1,94 @@
+name: NARGIS PostgreSQL 17 Full Query + RLS Benchmark (verified query shape)
+
+on:
+  push:
+    branches:
+      - work/nargis-performance-optimization-v1
+      - integration/nargis-final-hardening-v1
+      - integration/nargis-final-release-candidate-v1
+      - work/nargis-performance-repair-v1
+    paths:
+      - '.github/workflows/nargis-full-query-rls-benchmark-verified.yml'
+      - 'scripts/benchmark-nargis-full-query-rls.py'
+      - 'scripts/benchmark-nargis-authenticated-rls-v2.py'
+  pull_request:
+    branches:
+      - integration/nargis-final-hardening-v1
+      - integration/nargis-final-release-candidate-v1
+      - work/nargis-performance-repair-v1
+    paths:
+      - '.github/workflows/nargis-full-query-rls-benchmark-verified.yml'
+      - 'scripts/benchmark-nargis-full-query-rls.py'
+      - 'scripts/benchmark-nargis-authenticated-rls-v2.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-query-rls:
+    name: Full projections, joins, role-specific RLS, and index candidates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nargis_benchmark
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nargis_benchmark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/nargis_benchmark
+      BENCHMARK_OUTPUT: artifacts/nargis-authenticated-rls-v2.json
+      BENCHMARK_REPEATS: '5'
+    steps:
+      - name: Checkout exact performance branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned PostgreSQL client
+        run: python -m pip install --disable-pip-version-check 'psycopg[binary]==3.2.3'
+      - name: Run full-query RLS benchmark in ephemeral PostgreSQL 17
+        run: python scripts/benchmark-nargis-authenticated-rls-v2.py
+      - name: Publish concise benchmark summary
+        if: always() && hashFiles('artifacts/nargis-authenticated-rls-v2.json') != ''
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=json.loads(Path('artifacts/nargis-authenticated-rls-v2.json').read_text())
+          rows=['## NARGIS authenticated RLS benchmark v2','',
+                f"- PostgreSQL **{d['postgresql']}**; synthetic fixture: {d['fixture']}",
+                f"- EXPLAIN workload groups: **{len(d['workloads'])}**; access checks: **{len(d['access_checks'])}**; repeats: **{d['repeats']}**",
+                f"- Transaction rollback: **{d['safety']['rollback']}**; Supabase/production used: **False**",'',
+                '| Principal | Query path | Warm median ms | Buffers |',
+                '|---|---|---:|---:|']
+          for w in d['workloads']:
+            rows.append(f"| {w['case']} | {w['query']} | {w['warm_median_ms']} | {w['warm_median_buffers']} |")
+          rows += ['', '### RLS visibility checks','',
+                   '| Principal | Resource | Business visible | Catalog rows visible |',
+                   '|---|---|---:|---:|']
+          for x in d['access_checks']:
+            rows.append(f"| {x['case']} | {x['resource']} | {x['business_visible']} | {x['catalog_rows_visible']} |")
+          rows += ['', 'Raw EXPLAIN JSON includes actual rows, loops, rows removed, and buffer details.']
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('\\n'.join(rows)+'\\n')
+          PY
+      - name: Upload raw plans and measurements
+        if: always() && hashFiles('artifacts/nargis-authenticated-rls-v2.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: nargis-authenticated-rls-v2-postgres17
+          path: artifacts/nargis-authenticated-rls-v2.json
+          if-no-files-found: error
+          retention-days: 30

@@ -27,7 +27,7 @@ body[data-app-role=control] .role-home-hero p{color:#effaff}
 .owned-business-photo.tone-5{background:linear-gradient(135deg,#ff6b00,#ffe000)}
 .owned-business-photo.tone-6{background:linear-gradient(135deg,#9200ff,#00cfff)}
 .owned-business-photo .category-art{width:38px;height:42px}
-.owned-business-action{min-height:38px;border-radius:999px;background:#ff6b00;color:#fff}
+.owned-business-action{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:max-content;height:40px;min-height:40px;line-height:1.2;text-align:center;white-space:nowrap;align-self:center;justify-self:center;grid-column:3;grid-row:1;border-radius:999px;background:#ff6b00;color:#fff}.owned-business-quality{grid-column:2/-1;justify-self:start;display:inline-flex;align-items:center;min-height:32px;line-height:1.4;color:#005cd9;font-size:11px;font-weight:800;text-decoration:none}
 .business-state{display:inline-flex;width:max-content;max-width:100%;padding:4px 8px;border-radius:999px;background:#f6f7fb}
 .business-state.state-approved{background:#effbd4;color:#436100}
 .business-state.state-pending{background:#fff2cc;color:#805000}
@@ -136,3 +136,17 @@ body[data-app-role=business] .business-metrics-grid article{border:1px solid #f4
 .control-shortcut-label{min-width:0;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:520px){.control-shortcuts{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.role-home-shortcuts>a.control-shortcut{transition:none}}
+
+.control-ad-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.control-ad-review-actions>a{display:grid;gap:5px;min-width:0;padding:14px;border:1px solid var(--border,#E5E7EB);border-radius:12px;background:#fff;color:inherit;text-decoration:none}
+.control-ad-review-actions>a b{font-size:13px}
+.control-ad-review-actions>a small{font-size:11px;line-height:1.6;color:var(--muted,#737373)}
+@media(max-width:560px){.control-ad-review-actions{grid-template-columns:1fr}}
+
+.business-state.state-deleted{background:#f1f1f1;color:#555}
+.business-social-fields{margin:14px 0;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}
+.business-social-fields>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.business-social-fields>summary::-webkit-details-marker{display:none}
+.business-social-fields>p{margin:10px 0;color:#737373;font-size:12px;line-height:1.7}
+.business-social-fields .business-form-row{margin-top:10px}
+.business-social-fields>.field{margin-top:10px}
