@@ -42,6 +42,11 @@ jobs:
   build-and-check:
     if: github.repository == 'abdelrahmanalaaegy/nargis' && (github.ref == 'refs/heads/work/nargis-reference-ui' || github.ref == 'refs/heads/work/nargis-merchant-premium-redesign-v1' || github.ref == 'refs/heads/work/nargis-business-home-photo-resilience-v1')
     runs-on: ubuntu-24.04
+    env:
+      # Build-only placeholder: this workflow never connects to Supabase.
+      NARGIS_PHONE_STAGING: '1'
+      NARGIS_PHONE_STAGING_URL: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co'
+      NARGIS_PHONE_STAGING_KEY: 'sb_publishable_ci_placeholder_key_000000'
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
