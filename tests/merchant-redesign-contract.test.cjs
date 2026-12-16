@@ -16,6 +16,8 @@ const reference=read('reference-ui.js');
 const residentStyles=read('style.css');
 const photoPipeline=read('n09.js');
 const listingPhoto=read('src/listing-photo-v5.jsx');
+const adminHome=read('src/control-home-workspace.jsx');
+const smartAds=read('src/smart-ads-studio.jsx');
 const businessManifest=JSON.parse(read('business.webmanifest'));
 const backend=read('backend.js');
 const merchantListings=read('n02.js');
@@ -150,6 +152,24 @@ test('merchant image uploads accept supported image formats and persist compact 
   assert.match(photoPipeline,/b64\.startsWith\('\/9j\/'\).*b64\.startsWith\('UklGR'\)/);
   assert.match(photoPipeline,/const PHOTO_MAX=128000/);
   assert.match(photoPipeline,/accept="image\/\*" required/);
-  assert.match(reference,/data:image\\\/(?:jpeg\|webp\);base64,/);
+  assert.match(reference,/data:image\\\/(?:jpeg|webp);base64,/);
   assert.match(listingPhoto,/accept="image\/\*"/);
+});
+
+
+test('merchant promotion requests use a guided three-step flow and WebP image preparation',()=>{
+  assert.match(growth,/merchant-ad-wizard/);
+  assert.match(growth,/step===1/);assert.match(growth,/step===2/);assert.match(growth,/step===3/);
+  assert.match(growth,/window\.nargisPrepareListingPhotoV5\(file\)/);
+  assert.match(growth,/creativeType='image\/webp'/);
+  assert.match(growth,/d\.packages\.some\(p=>p\.enabled\)/);
+});
+
+test('admin can reach request moderation and campaign approval/rejection from the control home',()=>{
+  assert.match(adminHome,/href="#growth-admin"/);
+  assert.match(adminHome,/href="#ads-admin"/);
+  assert.match(smartAds,/review\(r,'approved'\)/);
+  assert.match(smartAds,/review\(r,'rejected'\)/);
+  assert.match(smartAds,/approval_status:decision/);
+  assert.match(reference,/window\.nargisSmartAdSave=async function/);
 });
