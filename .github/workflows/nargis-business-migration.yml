@@ -117,7 +117,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS storage;
-          GRANT USAGE, CREATE ON SCHEMA storage TO postgres;
+          SET ROLE supabase_admin;
           CREATE TABLE IF NOT EXISTS storage.buckets (
             id text PRIMARY KEY,
             name text NOT NULL,
@@ -148,6 +148,7 @@ jobs:
           GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
           GRANT SELECT ON storage.buckets TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated, service_role;
+          RESET ROLE;
           SQL
       - name: Apply every tracked NARGIS migration in timestamp order
         run: |
@@ -157,7 +158,7 @@ jobs:
           echo "Applying ${#migrations[@]} tracked migration files to isolated Supabase PostgreSQL 17."
           for migration in "${migrations[@]}"; do
             echo "::group::$(basename "$migration")"
-            psql -v ON_ERROR_STOP=1 -f "$migration"
+            psql -v ON_ERROR_STOP=1 -c 'SET ROLE supabase_admin' -f "$migration"
             echo "::endgroup::"
           done
       - name: Assert merchant lifecycle guards on the full tracked schema
