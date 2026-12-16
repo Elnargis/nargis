@@ -1,4 +1,4 @@
-\set ON_ERROR_STOP on
+\\set ON_ERROR_STOP on
 
 DO $assert$
 BEGIN
@@ -13,11 +13,29 @@ BEGIN
   IF (SELECT social_links FROM public.businesses WHERE id='11111111-1111-4111-8111-111111111111') <> '{}'::jsonb THEN
     RAISE EXCEPTION 'social_links default is not an empty object';
   END IF;
+  IF NOT pg_catalog.has_column_privilege('anon','public.businesses','social_links','SELECT')
+     OR NOT pg_catalog.has_column_privilege('anon','public.businesses','deleted_at','SELECT') THEN
+    RAISE EXCEPTION 'anon cannot read the public business projection columns';
+  END IF;
+  IF NOT pg_catalog.has_column_privilege('authenticated','public.businesses','social_links','INSERT')
+     OR NOT pg_catalog.has_column_privilege('authenticated','public.businesses','social_links','UPDATE') THEN
+    RAISE EXCEPTION 'merchant cannot insert/update social_links';
+  END IF;
+  IF pg_catalog.has_column_privilege('authenticated','public.businesses','deleted_at','UPDATE') THEN
+    RAISE EXCEPTION 'merchant must not directly update deleted_at';
+  END IF;
   IF pg_catalog.has_function_privilege('anon','public.merchant_soft_delete_business(uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'anon must not execute merchant soft-delete';
   END IF;
   IF NOT pg_catalog.has_function_privilege('authenticated','public.merchant_soft_delete_business(uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'authenticated must execute merchant soft-delete';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policies
+    WHERE schemaname='public' AND tablename='catalog_items'
+      AND policyname='nargis_business_not_deleted_anon_v1' AND permissive='RESTRICTIVE'
+  ) THEN
+    RAISE EXCEPTION 'catalog_items restrictive soft-delete guard missing';
   END IF;
 END
 $assert$;
@@ -50,8 +68,79 @@ BEGIN
   IF (SELECT count(*) FROM public.businesses) <> 2 THEN
     RAISE EXCEPTION 'soft-delete physically removed a business row';
   END IF;
+  IF (SELECT enabled FROM public.ad_campaigns_v1 WHERE id='55555555-5555-4555-8555-555555555555') IS TRUE THEN
+    RAISE EXCEPTION 'soft-delete did not disable the linked ad campaign';
+  END IF;
+  IF (SELECT enabled FROM public.ad_campaigns_v1 WHERE id='66666666-6666-4666-8666-666666666666') IS NOT TRUE THEN
+    RAISE EXCEPTION 'soft-delete changed an unrelated ad campaign';
+  END IF;
+  IF (SELECT enabled FROM public.ad_campaigns_v1 WHERE id='77777777-7777-4777-8777-777777777777') IS NOT TRUE THEN
+    RAISE EXCEPTION 'soft-delete changed an unlinked campaign';
+  END IF;
 END
 $deleted$;
+
+-- Anonymous reads must hide the deleted business and every RLS-protected
+-- child row, while keeping active and unlinked campaigns visible.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','',false);
+SET ROLE anon;
+DO $anon_visibility$
+BEGIN
+  IF (SELECT count(*) FROM public.businesses WHERE id='11111111-1111-4111-8111-111111111111') <> 0 THEN
+    RAISE EXCEPTION 'anon can still read a deleted business';
+  END IF;
+  IF (SELECT count(*) FROM public.businesses WHERE id='22222222-2222-4222-8222-222222222222') <> 1 THEN
+    RAISE EXCEPTION 'anon cannot read an active business';
+  END IF;
+  IF (SELECT count(*) FROM public.catalog_items WHERE business_id='11111111-1111-4111-8111-111111111111') <> 0 THEN
+    RAISE EXCEPTION 'anon can still read catalog rows for a deleted business';
+  END IF;
+  IF (SELECT count(*) FROM public.ad_campaigns_v1 WHERE id='55555555-5555-4555-8555-555555555555') <> 0 THEN
+    RAISE EXCEPTION 'anon can still read a disabled deleted-business campaign';
+  END IF;
+  IF (SELECT count(*) FROM public.ad_campaigns_v1 WHERE id='77777777-7777-4777-8777-777777777777') <> 1 THEN
+    RAISE EXCEPTION 'unlinked external campaign was hidden';
+  END IF;
+  IF (SELECT social_links FROM public.businesses WHERE id='22222222-2222-4222-8222-222222222222') <> '{}'::jsonb THEN
+    RAISE EXCEPTION 'anon cannot read social_links on an active business';
+  END IF;
+  IF (SELECT count(*) FROM public.business_directory_sections WHERE business_id='11111111-1111-4111-8111-111111111111') <> 0 THEN
+    RAISE EXCEPTION 'anon can still read directory-section links for a deleted business';
+  END IF;
+END
+$anon_visibility$;
+RESET ROLE;
+
+-- The owner retains access to the archived business row for restoration, but
+-- cannot edit it or read/write linked operational records.
+SELECT pg_catalog.set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+SET ROLE authenticated;
+DO $owner_guard$
+DECLARE affected integer;
+BEGIN
+  IF (SELECT count(*) FROM public.businesses WHERE id='11111111-1111-4111-8111-111111111111') <> 1 THEN
+    RAISE EXCEPTION 'owner cannot see their archived business';
+  END IF;
+  IF (SELECT count(*) FROM public.catalog_items WHERE business_id='11111111-1111-4111-8111-111111111111') <> 0 THEN
+    RAISE EXCEPTION 'owner can still read linked catalog after deletion';
+  END IF;
+  UPDATE public.businesses
+  SET name='تعديل ممنوع'
+  WHERE id='11111111-1111-4111-8111-111111111111';
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 0 THEN
+    RAISE EXCEPTION 'owner unexpectedly edited an archived business';
+  END IF;
+  BEGIN
+    INSERT INTO public.catalog_items(id,business_id,status,available)
+    VALUES ('99999999-9999-4999-8999-999999999999','11111111-1111-4111-8111-111111111111','pending',true);
+    RAISE EXCEPTION 'owner unexpectedly created catalog for an archived business';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$owner_guard$;
+RESET ROLE;
 
 SELECT pg_catalog.set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
 DO $wrong_owner$
@@ -87,6 +176,12 @@ BEGIN
   END IF;
   IF (SELECT count(*) FROM public.businesses) <> 2 THEN
     RAISE EXCEPTION 'business rows changed unexpectedly';
+  END IF;
+  IF (SELECT count(*) FROM public.catalog_items WHERE business_id='11111111-1111-4111-8111-111111111111') <> 1 THEN
+    RAISE EXCEPTION 'restoring business did not restore linked catalog visibility';
+  END IF;
+  IF (SELECT enabled FROM public.ad_campaigns_v1 WHERE id='55555555-5555-4555-8555-555555555555') IS TRUE THEN
+    RAISE EXCEPTION 'restore silently reactivated a previously disabled campaign';
   END IF;
 END
 $restored$;
