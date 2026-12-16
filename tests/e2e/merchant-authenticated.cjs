@@ -173,7 +173,18 @@ async function main() {
     await page.locator('#auth-form input[name="email"]').fill(user.email);
     await page.locator('#auth-form input[name="password"]').fill('SyntheticPassword123!');
     await page.locator('#auth-form button[type="submit"]').click();
-    await page.waitForFunction(() => location.hash === '#mine', { timeout: 20000 });
+    try {
+      await page.waitForFunction(() => location.hash === '#mine', { timeout: 12000 });
+    } catch {
+      const diagnostic = await page.evaluate(() => ({
+        hash: location.hash,
+        authStatus: document.querySelector('#auth-status')?.textContent || null,
+        mainText: (document.querySelector('#main')?.innerText || '').slice(0, 1200),
+        authState: document.body.getAttribute('data-merchant-auth'),
+        sessionPresent: Boolean(localStorage.getItem('nargis-session-v2'))
+      }));
+      throw new Error('Synthetic login did not reach #mine: ' + JSON.stringify({ diagnostic, requests: supabaseRequests.map(x => ({ method: x.method, path: x.path })), pageErrors }));
+    }
     await page.getByText('إجمالي الأنشطة').waitFor({ state: 'visible', timeout: 20000 });
 
     assert.ok(await page.locator('.merchant-sidebar').isVisible(), 'authenticated merchant sidebar should be visible');
