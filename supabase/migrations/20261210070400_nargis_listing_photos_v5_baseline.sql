@@ -13,7 +13,9 @@ create table if not exists public.listing_photos_v5 (
 alter table public.listing_photos_v5
   drop constraint if exists listing_photos_v5_image_b64_check;
 alter table public.listing_photos_v5
-  add constraint listing_photos_v5_image_b64_check check (length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and (image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2} from public,anon,authenticated;
+  add constraint listing_photos_v5_image_b64_check check (length(image_b64) between 16 and 128000 and length(image_b64)%4=0 and (image_b64 ~ '^/9j/[A-Za-z0-9+/]*={0,2}$' or image_b64 ~ '^UklGR[A-Za-z0-9+/]*={0,2}$'));
+alter table public.listing_photos_v5 enable row level security;
+revoke all on public.listing_photos_v5 from public,anon,authenticated;
 grant select on public.listing_photos_v5 to anon,authenticated;
 grant insert(catalog_id,offer_id,image_b64),update(image_b64,status,review_reason) on public.listing_photos_v5 to authenticated;
 -- Public reads are also constrained by the parent tables' existing RLS.
