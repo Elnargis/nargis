@@ -4,8 +4,11 @@
 BEGIN;
 
 -- The resident and merchant clients share a projection that includes these
--- fields. They are intentionally readable by anon for public business cards.
+-- fields. Social links are public; deleted_at is needed by the shared client
+-- projection and its is-null filter. Merchants may edit social links only.
 GRANT SELECT (social_links, deleted_at) ON public.businesses TO anon, authenticated;
+GRANT INSERT (social_links) ON public.businesses TO authenticated;
+GRANT UPDATE (social_links) ON public.businesses TO authenticated;
 
 -- Keep a deleted business visible only to its owner and administrators so the
 -- owner can find it in the dashboard and restore it.
