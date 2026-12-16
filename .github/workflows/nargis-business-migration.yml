@@ -49,9 +49,9 @@ jobs:
       - name: Verify isolated Supabase PostgreSQL 17 and extensions
         run: |
           psql -v ON_ERROR_STOP=1 -Atc "SELECT version();" | tee /tmp/postgres-version.txt
-          grep -q 'PostgreSQL 17\.' /tmp/postgres-version.txt
+          grep -q 'PostgreSQL 17\\.' /tmp/postgres-version.txt
           psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_available_extensions WHERE name IN ('pgcrypto','postgis','pg_stat_statements');" | grep -qx '3'
-      - name: Generate a migration file with the pinned Supabase CLI
+      - name: Generate migration skeleton with the pinned Supabase CLI
         run: |
           mkdir -p "$RUNNER_TEMP/nargis-migration-cli"
           cd "$RUNNER_TEMP/nargis-migration-cli"
@@ -60,14 +60,19 @@ jobs:
           generated="$(find supabase/migrations -maxdepth 1 -type f -name '*_nargis_business_social_links_soft_delete.sql' -print -quit)"
           test -n "$generated"
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261216091100_nargis_business_social_links_soft_delete.sql" "$generated"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql" "$RUNNER_TEMP/nargis-migration-cli/supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql"
           test -s "$generated"
+          test -s "$RUNNER_TEMP/nargis-migration-cli/supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql"
           echo "CLI generated migration path: $generated"
-      - name: Build an isolated schema fixture
+      - name: Build an isolated schema fixture matching current business RLS
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/business-social-delete-fixture.sql
-      - name: Apply the generated migration twice (idempotency)
+      - name: Apply both migrations twice (idempotency)
         run: |
           generated="$(find "$RUNNER_TEMP/nargis-migration-cli/supabase/migrations" -maxdepth 1 -type f -name '*_nargis_business_social_links_soft_delete.sql' -print -quit)"
+          hardening="$RUNNER_TEMP/nargis-migration-cli/supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql"
           psql -v ON_ERROR_STOP=1 -f "$generated"
+          psql -v ON_ERROR_STOP=1 -f "$hardening"
           psql -v ON_ERROR_STOP=1 -f "$generated"
-      - name: Verify social links, authorization, soft delete, and restore
+          psql -v ON_ERROR_STOP=1 -f "$hardening"
+      - name: Verify grants, RLS visibility, archived-write denial, campaign shutdown, and restore
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/business-social-delete-assertions.sql
