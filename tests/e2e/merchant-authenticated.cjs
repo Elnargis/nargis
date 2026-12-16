@@ -25,6 +25,7 @@ const profile = {
   area_id: 'n1',
   building_number: '15'
 };
+let businessDeleted = false;
 const business = {
   id: BUSINESS_ID,
   owner_id: USER_ID,
@@ -33,7 +34,8 @@ const business = {
   status: 'approved',
   category_id: 'shops',
   area_id: 'n1',
-  paused: false
+  paused: false,
+  social_links: {}
 };
 
 function json(value) {
@@ -142,8 +144,9 @@ async function main() {
       if (path === '/rest/v1/business_subcategories' && method === 'GET') return response(route, []);
 
       if (path === '/rest/v1/businesses' && method === 'GET') {
-        if (url.searchParams.get('id') === 'eq.' + CREATED_BUSINESS_ID) return response(route, [{ ...business, id: CREATED_BUSINESS_ID, status: 'pending' }]);
-        return response(route, [business]);
+        const row = { ...business, deleted_at: businessDeleted ? '2026-12-16T00:00:00.000Z' : null };
+        if (url.searchParams.get('id') === 'eq.' + CREATED_BUSINESS_ID) return response(route, [{ ...row, id: CREATED_BUSINESS_ID, status: 'pending' }]);
+        return response(route, [row]);
       }
       if (path === '/rest/v1/businesses' && method === 'POST') {
         return response(route, [{ ...body, id: CREATED_BUSINESS_ID, owner_id: USER_ID, status: 'pending' }]);
@@ -165,6 +168,8 @@ async function main() {
         return response(route, [{ ...body, id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' }]);
       }
       if (path.startsWith('/rest/v1/rpc/')) {
+        if (path.endsWith('/merchant_soft_delete_business')) { businessDeleted = true; return response(route, true); }
+        if (path.endsWith('/merchant_restore_business')) { businessDeleted = false; return response(route, true); }
         if (path.endsWith('/merchant_metrics')) return response(route, []);
         if (path.endsWith('/merchant_ad_campaigns_v1')) return response(route, []);
         if (path.endsWith('/accept_ad_quote_v1')) return response(route, true);
@@ -213,6 +218,11 @@ async function main() {
     await page.getByRole('button', { name: /التالي: التواصل/ }).click();
     await page.locator('input[name="public_phone"]').fill('01012345678');
     await page.locator('input[type="checkbox"]').last().check();
+    await page.locator('input[placeholder="https://facebook.com/..."]').fill('https://facebook.com/test-shop');
+    await page.locator('input[placeholder="https://instagram.com/..."]').fill('https://instagram.com/test-shop');
+    await page.locator('input[placeholder="https://tiktok.com/@..."]').fill('https://tiktok.com/@test-shop');
+    await page.locator('input[placeholder="https://youtube.com/..."]').fill('https://youtube.com/@test-shop');
+    await page.locator('input[placeholder="https://example.com"]').fill('https://example.com');
     await page.getByRole('button', { name: /إرسال للاعتماد الأول/ }).click();
     await page.waitForFunction(() => location.hash === '#mine', null, { timeout: 20000 });
 
@@ -222,6 +232,29 @@ async function main() {
     assert.equal(businessWrite.body.category_id, 'shops');
     assert.equal(businessWrite.body.public_phone, '01012345678');
     assert.equal(businessWrite.body.contact_consent, true);
+    assert.deepEqual(businessWrite.body.social_links, {
+      facebook: 'https://facebook.com/test-shop',
+      instagram: 'https://instagram.com/test-shop',
+      tiktok: 'https://tiktok.com/@test-shop',
+      youtube: 'https://youtube.com/@test-shop',
+      website: 'https://example.com/'
+    });
+
+    await page.goto(BASE_URL + '/business.html#manage/' + BUSINESS_ID, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'حذف النشاط من الدليل' }).waitFor({ state: 'visible', timeout: 20000 });
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'حذف النشاط من الدليل' }).click();
+    await page.waitForFunction(() => location.hash === '#mine', null, { timeout: 20000 });
+    assert.ok(businessDeleted, 'soft delete RPC should be called by the merchant');
+
+    await page.goto(BASE_URL + '/business.html#manage/' + BUSINESS_ID, { waitUntil: 'domcontentloaded' });
+    await page.getByText('النشاط مخفي عن السكان').waitFor({ state: 'visible', timeout: 20000 });
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'استعادة النشاط' }).click();
+    await page.waitForFunction(() => location.hash === '#mine', null, { timeout: 20000 });
+    assert.equal(businessDeleted, false, 'restore RPC should clear the soft-delete state');
+    assert.ok(interceptedWrites.some(item => item.path === '/rest/v1/rpc/merchant_soft_delete_business'));
+    assert.ok(interceptedWrites.some(item => item.path === '/rest/v1/rpc/merchant_restore_business'));
 
     await page.goto(BASE_URL + '/business.html#item/catalog_items/' + BUSINESS_ID, { waitUntil: 'domcontentloaded' });
     await page.getByText('نوع العنصر').waitFor({ state: 'visible', timeout: 20000 });
