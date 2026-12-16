@@ -26,7 +26,7 @@ function CampaignEditor({initial,renewal,onCancel,onSaved}){
  useEffect(()=>{if(!file){setSource(stored?'data:'+stored.media_type+';base64,'+stored.media_b64:'');return;}const url=URL.createObjectURL(file);setSource(url);return()=>URL.revokeObjectURL(url)},[file,stored]);
  const target= row.target_kind==='external'?row.target_value:targets.find(t=>t.id===row.target_value)?.label||'';
  const suggested=inferTopics(row.title+' '+target);
- const chooseFile=e=>{const chosen=e.target.files?.[0];if(chosen&&(!mime.includes(chosen.type)||chosen.size>1500000)){e.target.value='';setError('اختار صورة أو GIF أو MP4 بحجم لا يزيد عن 1.5 ميجابايت.');return;}setFile(chosen||null);setError('')};
+ const chooseFile=e=>{const chosen=e.target.files?.[0],image=!!chosen&&String(chosen.type||'').startsWith('image/');if(chosen&&(!(image||chosen.type==='video/mp4')||(image?chosen.size>8*1024*1024:chosen.size>1500000))){e.target.value='';setFile(null);setError('الصور حتى 8 ميجابايت (وتتحول تلقائيًا إلى WebP)، والفيديو MP4 حتى 1.5 ميجابايت.');return;}setFile(chosen||null);setError('')};
  const selectedSlot=row.placements.includes(previewSlot)?previewSlot:row.placements[0]||previewSlot;
  const payload=()=>({title:row.title.trim(),business_id:['business','product','offer'].includes(row.target_kind)?null:row.business_id||null,target_kind:row.target_kind,target_value:row.target_value.trim(),placements:[...row.placements].sort(),topics:row.topics,keywords:[...new Set(keywords.split(/[،,;\n]+/).map(normalizeArabic).filter(Boolean))],areas:row.areas,starts_at:new Date(row.starts_at).toISOString(),ends_at:new Date(row.ends_at).toISOString(),enabled:row.enabled,approval_status:row.approval_status,priority:Number(row.priority),quality:Number(row.quality)});
  async function save(e){
@@ -51,7 +51,8 @@ function CampaignEditor({initial,renewal,onCancel,onSaved}){
    }
    if(row.enabled&&row.approval_status==='approved'&&(!finance||finance.status!=='confirmed'))throw Error('أكد التحصيل الكامل أو اعتماد التجربة المجانية قبل تفعيل الحملة.');
    let creative=null;
-   if(file){creative={media_type:file.type,media_b64:await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)})};}
+   if(file?.type.startsWith('image/')){const prepared=await window.nargisPrepareListingPhotoV5(file),match=/^data:image\\/webp;base64,([A-Za-z0-9+/]+={0,2})$/.exec(prepared||'');if(!match)throw Error('تعذر تحويل صورة الإعلان إلى WebP.');creative={media_type:'image/webp',media_b64:match[1]};}
+   else if(file){creative={media_type:'video/mp4',media_b64:await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file)})};}
    else if(renewal&&stored)creative={media_type:stored.media_type,media_b64:stored.media_b64};
    const data=payload();if(data.keywords.length>30||data.keywords.join(' ').length>2000)throw Error('حد الكلمات المفتاحية 30 كلمة أو عبارة.');
    const id=await window.nargisSmartAdSave(initial.id,data,creative,finance);
@@ -61,7 +62,7 @@ function CampaignEditor({initial,renewal,onCancel,onSaved}){
  return <form className="panel smart-campaign-editor" onSubmit={save}>
   <div className="studio-editor-head"><h2>{renewal?'تجديد الحملة':initial.id?'تعديل الحملة':'حملة جديدة'}</h2><button type="button" className="btn secondary" onClick={onCancel} disabled={busy}>رجوع</button></div>
   <section className="studio-form-section"><h3>1. بيانات الإعلان</h3><label className="field">عنوان الإعلان<input required maxLength={80} value={row.title} onChange={e=>update('title',e.target.value)}/></label>
-   <label className="field ad-upload-field">ملف الإعلان<input type="file" accept={mime.join(',')} onChange={chooseFile}/><small>{file?file.name:stored?'ملف الإعلان جاهز للمعاينة':'صورة أو GIF أو MP4 · حتى 1.5 ميجابايت · نسبة 5:2'}</small></label>
+   <label className="field ad-upload-field">ملف الإعلان<input type="file" accept="image/*,video/mp4" onChange={chooseFile}/><small>{file?file.name:stored?'ملف الإعلان جاهز للمعاينة':'صورة بأي صيغة مدعومة حتى 8 ميجابايت · WebP تلقائيًا، أو فيديو MP4 حتى 1.5 ميجابايت · نسبة 5:2'}</small></label>
    <label className="field">نوع الوجهة<select value={row.target_kind} onChange={e=>setRow(x=>({...x,target_kind:e.target.value,target_value:'',business_id:null,placements:e.target.value==='offer'?x.placements:x.placements.filter(p=>p!=='A06')}))}>{kinds.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
    {row.target_kind==='external'?<label className="field">رابط الوجهة<input type="url" required value={row.target_value} onChange={e=>update('target_value',e.target.value)}/></label>:<label className="field">الوجهة المنشورة<select aria-label="الوجهة المنشورة" required value={row.target_value} onChange={e=>update('target_value',e.target.value)}><option value="">{targetError?'تعذر تحميل الوجهات':'اختار الوجهة'}</option>{targets.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
    {['external','post'].includes(row.target_kind)&&<label className="field">النشاط المعلن (اختياري إلا لمساحة التفاصيل)<select value={row.business_id||''} onChange={e=>update('business_id',e.target.value||null)}><option value="">بدون نشاط مرتبط</option>{businesses.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
