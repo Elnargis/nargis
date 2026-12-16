@@ -234,35 +234,40 @@ GRANT EXECUTE ON FUNCTION nargis_growth_private.broadcast_stats_v2(uuid[]) TO au
 -- the private implementations, where the session guard is enforced, and expose
 -- only SECURITY INVOKER wrappers to PostgREST.
 GRANT USAGE ON SCHEMA nargis_private, nargis_growth_private TO authenticated;
-GRANT EXECUTE ON FUNCTION nargis_private.reply_business_rating(uuid, uuid, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION nargis_private.moderate_business_rating(uuid, uuid, text) TO authenticated;
+
+-- Rating reply/moderation private implementations are optional in this schema line.
+-- If present (for deployments that already carry them), wrap and grant them safely;
+-- do not fabricate missing RPCs in a clean migration replay.
+DO $optional_rating_wrappers$
+BEGIN
+  IF to_regprocedure('nargis_private.reply_business_rating(uuid,uuid,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION nargis_private.reply_business_rating(uuid,uuid,text) TO authenticated';
+    EXECUTE $sql$
+      CREATE OR REPLACE FUNCTION public.reply_business_rating(
+        p_business_id uuid, p_reviewer_id uuid, p_reply text
+      ) RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path = ''
+      AS $body$ SELECT nargis_private.reply_business_rating(p_business_id,p_reviewer_id,p_reply) $body$
+    $sql$;
+    EXECUTE 'REVOKE ALL ON FUNCTION public.reply_business_rating(uuid,uuid,text) FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.reply_business_rating(uuid,uuid,text) TO authenticated';
+  END IF;
+  IF to_regprocedure('nargis_private.moderate_business_rating(uuid,uuid,text)') IS NOT NULL THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION nargis_private.moderate_business_rating(uuid,uuid,text) TO authenticated';
+    EXECUTE $sql$
+      CREATE OR REPLACE FUNCTION public.moderate_business_rating(
+        p_business_id uuid, p_reviewer_id uuid, p_status text
+      ) RETURNS boolean LANGUAGE sql SECURITY INVOKER SET search_path = ''
+      AS $body$ SELECT nargis_private.moderate_business_rating(p_business_id,p_reviewer_id,p_status) $body$
+    $sql$;
+    EXECUTE 'REVOKE ALL ON FUNCTION public.moderate_business_rating(uuid,uuid,text) FROM PUBLIC, anon, authenticated';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.moderate_business_rating(uuid,uuid,text) TO authenticated';
+  END IF;
+END
+$optional_rating_wrappers$;
+
 GRANT EXECUTE ON FUNCTION nargis_growth_private.record_personal_search_interest_v1(text[], text, uuid) TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.reply_business_rating(
-  p_business_id uuid,
-  p_reviewer_id uuid,
-  p_reply text
-)
-RETURNS boolean
-LANGUAGE sql
-SECURITY INVOKER
-SET search_path = ''
-AS $function$
-  SELECT nargis_private.reply_business_rating(p_business_id, p_reviewer_id, p_reply)
-$function$;
 
-CREATE OR REPLACE FUNCTION public.moderate_business_rating(
-  p_business_id uuid,
-  p_reviewer_id uuid,
-  p_status text
-)
-RETURNS boolean
-LANGUAGE sql
-SECURITY INVOKER
-SET search_path = ''
-AS $function$
-  SELECT nargis_private.moderate_business_rating(p_business_id, p_reviewer_id, p_status)
-$function$;
 
 CREATE OR REPLACE FUNCTION public.record_personal_search_interest_v1(
   p_topics text[],
@@ -279,11 +284,7 @@ AS $function$
   )
 $function$;
 
-REVOKE ALL ON FUNCTION public.reply_business_rating(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.moderate_business_rating(uuid, uuid, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.record_personal_search_interest_v1(text[], text, uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.reply_business_rating(uuid, uuid, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.moderate_business_rating(uuid, uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.record_personal_search_interest_v1(text[], text, uuid) TO authenticated;
 
 -- v5_verified_google is an internal authorization helper. Its callers execute
