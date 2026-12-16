@@ -180,3 +180,94 @@ CREATE POLICY ad_campaign_public_v1 ON public.ad_campaigns_v1
   USING (enabled AND (business_id IS NULL OR EXISTS (
     SELECT 1 FROM public.businesses b WHERE b.id=business_id AND b.status='approved'
   )));
+
+
+-- Model the indirect catalog/offer relationship used by listing_photos_v5.
+-- There is intentionally no business_id FK on this table: the parent chain is
+-- photo -> catalog item/offer -> business.
+INSERT INTO public.offers(id,business_id,status)
+VALUES
+  ('88888888-8888-4888-8888-888888888888','11111111-1111-4111-8111-111111111111','approved'),
+  ('99999999-9999-4999-8999-999999999999','22222222-2222-4222-8222-222222222222','approved');
+
+CREATE TABLE public.listing_photos_v5 (
+  id uuid PRIMARY KEY,
+  catalog_id uuid UNIQUE REFERENCES public.catalog_items(id) ON DELETE CASCADE,
+  offer_id uuid UNIQUE REFERENCES public.offers(id) ON DELETE CASCADE,
+  image_b64 text NOT NULL,
+  status text NOT NULL DEFAULT 'approved',
+  review_reason text,
+  review_revision bigint NOT NULL DEFAULT 1,
+  CHECK (num_nonnulls(catalog_id,offer_id)=1)
+);
+INSERT INTO public.listing_photos_v5(id,catalog_id,image_b64)
+VALUES
+  ('aaaaaaaa-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','test-photo-deleted-business'),
+  ('bbbbbbbb-2222-4222-8222-222222222222','44444444-4444-4444-8444-444444444444','test-photo-active-business');
+INSERT INTO public.listing_photos_v5(id,offer_id,image_b64)
+VALUES
+  ('cccccccc-3333-4333-8333-333333333333','88888888-8888-4888-8888-888888888888','test-offer-photo-deleted-business'),
+  ('dddddddd-4444-4444-8444-444444444444','99999999-9999-4999-8999-999999999999','test-offer-photo-active-business');
+
+ALTER TABLE public.listing_photos_v5 ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.listing_photos_v5 TO anon,authenticated;
+GRANT INSERT(catalog_id,offer_id,image_b64),UPDATE(image_b64) ON public.listing_photos_v5 TO authenticated;
+CREATE POLICY listing_photo_public_v5 ON public.listing_photos_v5
+  FOR SELECT TO anon,authenticated USING (
+    status='approved' AND (
+      EXISTS (
+        SELECT 1 FROM public.catalog_items c
+        JOIN public.businesses b ON b.id=c.business_id
+        WHERE c.id=catalog_id AND c.status='approved' AND c.available
+          AND b.status='approved' AND NOT b.paused
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.offers o
+        JOIN public.businesses b ON b.id=o.business_id
+        WHERE o.id=offer_id AND o.status='approved'
+          AND b.status='approved' AND NOT b.paused
+      )
+    )
+  );
+CREATE POLICY listing_photo_owner_read_v5 ON public.listing_photos_v5
+  FOR SELECT TO authenticated USING (
+    EXISTS (SELECT 1 FROM public.admin_members a WHERE a.user_id=(SELECT auth.uid()))
+    OR EXISTS (
+      SELECT 1 FROM public.catalog_items c
+      JOIN public.businesses b ON b.id=c.business_id
+      WHERE c.id=catalog_id AND b.owner_id=(SELECT auth.uid())
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.offers o
+      JOIN public.businesses b ON b.id=o.business_id
+      WHERE o.id=offer_id AND b.owner_id=(SELECT auth.uid())
+    )
+  );
+CREATE POLICY listing_photo_owner_manage_v5 ON public.listing_photos_v5
+  FOR ALL TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.catalog_items c
+      JOIN public.businesses b ON b.id=c.business_id
+      WHERE c.id=catalog_id AND b.owner_id=(SELECT auth.uid())
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.offers o
+      JOIN public.businesses b ON b.id=o.business_id
+      WHERE o.id=offer_id AND b.owner_id=(SELECT auth.uid())
+    )
+    OR EXISTS (SELECT 1 FROM public.admin_members a WHERE a.user_id=(SELECT auth.uid()))
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM public.catalog_items c
+      JOIN public.businesses b ON b.id=c.business_id
+      WHERE c.id=catalog_id AND b.owner_id=(SELECT auth.uid())
+    )
+    OR EXISTS (
+      SELECT 1 FROM public.offers o
+      JOIN public.businesses b ON b.id=o.business_id
+      WHERE o.id=offer_id AND b.owner_id=(SELECT auth.uid())
+    )
+    OR EXISTS (SELECT 1 FROM public.admin_members a WHERE a.user_id=(SELECT auth.uid()))
+  );
