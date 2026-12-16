@@ -177,4 +177,6 @@ test('admin can reach request moderation and campaign approval/rejection from th
   assert.match(reference,/window\.nargisSmartAdSave=async function/);
   assert.match(growthAdmin,/خدمة الترويج غير مفعّلة حاليًا/);
   assert.match(growthAdmin,/open=\{!d\.packages\.some\(p=>p\.enabled\)\}/);
+  assert.match(growthAdmin,/اكتب سبب الرفض الذي سيظهر للتاجر/);
+  assert.match(growthAdmin,/onClick=\{reject\}/);
 });
