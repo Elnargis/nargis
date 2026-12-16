@@ -5,6 +5,7 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'tests/sql/**'
+      - 'tests/merchant-redesign-contract.test.cjs'
       - '.github/workflows/nargis-business-migration.yml'
   pull_request:
     branches: [work/nargis-performance-repair-v1]
