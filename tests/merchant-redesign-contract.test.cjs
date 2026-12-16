@@ -249,6 +249,7 @@ test('business profile migration is idempotent and secures owner-only soft-delet
   assert.match(migrationWorkflow,/Apply both migrations twice/);
   assert.match(migrationWorkflow,/tracked-migration-chain/);
   assert.match(migrationWorkflow,/Apply every tracked NARGIS migration in timestamp order/);
+  assert.match(migrationWorkflow,/Initialize the isolated Supabase Storage metadata schema/);
   assert.match(migrationFullChainAssertions,/merchant profile columns are missing after the tracked migration chain/);
   assert.doesNotMatch(businessMigration,/\bDROP\s+(?:TABLE|COLUMN)\b|\bDELETE\s+FROM\s+public\.businesses\b/i);
 });
