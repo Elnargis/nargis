@@ -142,13 +142,15 @@ CREATE POLICY catalog_items_owner_insert ON public.catalog_items
 CREATE TABLE public.ad_campaigns_v1 (
   id uuid PRIMARY KEY,
   business_id uuid REFERENCES public.businesses(id),
+  target_kind text NOT NULL DEFAULT 'external',
+  target_value text NOT NULL DEFAULT 'https://example.test',
   enabled boolean NOT NULL DEFAULT true
 );
-INSERT INTO public.ad_campaigns_v1(id,business_id,enabled)
+INSERT INTO public.ad_campaigns_v1(id,business_id,target_kind,target_value,enabled)
 VALUES
-  ('55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111',true),
-  ('66666666-6666-4666-8666-666666666666','22222222-2222-4222-8222-222222222222',true),
-  ('77777777-7777-4777-8777-777777777777',NULL,true);
+  ('55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111','business','11111111-1111-4111-8111-111111111111',true),
+  ('66666666-6666-4666-8666-666666666666','22222222-2222-4222-8222-222222222222','business','22222222-2222-4222-8222-222222222222',true),
+  ('77777777-7777-4777-8777-777777777777',NULL,'external','https://example.test',true);
 ALTER TABLE public.ad_campaigns_v1 ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.ad_campaigns_v1 TO anon, authenticated;
 CREATE POLICY ad_campaign_public_v1 ON public.ad_campaigns_v1
