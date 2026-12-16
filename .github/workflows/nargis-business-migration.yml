@@ -191,9 +191,9 @@ jobs:
           RETURNS jsonb
           LANGUAGE sql
           STABLE
-          AS $
+          AS $$
             SELECT COALESCE(NULLIF(current_setting('request.jwt.claims', true), ''), '{}')::jsonb;
-          $;
+          $$;
           GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
           SQL
       - name: Apply every tracked NARGIS migration in timestamp order
