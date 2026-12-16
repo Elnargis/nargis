@@ -156,7 +156,7 @@ async function inspectRole(browser, role, path) {
 
     if (role === 'business') {
       await page.waitForSelector('.owned-business', { timeout: 10000 });
-      const businessData = await page.evaluate(() => ({ feedStartedAt: window.__businessFeedStartedAt, feedResolvedAt: window.__businessFeedResolvedAt, dataVisibleAt: performance.now(), cardDisplay: getComputedStyle(document.querySelector('.owned-business')).display, shortcutsDisplay: getComputedStyle(document.querySelector('.role-home-shortcuts')).display, addAction: document.querySelector('.role-home-section-title>a')?.textContent?.trim(), scrollWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth }));
+      const businessData = await page.evaluate(() => ({ feedStartedAt: window.__businessFeedStartedAt, feedResolvedAt: window.__businessFeedResolvedAt, dataVisibleAt: performance.now(), cardDisplay: getComputedStyle(document.querySelector('.owned-business')).display, shortcutsDisplay: getComputedStyle(document.querySelector('.role-home-shortcuts')).display, addAction: document.querySelector('.merchant-page-heading>a')?.textContent?.trim(), scrollWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth }));
       businessData.feedToDataVisibleMs = Number((businessData.dataVisibleAt - businessData.feedStartedAt).toFixed(1));
       businessData.pageLoadToDataVisibleMs = Number(businessData.dataVisibleAt.toFixed(1));
       assert.equal(businessData.cardDisplay, 'grid', 'business activity must be a grid card at 360px');
