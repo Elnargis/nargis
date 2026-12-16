@@ -194,8 +194,8 @@ window.nargisSaveFavorite=async function(id){
 window.nargisRoleHomeFeed=async function(role){
  const user=await api.sessionUser({timeoutMs:10000,diagnosticScope:role==='control'?'admin-review':'role-home'});if(!user)return {state:'signed-out'};
  if(role==='business'){
-  const [profile,rows]=await Promise.all([api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'},{timeoutMs:10000}),api.rest('businesses',{select:'id,name,status,category_id,area_id,paused',owner_id:'eq.'+user.id,order:'created_at.desc,id.desc',limit:'25'},{timeoutMs:10000})]);if(!profileComplete02(profile[0],'business'))return {state:'profile-required'};
-  return {state:'ready',businesses:rows.map(row=>({id:String(row.id),name:String(row.name||''),status:String(row.status||''),paused:!!row.paused,area:areaName(row.area_id),category:catName(row.category_id)}))};
+  const [profile,rows]=await Promise.all([api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'},{timeoutMs:10000}),api.rest('businesses',{select:'id,name,status,category_id,area_id,paused,deleted_at',owner_id:'eq.'+user.id,order:'created_at.desc,id.desc',limit:'25'},{timeoutMs:10000})]);if(!profileComplete02(profile[0],'business'))return {state:'profile-required'};
+  return {state:'ready',businesses:rows.map(row=>({id:String(row.id),name:String(row.name||''),status:String(row.status||''),paused:!!row.paused,area:areaName(row.area_id),category:catName(row.category_id),deletedAt:row.deleted_at||null}))};
  }
  const rows=await api.rpc('admin_queue_counts',{}, {timeoutMs:5000,diagnosticScope:'admin-review'});if(!Array.isArray(rows)||!rows.length)return {state:'unauthorized'};const queue=Object.fromEntries((rows||[]).map(row=>[String(row.entity_type),Math.max(0,Number(row.total)||0)]));const total=Object.values(queue).reduce((sum,count)=>sum+count,0);
  return {state:'ready',queue,total};
@@ -248,7 +248,7 @@ window.nargisOfferCategories=async()=>{const rows=await api.rest('app_sections',
 window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0){
  if(!validId(id))return {state:'unavailable'};
  const page=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=10000?Number(value):0;
- const ip=page(itemPage),op=page(offerPage),businesses=await api.rest('businesses',{select:businessFields,id:'eq.'+id,status:'eq.approved',paused:'eq.false',limit:'1'});
+ const ip=page(itemPage),op=page(offerPage),businesses=await api.rest('businesses',{select:businessFields,id:'eq.'+id,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:'1'});
  if(!businesses.length)return {state:'unavailable'};
  const params=(type,offset)=>({...queryParams(type,{area:region?.value||'all'}),business_id:'eq.'+id,limit:'25',offset:String(offset*24)});
  const [items,offers,photos,availability]=await Promise.all([api.rest('catalog_items',params('catalog_items',ip)),api.rest('offers',params('offers',op)),api.rest('entity_photos',{select:'image_b64,business_id',business_id:'eq.'+id,status:'eq.approved',limit:'1'}).catch(()=>[]),api.rest('business_availability',{select:'state,expires_at',business_id:'eq.'+id,limit:'1'}).catch(()=>[])]);
@@ -275,13 +275,26 @@ window.nargisJoinStoreLoyalty=async function(id){
  return 'joined';
 };
 window.nargisRecordStoreInteraction=(id,event)=>record05(id,event);
+const businessSocialHosts={facebook:['facebook.com','fb.com'],instagram:['instagram.com'],tiktok:['tiktok.com'],youtube:['youtube.com','youtu.be']};
+function normalizeBusinessSocialLinks(value){
+ const source=value&&typeof value==='object'&&!Array.isArray(value)?value:{},result={};
+ for(const key of ['facebook','instagram','tiktok','youtube','website']){
+  const raw=String(source[key]||'').trim();if(!raw)continue;
+  if(raw.length>300)throw Error('رابط '+key+' أطول من المسموح.');
+  let url;try{url=new URL(raw)}catch{throw Error('أدخل رابطًا كاملًا وصحيحًا لحساب '+key+'.');}
+  if(url.protocol!=='https:'||url.username||url.password)throw Error('استخدم رابط HTTPS آمنًا لحساب '+key+'.');
+  if(key!=='website'&&!businessSocialHosts[key].some(host=>url.hostname===host||url.hostname.endsWith('.'+host)))throw Error('الرابط لا يطابق منصة '+key+'.');
+  result[key]=url.href;
+ }
+ return result;
+}
 window.nargisBusinessFormData=async function(id=''){
  const user=await api.user();if(!user)return {state:'signed-out'};const profile=await api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'});if(!profileComplete02(profile[0],'business'))return {state:'profile-required'};
  const allowed=new Set(['shops','food','services','homebiz','delivery','property','health','education','games','car_services']);
  const [directorySections,categoryRows]=await Promise.all([api.rest('app_sections',{select:'id,name,sort_order',is_enabled:'eq.true',order:'sort_order.asc,id.asc',limit:'100'}),api.rest('categories',{select:'id,name,business_enabled',business_enabled:'eq.true',order:'name.asc',limit:'100'})]);
  const activeIds=new Set(directorySections.map(x=>x.id)),businessTypes=categoryRows.filter(row=>allowed.has(row.id)&&activeIds.has(row.id)).map(row=>[row.id,row.name]),modes={...serviceModes12};
- let business={name:'',category_id:'shops',subcategory_id:'',area_id:region.value==='n2'?'n2':'n1',description:'',public_location:'',hours_text:'',service_mode:'contact',public_phone:'',contact_consent:false,directory_section_ids:['shops']};
- if(id){if(!validId(id))return {state:'error'};const rows=await api.rest('businesses',{select:'id,name,category_id,subcategory_id,area_id,description,public_location,hours_text,service_mode,public_phone,status',id:'eq.'+id,owner_id:'eq.'+user.id,limit:'1'});if(!rows.length||rows[0].status==='suspended')return {state:'error'};business={...business,...rows[0],contact_consent:false};const memberships=await api.rpc('get_business_directory_sections',{p_business_id:id});business.directory_section_ids=(memberships||[]).map(row=>row.section_id).filter(sectionId=>activeIds.has(sectionId));}
+ let business={name:'',category_id:'shops',subcategory_id:'',area_id:region.value==='n2'?'n2':'n1',description:'',public_location:'',hours_text:'',service_mode:'contact',public_phone:'',social_links:{facebook:'',instagram:'',tiktok:'',youtube:'',website:''},contact_consent:false,directory_section_ids:['shops']};
+ if(id){if(!validId(id))return {state:'error'};const rows=await api.rest('businesses',{select:'id,name,category_id,subcategory_id,area_id,description,public_location,hours_text,service_mode,public_phone,social_links,status,deleted_at',id:'eq.'+id,owner_id:'eq.'+user.id,limit:'1'});if(!rows.length||rows[0].status==='suspended'||rows[0].deleted_at)return {state:'error'};business={...business,...rows[0],contact_consent:false};const memberships=await api.rpc('get_business_directory_sections',{p_business_id:id});business.directory_section_ids=(memberships||[]).map(row=>row.section_id).filter(sectionId=>activeIds.has(sectionId));}
  else{const draft=storage.get('nargis-preview-draft',{});if(draft&&typeof draft==='object')business={...business,name:typeof draft.name==='string'?draft.name.slice(0,40):'',description:typeof draft.description==='string'?draft.description.slice(0,500):'',category_id:allowed.has(draft.category_id)?draft.category_id:'shops',area_id:['n1','n2'].includes(draft.area_id)?draft.area_id:business.area_id};}
  if(!id&&!businessTypes.some(row=>row[0]===business.category_id)){business.category_id=businessTypes[0]?.[0]||'';business.directory_section_ids=business.category_id?[business.category_id]:[];}
  if(id&&business.category_id&&!businessTypes.some(row=>row[0]===business.category_id))businessTypes.push([business.category_id,catName(business.category_id)]);
@@ -295,7 +308,7 @@ window.nargisSaveBusiness=async function(id,form){
  const categories=new Set(['shops','food','services','homebiz','delivery','property','health','education','games','car_services']),phone=String(form.public_phone||'');
  if(!/^01[0125][0-9]{8}$/.test(phone))throw Error('أدخل رقم هاتف مصري صحيحًا.');
  if(!categories.has(form.category_id)||!['n1','n2'].includes(form.area_id)||!Object.hasOwn(serviceModes12,form.service_mode))throw Error('اختر تصنيفًا ومنطقة وطريقة خدمة صحيحة.');
- const payload={name:String(form.name||'').trim(),category_id:form.category_id,subcategory_id:form.subcategory_id||null,area_id:form.area_id,description:String(form.description||'').trim(),public_location:String(form.public_location||'').trim()||null,hours_text:String(form.hours_text||'').trim()||null,service_mode:Object.hasOwn(serviceModes12,form.service_mode)?form.service_mode:'contact',public_phone:phone,contact_consent:true};
+ const payload={name:String(form.name||'').trim(),category_id:form.category_id,subcategory_id:form.subcategory_id||null,area_id:form.area_id,description:String(form.description||'').trim(),public_location:String(form.public_location||'').trim()||null,hours_text:String(form.hours_text||'').trim()||null,service_mode:Object.hasOwn(serviceModes12,form.service_mode)?form.service_mode:'contact',public_phone:phone,social_links:normalizeBusinessSocialLinks(form.social_links),contact_consent:true};
  if(payload.name.length<2||payload.name.length>40||payload.description.length<5||payload.description.length>500)throw Error('راجع اسم النشاط والوصف.');
  const editing=Boolean(id);if(editing&&!validId(id))throw Error('معرّف النشاط غير صالح.');
  if(payload.subcategory_id){const matches=await api.rest('business_subcategories',{select:'id',id:'eq.'+payload.subcategory_id,category_id:'eq.'+payload.category_id,enabled:'eq.true',limit:'1'});if(!matches.length)throw Error('التخصص غير متاح لهذا التصنيف. اختر تخصصًا آخر.');}
@@ -305,23 +318,37 @@ window.nargisSaveBusiness=async function(id,form){
  if(selected.length)await api.rpc('save_business_directory_sections',{p_business_id:rows[0].id,p_section_ids:selected});
  if(!editing)storage.set('nargis-preview-draft',{});return rows[0];
 };
+window.nargisSoftDeleteBusiness=async function(id){
+ if(!validId(id))throw Error('معرّف النشاط غير صالح.');
+ const user=await api.user();if(!user)throw Error('سجّل الدخول أولًا.');
+ const result=await api.rpc('merchant_soft_delete_business',{p_business_id:id});
+ if(result!==true&&result?.success!==true)throw Error('تعذر إخفاء النشاط. تأكد من ملكيته وحاول مرة أخرى.');
+ window.dispatchEvent(new Event('nargis-data-cache-invalidated'));return true;
+};
+window.nargisRestoreBusiness=async function(id){
+ if(!validId(id))throw Error('معرّف النشاط غير صالح.');
+ const user=await api.user();if(!user)throw Error('سجّل الدخول أولًا.');
+ const result=await api.rpc('merchant_restore_business',{p_business_id:id});
+ if(result!==true&&result?.success!==true)throw Error('تعذر إعادة النشاط. تأكد من ملكيته وحاول مرة أخرى.');
+ window.dispatchEvent(new Event('nargis-data-cache-invalidated'));return true;
+};
 window.nargisBusinessManageFeed=async function(id){
  const user=await api.user();if(!user)return {state:'signed-out'};if(!validId(id))return {state:'unavailable'};
- const businesses=await api.rest('businesses',{select:'id,name,description,status,category_id,area_id,paused',id:'eq.'+id,owner_id:'eq.'+user.id,limit:'1'});if(!businesses.length)return {state:'unavailable'};
+ const businesses=await api.rest('businesses',{select:'id,name,description,status,category_id,area_id,paused,deleted_at,social_links',id:'eq.'+id,owner_id:'eq.'+user.id,limit:'1'});if(!businesses.length)return {state:'unavailable'};
  const [items,offers,metrics]=await Promise.all([api.rest('catalog_items',{select:'id,business_id,kind,name,description,price,available,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'}),api.rest('offers',{select:'id,business_id,title,description,price,old_price,starts_at,ends_at,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'}),api.rpc('merchant_metrics',{p_business:id}).catch(()=>null)]);
  const metricRows=Array.isArray(metrics)?metrics:null;
  return {state:'ready',business:businesses[0],items,offers,metrics:metricRows};
 };
 window.nargisBusinessItemFormData=async function(type,businessId,itemId=''){
  const user=await api.user();if(!user)return {state:'signed-out'};if(!['catalog_items','offers'].includes(type)||!validId(businessId)||(itemId&&!validId(itemId)))return {state:'unavailable'};
- const businesses=await api.rest('businesses',{select:'id,name,status,owner_id',id:'eq.'+businessId,owner_id:'eq.'+user.id,limit:'1'});const business=businesses[0];if(!business||business.status!=='approved')return {state:'unavailable'};
+ const businesses=await api.rest('businesses',{select:'id,name,status,owner_id,deleted_at',id:'eq.'+businessId,owner_id:'eq.'+user.id,limit:'1'});const business=businesses[0];if(!business||business.status!=='approved'||business.deleted_at)return {state:'unavailable'};
  const fresh=type==='offers'?{title:'',description:'',price:'',old_price:'',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+86400000).toISOString()}:{name:'',kind:'product',description:'',price:'',available:true};let item=fresh;
  if(itemId){const fields=type==='offers'?offerFields:catalogFields;const rows=await api.rest(type,{select:fields,id:'eq.'+itemId,business_id:'eq.'+businessId,limit:'1'});if(!rows.length||rows[0].status==='suspended')return {state:'unavailable'};item=rows[0];}
  return {state:'ready',business,item};
 };
 window.nargisSaveBusinessItem=async function(type,businessId,itemId,form){
  const user=await api.user();if(!user)throw Error('سجّل الدخول قبل الحفظ.');if(!['catalog_items','offers'].includes(type)||!validId(businessId)||(itemId&&!validId(itemId)))throw Error('بيانات العنصر غير صالحة.');
- const businesses=await api.rest('businesses',{select:'id,status',id:'eq.'+businessId,owner_id:'eq.'+user.id,limit:'1'});if(!businesses[0]||businesses[0].status!=='approved')throw Error('اعتماد النشاط مطلوب قبل إضافة العناصر.');
+ const businesses=await api.rest('businesses',{select:'id,status,deleted_at',id:'eq.'+businessId,owner_id:'eq.'+user.id,limit:'1'});if(!businesses[0]||businesses[0].status!=='approved'||businesses[0].deleted_at)throw Error('اعتماد النشاط وظهوره مطلوب قبل إضافة العناصر.');
  const editing=Boolean(itemId);if(editing){const prior=await api.rest(type,{select:'id,status',id:'eq.'+itemId,business_id:'eq.'+businessId,limit:'1'});if(!prior[0]||prior[0].status==='suspended')throw Error('العنصر غير متاح للتعديل.');}
  let payload;
  if(type==='offers'){
