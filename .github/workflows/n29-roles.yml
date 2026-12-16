@@ -1,7 +1,7 @@
 name: Nargis V2 React build and role-entry checks
 on:
   push:
-    branches: [work/nargis-reference-ui, work/nargis-merchant-premium-redesign-v1]
+    branches: [work/nargis-reference-ui, work/nargis-merchant-premium-redesign-v1, work/nargis-business-home-photo-resilience-v1]
     paths:
       - '.github/workflows/n29-roles.yml'
       - 'src/**'
@@ -40,7 +40,7 @@ permissions:
   contents: read
 jobs:
   build-and-check:
-    if: github.repository == 'abdelrahmanalaaegy/nargis' && (github.ref == 'refs/heads/work/nargis-reference-ui' || github.ref == 'refs/heads/work/nargis-merchant-premium-redesign-v1')
+    if: github.repository == 'abdelrahmanalaaegy/nargis' && (github.ref == 'refs/heads/work/nargis-reference-ui' || github.ref == 'refs/heads/work/nargis-merchant-premium-redesign-v1' || github.ref == 'refs/heads/work/nargis-business-home-photo-resilience-v1')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
