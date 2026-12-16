@@ -72,6 +72,8 @@ declare
   v_patched text;
   v_pattern constant text := '(?im)^([[:blank:]]*BEGIN[[:blank:]]*)$';
   v_guard constant text := E'BEGIN\n  PERFORM nargis_private.require_active_session();';
+  v_inline_pattern constant text := '(?is)(AS[[:space:]]+\\$[^$]*\\$[[:space:]]*)BEGIN\\b';
+  v_inline_guard constant text := E'\\\\1BEGIN\\n  PERFORM nargis_private.require_active_session();';
   v_rpc_names constant text[] := array[
     'set_business_control_v1',
     'set_admin_role_v1',
@@ -114,6 +116,9 @@ begin
 
     if position('PERFORM nargis_private.require_active_session();' in v_definition) = 0 then
       v_patched := regexp_replace(v_definition, v_pattern, v_guard, 'i');
+      if v_patched = v_definition then
+        v_patched := regexp_replace(v_definition, v_inline_pattern, v_inline_guard, 'i');
+      end if;
       if v_patched = v_definition then
         raise exception 'Could not inject session guard into %.% (OID %)',
           r.nspname, r.proname, r.oid;
