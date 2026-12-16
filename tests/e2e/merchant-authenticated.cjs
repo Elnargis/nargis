@@ -252,7 +252,7 @@ async function main() {
       mimeType: 'image/png',
       buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/W3sAAAAASUVORK5CYII=', 'base64')
     });
-    await page.locator('input[maxlength="80"]').last().fill('إعلان اختبار WebP');
+    await page.locator('.merchant-ad-wizard input[maxlength="80"]').fill('إعلان اختبار WebP');
     await page.getByRole('button', { name: 'إرسال طلب الإعلان' }).click();
     await page.waitForFunction(() => document.querySelector('.growth-page')?.innerText.includes('تم إرسال طلبك للإدارة'), null, { timeout: 20000 });
 
