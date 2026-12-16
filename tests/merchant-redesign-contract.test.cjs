@@ -1,0 +1,131 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const read=path=>fs.readFileSync(path,'utf8');
+
+const shell=read('src/main.jsx');
+const routes=read('src/business-routes.jsx');
+const business=read('src/business-workspace.jsx');
+const growth=read('src/growth-v1.jsx');
+const ratings=read('src/rating-feedback.jsx');
+const home=read('src/business-home-workspace.jsx');
+const styles=read('src/merchant-redesign.css');
+const businessHtml=read('business.html');
+const businessManifest=JSON.parse(read('business.webmanifest'));
+const backend=read('backend.js');
+const merchantListings=read('n02.js');
+const merchantCommunity=read('n04.js');
+
+test('merchant redesign keeps the existing business route contract',()=>{
+  for(const route of ["routeHash==='#mine'","routeHash==='#growth'","routeHash.startsWith('#rating-feedback/')","routeHash==='#business/new'","routeHash.startsWith('#edit/')","routeHash.startsWith('#manage/')","routeHash.startsWith('#item/')"])assert.ok(routes.includes(route),route);
+  for(const path of ['#mine','#growth','#business/new','#account'])assert.ok(shell.includes(path),path);
+  assert.match(shell,/NotificationBell ready=\{legacyReady\} routeHash=\{routeHash\}/);
+});
+
+test('existing merchant write and data integrations remain wired',()=>{
+  for(const api of ['nargisBusinessFormData','nargisSaveBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'])assert.ok(business.includes(api),api);
+  for(const api of ['nargisGrowthRead','nargisGrowthRequest','nargisGrowthAccept','nargisMerchantDemand','nargisMerchantSearchInterest'])assert.ok(growth.includes(api),api);
+  for(const api of ['nargisRatingFeedback','nargisRatingQualityMetrics','nargisReplyRating'])assert.ok(ratings.includes(api),api);
+  assert.match(business,/ListingPhotoEditor/);
+});
+
+test('dashboard indicators are derived from the authenticated live feed only',()=>{
+  assert.match(home,/useRoleHomeFeed\('business',active,ready\)/);
+  assert.match(home,/businesses\.filter\(b=>b\.status==='approved'\)/);
+  assert.match(home,/businesses\.filter\(b=>b\.status==='pending'\)/);
+  assert.doesNotMatch(home,/\b(?:1200|5000|99|150)\b/);
+});
+
+test('merchant visual system uses the approved orange palette and responsive layouts',()=>{
+  for(const token of ['#F97316','#C45A13','#F8FAFC','#FFFFFF','#171717','#737373','#E5E7EB','#16A34A','#D97706','#DC2626'])assert.ok(styles.includes(token),token);
+  for(const width of ['1100px','760px','390px'])assert.ok(styles.includes(width),width);
+  assert.match(styles,/prefers-reduced-motion/);
+  assert.match(styles,/merchant-sidebar/);
+  assert.match(styles,/merchant-main/);
+});
+
+test('legacy merchant pages remain in normal document flow beside the persistent shell',()=>{
+  assert.match(shell,/merchant-main-react/);
+  assert.match(styles,/body\[data-app-role="business"\] #root\{min-height:0\}/);
+  assert.match(styles,/body\[data-app-role="business"\] #main\{min-height:0\}/);
+});
+
+test('both navigation systems expose the same active destination and mobile has no desktop sidebar',()=>{
+  assert.match(shell,/merchant-sidebar-nav/);
+  assert.match(shell,/document\.querySelectorAll\('#nav a,\.merchant-sidebar-nav a'\)/);
+  assert.match(styles,/@media\(max-width:760px\)\s*\{\s*\.merchant-sidebar\{display:none\}/);
+  assert.match(styles,/\.merchant-shell #nav\{position:fixed/);
+});
+
+test('primary add-business shortcut preserves the original route and receives the new visual treatment',()=>{
+  assert.match(home,/<a href="#business\/new">إضافة نشاط<\/a>/);
+  assert.match(styles,/merchant-page-heading>a\[href="#business\/new"\]/);
+});
+
+test('merchant-only stylesheet is not added to resident or admin startup CSS',()=>{
+  assert.match(shell,/if\(document\.body\.dataset\.appRole==='business'\)import\('\.\/merchant-redesign\.css'\)/);
+});
+
+test('product, offer, campaign and review pages receive page-specific responsive styling',()=>{
+  for(const selector of ['.lock-form-section','.business-directory-sections','.business-directory-options','.v5-offer-period','.smart-campaign-editor','.growth-pitch','.quality-dashboard','.quality-owner-reply','.quality-reply-form','.quality-moderation-actions'])assert.ok(styles.includes(selector),selector);
+});
+
+test('merchant guest state is verified before merchant actions are exposed',()=>{
+  assert.match(backend,/window\.nargisMerchantSessionCheck=async\(\)=>Boolean\(await api\.sessionUser\(/);
+  assert.match(shell,/useState\(\(\)=>role==='business'\?'checking':'authenticated'\)/);
+  assert.match(shell,/merchantAuth==='guest'&&!merchantAuthRoute/);
+  assert.match(shell,/if\(role!=='business'\|\|!legacyReady\)return/);
+  assert.match(shell,/role==='business'&&!merchantGuest&&<aside className="merchant-sidebar"/);
+  assert.match(shell,/role==='business'&&!merchantGuest&&<a className="merchant-header-add"/);
+  assert.match(shell,/role==='business'&&merchantGuest&&<a className="merchant-header-auth" href="#account"/);
+  assert.match(styles,/\.merchant-shell \.merchant-header-auth\{display:inline-flex/);
+  assert.match(shell,/\(!merchantGuest\|\|role!=='business'\)&&<ActionFeedback/);
+  assert.match(shell,/!merchantGuest&&<nav aria-label="القائمة الرئيسية" id="nav"/);
+  assert.doesNotMatch(shell,/merchant-guest-main/);
+  assert.match(shell,/\(!merchantGuest\|\|role!=='business'\)&&<button type="button" id="skip16"/);
+  assert.match(styles,/data-merchant-auth="guest"\] #main\{width:100%/);
+  assert.match(businessHtml,/data-merchant-auth="checking"/);
+});
+
+test('guest deep links and app prompts are gated behind in-app authentication',()=>{
+  assert.match(shell,/location\.replace\('#account'\)/);
+  assert.match(shell,/\(!merchantGuest\|\|role!=='business'\)&&<InstallOffer/);
+  assert.match(shell,/\(!merchantGuest\|\|role!=='business'\)&&<PushOffer/);
+  assert.match(shell,/\(!merchantGuest\|\|role!=='business'\)&&<NotificationBell/);
+  assert.match(shell,/role==='business'&&!merchantGuest&&<main className=\{\x60merchant-main/);
+  assert.match(shell,/href="#account"/);
+});
+
+test('merchant workflows do not expose external call or WhatsApp actions',()=>{
+  assert.match(merchantListings,/b\.status==='approved'&&!b\.paused&&!admin&&!mine&&document\.body\.dataset\.appRole==='resident'\?/);
+  assert.match(merchantCommunity,/document\.body\.dataset\.appRole==='resident'&&postContactVisible\(p\)/);
+  assert.ok(merchantListings.includes('href="tel:${contact.tel}"'));
+  assert.ok(merchantListings.includes('href="https://wa.me/${contact.whatsapp}"'));
+  assert.ok(merchantCommunity.includes('href="tel:${esc(publicContact.tel)}"'));
+  assert.ok(merchantCommunity.includes('href="https://wa.me/${esc(publicContact.whatsapp)}"'));
+});
+test('merchant PWA browser chrome follows the refined orange brand',()=>{
+  assert.match(businessHtml,/<meta name="theme-color" content="#F97316">/);
+  assert.equal(businessManifest.theme_color,'#F97316');
+  assert.equal(businessManifest.dir,'rtl');
+});
+
+
+test('merchant account never exposes outbound phone or WhatsApp actions from public business cards',()=>{
+  assert.match(merchantListings,/b\.status==='approved'&&!b\.paused&&!admin&&!mine&&document\.body\.dataset\.appRole==='resident'\?/);
+  assert.match(merchantCommunity,/document\.body\.dataset\.appRole==='resident'&&postContactVisible\(p\)/);
+  assert.ok(merchantListings.includes('href="tel:${contact.tel}"'));
+  assert.ok(merchantListings.includes('href="https://wa.me/${contact.whatsapp}"'));
+  assert.ok(merchantCommunity.includes('href="tel:${esc(publicContact.tel)}"'));
+  assert.ok(merchantCommunity.includes('href="https://wa.me/${esc(publicContact.whatsapp)}"'));
+});
+
+test('React merchant workflow destinations stay inside the application',()=>{
+  for(const source of [routes,business,growth,ratings,home]){
+    assert.doesNotMatch(source,/https?:\/\/|tel:|mailto:/i);
+    assert.doesNotMatch(source,/target=["'`]_blank/i);
+    assert.doesNotMatch(source,/window\.open\(/);
+  }
+  for(const destination of ['#mine','#growth','#business/new','#manage/','#item/','#rating-feedback/','#account'])assert.ok([routes,business,growth,ratings,home].some(source=>source.includes(destination)),destination);
+});

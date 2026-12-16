@@ -8,7 +8,7 @@
   "scope": "./",
   "display": "standalone",
   "background_color": "#FFFFFF",
-  "theme_color": "#FF6B00",
+  "theme_color": "#F97316",
   "icons": [
     {
       "src": "assets/brand/business-install-v2-192.png",
