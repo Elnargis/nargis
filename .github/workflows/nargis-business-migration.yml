@@ -49,7 +49,7 @@ jobs:
       - name: Verify isolated Supabase PostgreSQL 17 and extensions
         run: |
           psql -v ON_ERROR_STOP=1 -Atc "SELECT version();" | tee /tmp/postgres-version.txt
-          grep -q 'PostgreSQL 17\\.' /tmp/postgres-version.txt
+          grep -q 'PostgreSQL 17\.' /tmp/postgres-version.txt
           psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_available_extensions WHERE name IN ('pgcrypto','postgis','pg_stat_statements');" | grep -qx '3'
       - name: Generate migration skeleton with the pinned Supabase CLI
         run: |
