@@ -4,6 +4,18 @@ import {SmartPlacement,useSmartPlacements} from './smart-ads-ui.jsx';
 import {useRatingSummaries,RatingStars,RatingPanel} from './ratings.jsx';
 import {ListingPhoto} from './listing-photo-v5.jsx';
 
+const publicSocialLabels={facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',website:'الموقع الإلكتروني'};
+const publicSocialHosts={facebook:['facebook.com','fb.com'],instagram:['instagram.com'],tiktok:['tiktok.com'],youtube:['youtube.com','youtu.be']};
+function visibleBusinessSocialLinks(value){
+ const source=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+ return Object.keys(publicSocialLabels).flatMap(key=>{
+  const raw=source[key];if(typeof raw!=='string'||raw.length>300)return [];
+  try{const url=new URL(raw);if(url.protocol!=='https:'||url.username||url.password)return [];
+   if(key!=='website'&&!publicSocialHosts[key].some(host=>url.hostname===host||url.hostname.endsWith('.'+host)))return [];
+   return [{key,label:publicSocialLabels[key],href:url.href}];
+  }catch{return [];}
+ });
+}
 export function createResidentStore(shared) {
   const {Icon,ReferenceCategoryArt,catName,areaName}=shared;
   function StoreLoyalty({id,ready}) {
@@ -38,6 +50,7 @@ export function createResidentStore(shared) {
     const money=value=>value==null?'السعر عند التواصل':`${new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(value))} ج.م`;
     const pageLink=(items,offset)=>`#store/${encodeURIComponent(id)}/${items?offset:itemPage}/${items?offerPage:offset}`;
     const publicContact=window.nargisPublicContactLinks?.(result.business?.public_phone);
+    const socialLinks=visibleBusinessSocialLinks(result.business?.social_links);
     const contact=()=>window.nargisRecordStoreInteraction?.(id,'contact');
     const save=async()=>{if(saving||saved)return;setSaving(true);try{const state=await window.nargisSaveFavorite?.(id);if(state==='saved'){setSaved(true);window.nargisSuccessV51?.('تم الحفظ في المفضلة');}else if(state!=='signed-out')setNotice('تعذر الحفظ، حاول مرة أخرى.')}catch{setNotice('تعذر الحفظ، حاول مرة أخرى.')}finally{setSaving(false)}};
     const share=async()=>{const url=location.href;try{if(navigator.share)await navigator.share({title:result.business.name,url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);setNotice('تم نسخ رابط النشاط.')}else setNotice('يمكنك نسخ الرابط من شريط العنوان.')}catch(e){if(e.name!=='AbortError')setNotice('تعذرت المشاركة. انسخ الرابط من شريط العنوان.')}};
@@ -50,7 +63,7 @@ export function createResidentStore(shared) {
       {result.state==='ready'?<>
         <section className="resident-store-hero"><div className="commerce-store-cover">
           {result.photo?<img className="resident-store-photo" src={`data:image/jpeg;base64,${result.photo}`} alt={`صورة ${result.business.name}`} width="720" height="420"/>:<div className="resident-store-photo-fallback"><Icon name="shop" size={42}/><span>لا توجد صورة منشورة</span></div>}<div className="commerce-store-cover-actions"><button type="button" aria-label="حفظ النشاط" aria-pressed={saved} disabled={saving||saved} onClick={save}><Icon name="heart" size={22}/></button><button type="button" aria-label="مشاركة النشاط" onClick={share}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-3M9 14l6 3"/></svg></button></div></div>
-          <div className="resident-store-copy"><small>{catName(result.business.category_id)} · {areaName(result.business.area_id)}</small><div className="commerce-store-title"><h1>{result.business.name}</h1><RatingStars rating={ratings[id]}/></div><p>{result.business.description}</p><div className="resident-store-meta">{result.availabilityText?<span className="lock-availability">{result.availabilityText}</span>:null}{result.business.public_location?<span>{result.business.public_location}</span>:null}{result.business.hours_text?<span>{result.business.hours_text}</span>:null}</div>
+          <div className="resident-store-copy"><small>{catName(result.business.category_id)} · {areaName(result.business.area_id)}</small><div className="commerce-store-title"><h1>{result.business.name}</h1><RatingStars rating={ratings[id]}/></div><p>{result.business.description}</p><div className="resident-store-meta">{result.availabilityText?<span className="lock-availability">{result.availabilityText}</span>:null}{result.business.public_location?<span>{result.business.public_location}</span>:null}{result.business.hours_text?<span>{result.business.hours_text}</span>:null}</div>{socialLinks.length?<nav className="resident-store-socials" aria-label="روابط التواصل الاجتماعي">{socialLinks.map(link=><a key={link.key} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>:null}
             <div className="resident-store-actions">{publicContact?<><a className="btn" href={`tel:${publicContact.tel}`} onClick={contact}><Icon name="phone" size={18}/> اتصل</a><a className="btn resident-whatsapp" href={`https://wa.me/${publicContact.whatsapp}`} target="_blank" rel="noopener noreferrer" onClick={contact}>واتساب</a></>:null}<a className="resident-store-report" href={`#report/business_id/${encodeURIComponent(id)}`}>إبلاغ</a></div>
           </div>
         {notice&&<p role="status" className="commerce-store-notice">{notice}</p>}</section>
