@@ -143,3 +143,19 @@ Public directory, store-detail, embedded listing, promotion, push-eligibility, a
 Migration: `supabase/migrations/20261216091100_nargis_business_social_links_soft_delete.sql`.
 
 The migration is tested in a dedicated GitHub Actions service using `supabase/postgres:17.6.1.136`, not against any connected Supabase project. The workflow invokes the pinned Supabase CLI to generate a migration skeleton, applies the committed migration twice to an isolated fixture, and tests owner-only delete/restore, anonymous denial, JSON shape, and row preservation. No staging or production Supabase project is targeted by this workflow.
+
+
+## Merchant soft-delete database guard follow-up
+
+The base branch `work/nargis-performance-repair-v1` already contained 75 tracked SQL migration files before PR #30. The merchant-operations branch adds the social-links/soft-delete migration and a follow-up RLS hardening migration. The earlier PR note claiming that the repository had no tracked migration history was incorrect and is superseded by this section.
+
+The existence of migration files in Git does not prove which migrations have been applied to any hosted Supabase project. The hosted migration ledger and schema must still be reconciled against the exact target before any rollout. Do not run `supabase db push` blindly.
+
+The follow-up migration `20261216103000_nargis_merchant_soft_delete_rls_hardening.sql`:
+- Grants anon read access to the public social-link and deleted-state projection, and grants authenticated merchants INSERT/UPDATE only on `social_links`; it does not grant direct writes to `deleted_at`.
+- Keeps a soft-deleted business visible to its owner and admins for recovery, hides it from anonymous readers, and blocks merchant updates until it is restored through the owner-checked RPC.
+- Adds restrictive RLS guards to every RLS-enabled public table with a foreign key `business_id` to `public.businesses`, excluding reports so reporters retain their own report records.
+- Updates the narrow public business-ID view to exclude merchant-deleted businesses.
+- Disables linked ad campaigns when a business is soft-deleted. Restoring the business does not silently reactivate a campaign.
+
+The updated isolated PostgreSQL 17 fixture models the relevant current policy shape for businesses, directory sections, catalog items, and ad campaigns. Its assertions cover anonymous visibility, owner recovery visibility, blocked edits and catalog writes, public column grants, campaign shutdown, idempotent application, and restoration. This remains an isolated compatibility fixture, not a restore of the hosted NARGIS schema and not proof of the hosted migration ledger.
