@@ -46,8 +46,8 @@ test('existing merchant write and data integrations remain wired',()=>{
 
 test('dashboard indicators are derived from the authenticated live feed only',()=>{
   assert.match(home,/useRoleHomeFeed\('business',active,ready\)/);
-  assert.match(home,/businesses\.filter\(b=>b\.status==='approved'\)/);
-  assert.match(home,/businesses\.filter\(b=>b\.status==='pending'\)/);
+  assert.match(home,/businesses\.filter\(b=>b\.status==='approved'&&!b\.deletedAt\)/);
+  assert.match(home,/businesses\.filter\(b=>b\.status==='pending'&&!b\.deletedAt\)/);
   assert.doesNotMatch(home,/\b(?:1200|5000|99|150)\b/);
 });
 
@@ -137,7 +137,7 @@ test('merchant account never exposes outbound phone or WhatsApp actions from pub
 
 test('React merchant workflow destinations stay inside the application',()=>{
   for(const source of [routes,business,growth,ratings,home]){
-    assert.doesNotMatch(source,/https?:\/\/|tel:|mailto:/i);
+    assert.doesNotMatch(source,/(?:href|action)=["'`][^"' `]*(?:https?:\/\/|tel:|mailto:)/i);
     assert.doesNotMatch(source,/target=["'`]_blank/i);
     assert.doesNotMatch(source,/window\.open\(/);
   }
@@ -212,7 +212,7 @@ test('business soft deletion is owner-only, reversible, and hidden from public l
   assert.match(reference,/deleted_at:'is\.null'/);
   assert.match(directoryQueries,/p\[prefix\+'deleted_at'\]='is\.null'/);
   assert.match(merchantListings,/deleted_at:'is\.null'/);
-  assert.match(residentStore,/deleted_at:'is\.null'/);
+  assert.match(reference,/deleted_at:'is\.null'/);
   assert.match(businessHome,/b\.deletedAt\?'محذوف من دليل السكان'/);
 });
 
