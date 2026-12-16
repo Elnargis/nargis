@@ -74,6 +74,16 @@ BEGIN
     RAISE EXCEPTION 'restrictive deleted-business guard missing from listing_photos_v5';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid='public.listing_photos_v5'::regclass
+      AND conname='listing_photos_v5_image_b64_check'
+      AND pg_catalog.pg_get_constraintdef(oid) LIKE '%/9j/%'
+      AND pg_catalog.pg_get_constraintdef(oid) LIKE '%UklGR%'
+  ) THEN
+    RAISE EXCEPTION 'listing_photos_v5 must accept legacy JPEG and WebP payloads';
+  END IF;
+
   SELECT pg_catalog.pg_get_viewdef('nargis_public_lookup.visible_business_ids'::regclass, true)
   INTO view_definition;
   IF position('deleted_at' IN view_definition) = 0 THEN
