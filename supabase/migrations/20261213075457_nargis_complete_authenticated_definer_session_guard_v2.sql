@@ -303,6 +303,8 @@ DECLARE
   v_patched text;
   v_pattern constant text := '(?im)^([[:blank:]]*BEGIN[[:blank:]]*)$';
   v_guard constant text := E'BEGIN\n  PERFORM nargis_private.require_active_session();';
+  v_inline_pattern constant text := '(?is)(AS[[:space:]]+\\$[^$]*\\$[[:space:]]*)BEGIN\\b';
+  v_inline_guard constant text := E'\\\\1BEGIN\\n  PERFORM nargis_private.require_active_session();';
   v_internal_callees constant text[] := ARRAY[
     'reply_business_rating',
     'moderate_business_rating',
@@ -342,6 +344,9 @@ BEGIN
     v_definition := pg_get_functiondef(r.oid);
     IF position('PERFORM nargis_private.require_active_session();' IN v_definition) = 0 THEN
       v_patched := regexp_replace(v_definition, v_pattern, v_guard, 'i');
+      if v_patched = v_definition then
+        v_patched := regexp_replace(v_definition, v_inline_pattern, v_inline_guard, 'i');
+      end if;
       IF v_patched = v_definition THEN
         RAISE EXCEPTION 'Could not inject active-session guard into %.% (OID %)',
           r.nspname, r.proname, r.oid;
