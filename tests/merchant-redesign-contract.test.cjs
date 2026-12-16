@@ -198,7 +198,8 @@ test('merchant can save validated social links and residents see only safe HTTPS
   assert.match(residentStore,/visibleBusinessSocialLinks/);
   assert.match(residentStore,/resident-store-socials/);
   assert.match(residentStore,/target="_blank" rel="noopener noreferrer"/);
-  assert.match(reference,/const eligible=batch\.filter\(row=>creativeIds\.has\(row\.id\)\)/);\n  assert.doesNotMatch(reference,/activeBusinessIds/);
+  assert.match(reference,/const eligible=batch\.filter\(row=>creativeIds\.has\(row\.id\)\)/);
+  assert.doesNotMatch(reference,/activeBusinessIds/);
   assert.match(reference,/deleted_at:'is\.null'/);
 });
 
