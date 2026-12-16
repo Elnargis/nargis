@@ -1,6 +1,6 @@
 'use strict';
 const businessCategories=new Set(['shops','food','services','homebiz','delivery','property','health','education','games','car_services']);
-const businessFields='id,name,description,category_id,area_id,public_phone,status,created_at,public_location,hours_text,service_mode,subcategory_id,business_subcategories(name),paused,weekly_hours';
+const businessFields='id,name,description,category_id,area_id,public_phone,status,created_at,public_location,hours_text,service_mode,subcategory_id,business_subcategories(name),paused,weekly_hours,social_links,deleted_at';
 const names={pending:'قيد المراجعة',approved:'منشور',rejected:'مرفوض',suspended:'موقوف'};
 const catName=id=>categories.find(c=>c[0]===id)?.[1]||id;
 const areaName=id=>id==='n1'?'النرجس 1 · 645 فدان':'النرجس 2 · 309 فدان';
@@ -18,7 +18,7 @@ function cardsBusinesses(rows,{mine=false,admin=false}={}){
  }).join('')+'</div>';
 }
 function wireFavorites(){document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=async()=>{if(!api.hasSession()){if(validId(b.dataset.fav))storage.set('nargis-auth-intent13','#store/'+b.dataset.fav);location.hash='account';return}b.disabled=true;try{await api.rest('favorites',{}, {method:'POST',body:{business_id:b.dataset.fav},prefer:'return=minimal'});b.textContent='تم الحفظ'}catch(e){b.textContent=e.status===409?'محفوظ بالفعل':'تعذر الحفظ';b.disabled=false}})}
-async function publicRows({cat,query}={}){const p={select:businessFields,status:'eq.approved',order:'created_at.desc',limit:'100'};if(region.value!=='all')p.area_id='eq.'+region.value;if(cat)p.category_id='eq.'+cat;const rows=await api.rest('businesses',p);return query?rows.filter(b=>normalize(b.name+' '+b.description+' '+catName(b.category_id)).includes(normalize(query))):rows;}
+async function publicRows({cat,query}={}){const p={select:businessFields,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',order:'created_at.desc',limit:'100'};if(region.value!=='all')p.area_id='eq.'+region.value;if(cat)p.category_id='eq.'+cat;const rows=await api.rest('businesses',p);return query?rows.filter(b=>normalize(b.name+' '+b.description+' '+catName(b.category_id)).includes(normalize(query))):rows;}
 function buildingDigits02(value){return String(value??'').trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632)));}
 function validBuilding02(area,value){const s=buildingDigits02(value);return /^[1-9][0-9]{0,2}$/.test(s)&&Number(s)<=(area==='n1'?645:area==='n2'?309:0);}
 function validName02(value){const s=String(value??'').trim().normalize('NFKC'),letters=s.replace(/[^\p{L}]/gu,'').toLowerCase();if(s.length<2||s.length>60||!/^\p{L}[\p{L}\p{M} .'-]*$/u.test(s)||letters.length<2)return false;const words=s.toLowerCase().split(/[\s.'-]+/).map(x=>x.replace(/[^\p{L}]/gu,'')).filter(Boolean);return words.every(w=>w.length>=2&&w.length<=24&&!/(\p{L})\1{2,}/u.test(w)&&!/(\p{L}{2,4})\1{2,}/u.test(w)&&(w.length<8||Math.max(...[...new Set(w)].map(c=>[...w].filter(x=>x===c).length))<=w.length/2));}
