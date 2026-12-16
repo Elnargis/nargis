@@ -197,6 +197,8 @@ test('merchant can save validated social links and residents see only safe HTTPS
   assert.match(residentStore,/visibleBusinessSocialLinks/);
   assert.match(residentStore,/resident-store-socials/);
   assert.match(residentStore,/target="_blank" rel="noopener noreferrer"/);
+  assert.match(reference,/activeBusinessIds\.has\(row\.business_id\)/);
+  assert.match(reference,/deleted_at:'is\.null'/);
 });
 
 test('business soft deletion is owner-only, reversible, and hidden from public listings',()=>{
@@ -229,4 +231,5 @@ test('business profile migration is idempotent and secures owner-only soft-delet
   assert.match(migrationWorkflow,/supabase\/postgres:17\.6\.1\.136/);
   assert.match(migrationWorkflow,/supabase@3\.5\.0 migration new/);
   assert.match(migrationWorkflow,/Apply the generated migration twice/);
+  assert.doesNotMatch(businessMigration,/\bDROP\s+(?:TABLE|COLUMN)\b|\bDELETE\s+FROM\s+public\.businesses\b/i);
 });
