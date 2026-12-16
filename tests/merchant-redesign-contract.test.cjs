@@ -30,6 +30,7 @@ const businessMigration=read('supabase/migrations/20261216091100_nargis_business
 const businessMigrationHardening=read('supabase/migrations/20261216103000_nargis_merchant_soft_delete_rls_hardening.sql');
 const migrationFixture=read('tests/sql/business-social-delete-fixture.sql');
 const migrationAssertions=read('tests/sql/business-social-delete-assertions.sql');
+const migrationFullChainAssertions=read('tests/sql/business-social-delete-full-chain-assertions.sql');
 const migrationWorkflow=read('.github/workflows/nargis-business-migration.yml');
 
 test('merchant redesign keeps the existing business route contract',()=>{
@@ -246,5 +247,8 @@ test('business profile migration is idempotent and secures owner-only soft-delet
   assert.match(migrationAssertions,/campaign update reactivated an ad/);
   assert.match(migrationWorkflow,/20261216103000_nargis_merchant_soft_delete_rls_hardening\.sql/);
   assert.match(migrationWorkflow,/Apply both migrations twice/);
+  assert.match(migrationWorkflow,/tracked-migration-chain/);
+  assert.match(migrationWorkflow,/Apply every tracked NARGIS migration in timestamp order/);
+  assert.match(migrationFullChainAssertions,/merchant profile columns are missing after the tracked migration chain/);
   assert.doesNotMatch(businessMigration,/\bDROP\s+(?:TABLE|COLUMN)\b|\bDELETE\s+FROM\s+public\.businesses\b/i);
 });
