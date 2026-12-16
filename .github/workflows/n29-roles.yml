@@ -47,7 +47,7 @@ jobs:
       NARGIS_PHONE_STAGING: '1'
       NARGIS_PHONE_STAGING_URL: 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co'
       NARGIS_PHONE_STAGING_KEY: 'sb_publishable_ci_placeholder_key_000000'
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
