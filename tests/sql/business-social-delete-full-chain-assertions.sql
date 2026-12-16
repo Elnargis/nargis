@@ -66,12 +66,35 @@ BEGIN
   SELECT count(*) INTO policy_count
   FROM pg_catalog.pg_policies
   WHERE schemaname='public' AND tablename='listing_photos_v5'
-    AND policyname='nargis_listing_photo_deleted_business_guard_v1'
+    AND policyname IN (
+      'nargis_listing_photo_deleted_business_guard_anon_v1',
+      'nargis_listing_photo_deleted_business_guard_auth_v1'
+    )
     AND permissive='RESTRICTIVE' AND cmd='ALL'
-    AND qual LIKE '%deleted_at%'
-    AND with_check LIKE '%deleted_at%';
-  IF policy_count <> 1 THEN
-    RAISE EXCEPTION 'restrictive deleted-business guard missing from listing_photos_v5';
+    AND qual LIKE '%business_not_deleted%';
+  IF policy_count <> 2 THEN
+    RAISE EXCEPTION 'separate anon/auth deleted-business guards missing from listing_photos_v5';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policies
+    WHERE schemaname='public' AND tablename='listing_photos_v5'
+      AND policyname='nargis_listing_photo_deleted_business_guard_anon_v1'
+      AND roles @> ARRAY['anon']::name[]
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policies
+    WHERE schemaname='public' AND tablename='listing_photos_v5'
+      AND policyname='nargis_listing_photo_deleted_business_guard_auth_v1'
+      AND roles @> ARRAY['authenticated']::name[]
+  ) THEN
+    RAISE EXCEPTION 'listing photo deleted-business policies have incorrect role scopes';
+  END IF;
+
+  IF pg_catalog.pg_get_functiondef('public.merchant_soft_delete_business(uuid)'::regprocedure)
+       NOT ILIKE '%require_active_session%'
+     OR pg_catalog.pg_get_functiondef('public.merchant_restore_business(uuid)'::regprocedure)
+       NOT ILIKE '%require_active_session%' THEN
+    RAISE EXCEPTION 'merchant archive/restore RPCs do not enforce active account sessions';
   END IF;
 
   IF NOT EXISTS (
