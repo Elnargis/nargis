@@ -88,7 +88,7 @@ async function main() {
       const request = route.request();
       const url = new URL(request.url());
       if (url.origin === BASE_URL) return route.continue();
-      if (!/^[a-z0-9-]+\\.supabase\\.co$/i.test(url.hostname)) return route.abort();
+      if (!/^[a-z0-9-]+\.supabase\.co$/i.test(url.hostname)) return route.abort();
 
       const method = request.method().toUpperCase();
       const path = url.pathname;
