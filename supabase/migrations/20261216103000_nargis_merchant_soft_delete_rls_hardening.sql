@@ -159,7 +159,6 @@ BEGIN
           WHERE c.id = listing_photos_v5.catalog_id
             AND (
               b.deleted_at IS NULL
-              OR b.owner_id = (SELECT auth.uid())
               OR EXISTS (
                 SELECT 1 FROM public.admin_members a
                 WHERE a.user_id = (SELECT auth.uid())
@@ -173,7 +172,6 @@ BEGIN
           WHERE o.id = listing_photos_v5.offer_id
             AND (
               b.deleted_at IS NULL
-              OR b.owner_id = (SELECT auth.uid())
               OR EXISTS (
                 SELECT 1 FROM public.admin_members a
                 WHERE a.user_id = (SELECT auth.uid())
