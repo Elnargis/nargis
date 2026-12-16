@@ -10,14 +10,13 @@ BEGIN
 END
 $roles$;
 
-CREATE SCHEMA IF NOT EXISTS auth;
-CREATE OR REPLACE FUNCTION auth.uid()
-RETURNS uuid
-LANGUAGE sql
-STABLE
-AS $function$
-  SELECT NULLIF(pg_catalog.current_setting('request.jwt.claim.sub', true), '')::uuid
-$function$;
+DO $auth$
+BEGIN
+  IF pg_catalog.to_regprocedure('auth.uid()') IS NULL THEN
+    RAISE EXCEPTION 'Supabase auth.uid() is required in the isolated Supabase Postgres image';
+  END IF;
+END
+$auth$;
 
 CREATE TABLE public.businesses (
   id uuid PRIMARY KEY,
