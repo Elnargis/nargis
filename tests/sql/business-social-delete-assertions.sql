@@ -121,6 +121,16 @@ BEGIN
   IF (SELECT count(*) FROM public.catalog_items WHERE business_id='11111111-1111-4111-8111-111111111111') <> 0 THEN
     RAISE EXCEPTION 'anon can still read catalog rows for a deleted business';
   END IF;
+  IF (SELECT count(*) FROM public.listing_photos_v5
+      WHERE catalog_id='33333333-3333-4333-8333-333333333333'
+         OR offer_id='88888888-8888-4888-8888-888888888888') <> 0 THEN
+    RAISE EXCEPTION 'anon can still read listing photos linked indirectly to a deleted business';
+  END IF;
+  IF (SELECT count(*) FROM public.listing_photos_v5
+      WHERE catalog_id='44444444-4444-4444-8444-444444444444'
+         OR offer_id='99999999-9999-4999-8999-999999999999') <> 2 THEN
+    RAISE EXCEPTION 'anon cannot read listing photos for an active business';
+  END IF;
   IF (SELECT count(*) FROM public.ad_campaigns_v1 WHERE id='55555555-5555-4555-8555-555555555555') <> 0 THEN
     RAISE EXCEPTION 'anon can still read a disabled deleted-business campaign';
   END IF;
@@ -150,6 +160,19 @@ BEGIN
   IF (SELECT count(*) FROM public.catalog_items WHERE business_id='11111111-1111-4111-8111-111111111111') <> 0 THEN
     RAISE EXCEPTION 'owner can still read linked catalog after deletion';
   END IF;
+  IF (SELECT count(*) FROM public.listing_photos_v5
+      WHERE catalog_id='33333333-3333-4333-8333-333333333333'
+         OR offer_id='88888888-8888-4888-8888-888888888888') <> 2 THEN
+    RAISE EXCEPTION 'owner cannot inspect archived listing photos for recovery';
+  END IF;
+  BEGIN
+    UPDATE public.listing_photos_v5
+    SET image_b64='owner-edit-must-be-blocked'
+    WHERE catalog_id='33333333-3333-4333-8333-333333333333';
+    RAISE EXCEPTION 'owner unexpectedly edited a photo for an archived business';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
   UPDATE public.businesses
   SET name='تعديل ممنوع'
   WHERE id='11111111-1111-4111-8111-111111111111';
@@ -211,3 +234,16 @@ BEGIN
   END IF;
 END
 $restored$;
+
+SELECT pg_catalog.set_config('request.jwt.claim.sub','',false);
+SET ROLE anon;
+DO $restored_photo_visibility$
+BEGIN
+  IF (SELECT count(*) FROM public.listing_photos_v5
+      WHERE catalog_id='33333333-3333-4333-8333-333333333333'
+         OR offer_id='88888888-8888-4888-8888-888888888888') <> 2 THEN
+    RAISE EXCEPTION 'restored business listing photos did not become publicly visible again';
+  END IF;
+END
+$restored_photo_visibility$;
+RESET ROLE;
