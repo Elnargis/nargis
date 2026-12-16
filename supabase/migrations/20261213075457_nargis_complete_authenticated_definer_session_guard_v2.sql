@@ -303,7 +303,7 @@ DECLARE
   v_patched text;
   v_pattern constant text := '(?im)^([[:blank:]]*BEGIN[[:blank:]]*)$';
   v_guard constant text := E'BEGIN\n  PERFORM nargis_private.require_active_session();';
-  v_inline_pattern constant text := '(?is)(AS[[:space:]]+\$[^$]*\$[[:space:]]*)BEGIN\b';
+  v_inline_pattern constant text := '(?is)(AS[[:space:]]+\$[^$]*\$[[:space:]]*)BEGIN\M';
   v_inline_guard constant text := E'\\1BEGIN\\n  PERFORM nargis_private.require_active_session();';
   v_internal_callees constant text[] := ARRAY[
     'reply_business_rating',
