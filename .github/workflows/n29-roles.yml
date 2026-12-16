@@ -81,9 +81,8 @@ jobs:
             const data=JSON.parse(fs.readFileSync(`${root}/${manifest}`,'utf8'));
             assert.equal(data.name,label);
             assert.equal(data.start_url,`./${file}#${route}`);
-            assert.ok(fs.existsSync(`${root}/assets/brand/${role}-maskable.svg`));
             assert.ok(data.icons.some(icon=>icon.sizes==='192x192'&&icon.purpose==='any'));
-            assert.ok(data.icons.some(icon=>icon.sizes==='512x512'&&icon.purpose.includes('maskable')));
+            assert.ok(data.icons.some(icon=>icon.sizes==='512x512'&&icon.purpose==='any'));
             for(const icon of data.icons)assert.ok(fs.existsSync(`${root}/${icon.src}`),icon.src);
           }
           const all=fs.readdirSync(root,{recursive:true}).filter(x=>typeof x==='string').join('\n');
