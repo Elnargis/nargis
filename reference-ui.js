@@ -175,8 +175,8 @@ window.nargisPrepareListingPhotoV5=async file=>photoDataURL(await compressPhoto(
 window.nargisSaveListingPhotoV5=async function(kind,id,src){
  const key=listingPhotoKeyV5(kind);
  if(!key||!validId(id)||demoOn()||!api.hasSession())throw Error('سجّل الدخول إلى نشاطك أولًا.');
- const data=typeof src==='string'?src.slice('data:image/jpeg;base64,'.length):'';
- if(photoDataURL(data)!==src)throw Error('صيغة الصورة غير صالحة.');
+ const match=typeof src==='string'?/^data:image\/(?:jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(src):null,data=match?.[1]||'';
+ if(!data||photoDataURL(data)!==src)throw Error('صيغة الصورة غير صالحة.');
  const old=await window.nargisListingPhotoV5(kind,id,true);
  if(old?.status==='suspended')throw Error('الصورة موقوفة من الإدارة.');
  const rows=await api.rest('listing_photos_v5',old?{id:'eq.'+old.id,review_revision:'eq.'+old.revision}:{},{method:old?'PATCH':'POST',body:old?{image_b64:data}:{[key]:id,image_b64:data},prefer:'return=representation'});
