@@ -156,6 +156,3 @@ CREATE POLICY ad_campaign_public_v1 ON public.ad_campaigns_v1
   USING (enabled AND (business_id IS NULL OR EXISTS (
     SELECT 1 FROM public.businesses b WHERE b.id=business_id AND b.status='approved'
   )));
-
-INSERT INTO public.businesses (id, owner_id, name, status)
-VALUES ('88888888-8888-4888-8888-888888888888','cccccccc-cccc-4ccc-8ccc-cccccccccccc','متجر اختبار ثالث','approved');
