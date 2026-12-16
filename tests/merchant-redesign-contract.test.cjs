@@ -14,6 +14,8 @@ const styles=read('src/merchant-redesign.css');
 const businessHtml=read('business.html');
 const reference=read('reference-ui.js');
 const residentStyles=read('style.css');
+const photoPipeline=read('n09.js');
+const listingPhoto=read('src/listing-photo-v5.jsx');
 const businessManifest=JSON.parse(read('business.webmanifest'));
 const backend=read('backend.js');
 const merchantListings=read('n02.js');
@@ -138,4 +140,16 @@ test('merchant business names are capped at 40 characters and never clipped in r
   assert.match(reference,/draft\.name\.slice\(0,40\)/);
   assert.match(reference,/payload\.name\.length>40/);
   assert.match(residentStyles,/\.business h2\{display:block;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere/);
+});
+
+
+test('merchant image uploads accept supported image formats and persist compact WebP while keeping old JPEG readable',()=>{
+  assert.match(photoPipeline,/String\(file\.type\|\|''\)\.startsWith\('image\/'\)/);
+  assert.match(photoPipeline,/file\.size>8\*1024\*1024/);
+  assert.match(photoPipeline,/canvas\.toDataURL\('image\/webp',q\)/);
+  assert.match(photoPipeline,/b64\.startsWith\('\/9j\/'\).*b64\.startsWith\('UklGR'\)/);
+  assert.match(photoPipeline,/const PHOTO_MAX=128000/);
+  assert.match(photoPipeline,/accept="image\/\*" required/);
+  assert.match(reference,/data:image\\\/(?:jpeg\|webp\);base64,/);
+  assert.match(listingPhoto,/accept="image\/\*"/);
 });
