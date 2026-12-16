@@ -234,8 +234,7 @@ test('business profile migration is idempotent and secures owner-only soft-delet
   assert.match(migrationWorkflow,/supabase\/postgres:17\.6\.1\.136/);
   assert.match(migrationWorkflow,/supabase@3\.5\.0 migration new/);
   assert.match(businessMigrationHardening,/GRANT SELECT \(social_links, deleted_at\)/);
-  assert.match(businessMigrationHardening,/GRANT INSERT \(social_links\)/);
-  assert.match(businessMigrationHardening,/GRANT UPDATE \(social_links\)/);
+  assert.match(businessMigrationHardening,/GRANT INSERT \(social_links\), UPDATE \(social_links\)/);
   assert.match(businessMigrationHardening,/AS RESTRICTIVE FOR SELECT TO anon/);
   assert.match(businessMigrationHardening,/AS RESTRICTIVE FOR UPDATE TO authenticated/);
   assert.match(businessMigrationHardening,/nargis_business_not_deleted_anon_v1/);
