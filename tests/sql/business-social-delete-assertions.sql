@@ -162,17 +162,16 @@ BEGIN
   END IF;
   IF (SELECT count(*) FROM public.listing_photos_v5
       WHERE catalog_id='33333333-3333-4333-8333-333333333333'
-         OR offer_id='88888888-8888-4888-8888-888888888888') <> 2 THEN
-    RAISE EXCEPTION 'owner cannot inspect archived listing photos for recovery';
+         OR offer_id='88888888-8888-4888-8888-888888888888') <> 0 THEN
+    RAISE EXCEPTION 'owner can still read listing photos linked to an archived business';
   END IF;
-  BEGIN
-    UPDATE public.listing_photos_v5
-    SET image_b64='owner-edit-must-be-blocked'
-    WHERE catalog_id='33333333-3333-4333-8333-333333333333';
+  UPDATE public.listing_photos_v5
+  SET image_b64='owner-edit-must-be-blocked'
+  WHERE catalog_id='33333333-3333-4333-8333-333333333333';
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 0 THEN
     RAISE EXCEPTION 'owner unexpectedly edited a photo for an archived business';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
-  END;
+  END IF;
   UPDATE public.businesses
   SET name='تعديل ممنوع'
   WHERE id='11111111-1111-4111-8111-111111111111';
