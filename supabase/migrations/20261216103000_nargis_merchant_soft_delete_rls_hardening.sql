@@ -189,6 +189,56 @@ CREATE TRIGGER nargis_disable_deleted_business_campaigns_v1
   WHEN (OLD.deleted_at IS DISTINCT FROM NEW.deleted_at AND NEW.deleted_at IS NOT NULL)
   EXECUTE FUNCTION nargis_private.disable_deleted_business_campaigns_v1();
 
+-- Prevent an admin save or any later campaign edit from reactivating an
+-- ad whose destination or advertiser belongs to a merchant-deleted business.
+CREATE OR REPLACE FUNCTION nargis_private.guard_deleted_business_campaign_v1()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  linked_business_id uuid;
+BEGIN
+  linked_business_id := NEW.business_id;
+
+  IF linked_business_id IS NULL THEN
+    IF NEW.target_kind = 'business' THEN
+      linked_business_id := NEW.target_value::uuid;
+    ELSIF NEW.target_kind = 'product' THEN
+      SELECT i.business_id INTO linked_business_id
+      FROM public.catalog_items i
+      WHERE i.id = NEW.target_value::uuid;
+    ELSIF NEW.target_kind = 'offer' THEN
+      SELECT o.business_id INTO linked_business_id
+      FROM public.offers o
+      WHERE o.id = NEW.target_value::uuid;
+    END IF;
+  END IF;
+
+  IF linked_business_id IS NOT NULL
+     AND EXISTS (
+       SELECT 1 FROM public.businesses b
+       WHERE b.id = linked_business_id AND b.deleted_at IS NOT NULL
+     ) THEN
+    NEW.enabled := false;
+  END IF;
+
+  RETURN NEW;
+END
+$function$;
+
+REVOKE ALL ON FUNCTION nargis_private.guard_deleted_business_campaign_v1() FROM PUBLIC;
+REVOKE ALL ON FUNCTION nargis_private.guard_deleted_business_campaign_v1() FROM anon;
+REVOKE ALL ON FUNCTION nargis_private.guard_deleted_business_campaign_v1() FROM authenticated;
+
+DROP TRIGGER IF EXISTS nargis_guard_deleted_business_campaign_v1 ON public.ad_campaigns_v1;
+CREATE TRIGGER nargis_guard_deleted_business_campaign_v1
+  BEFORE INSERT OR UPDATE OF enabled, business_id, target_kind, target_value
+  ON public.ad_campaigns_v1
+  FOR EACH ROW
+  EXECUTE FUNCTION nargis_private.guard_deleted_business_campaign_v1();
+
 COMMENT ON POLICY nargis_merchant_deleted_read_anon_v1 ON public.businesses IS
   'Anonymous readers cannot see merchant-soft-deleted businesses.';
 COMMENT ON POLICY nargis_merchant_deleted_update_guard_v1 ON public.businesses IS
