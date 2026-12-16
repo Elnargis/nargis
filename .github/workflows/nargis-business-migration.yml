@@ -187,6 +187,14 @@ jobs:
           ALTER TABLE auth.sessions
             ADD COLUMN IF NOT EXISTS user_id uuid,
             ADD COLUMN IF NOT EXISTS not_after timestamptz;
+          CREATE OR REPLACE FUNCTION auth.jwt()
+          RETURNS jsonb
+          LANGUAGE sql
+          STABLE
+          AS $
+            SELECT COALESCE(NULLIF(current_setting('request.jwt.claims', true), ''), '{}')::jsonb;
+          $;
+          GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
           SQL
       - name: Apply every tracked NARGIS migration in timestamp order
         run: |
