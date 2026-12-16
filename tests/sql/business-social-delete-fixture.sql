@@ -49,6 +49,7 @@ VALUES
   ('22222222-2222-4222-8222-222222222222','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','متجر آخر','approved');
 
 ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.businesses FROM anon, authenticated;
 GRANT SELECT (id,name,status,paused,area_id,category_id,created_at,admin_deleted_at,admin_paused,admin_paused_until) ON public.businesses TO anon;
 GRANT SELECT ON public.businesses TO authenticated;
 GRANT UPDATE(name) ON public.businesses TO authenticated;
