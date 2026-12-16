@@ -80,6 +80,32 @@ BEGIN
 END
 $deleted$;
 
+-- A later admin save must not reactivate an ad linked by business_id or
+-- by its target reference after the business has been deleted.
+UPDATE public.ad_campaigns_v1
+SET enabled=true
+WHERE id='55555555-5555-4555-8555-555555555555';
+
+INSERT INTO public.ad_campaigns_v1(id,business_id,target_kind,target_value,enabled)
+VALUES (
+  '88888888-8888-4888-8888-888888888888',
+  NULL,
+  'business',
+  '11111111-1111-4111-8111-111111111111',
+  true
+);
+
+DO $campaign_guard$
+BEGIN
+  IF (SELECT enabled FROM public.ad_campaigns_v1 WHERE id='55555555-5555-4555-8555-555555555555') IS TRUE THEN
+    RAISE EXCEPTION 'campaign update reactivated an ad for a deleted advertiser';
+  END IF;
+  IF (SELECT enabled FROM public.ad_campaigns_v1 WHERE id='88888888-8888-4888-8888-888888888888') IS TRUE THEN
+    RAISE EXCEPTION 'campaign insert activated an ad targeting a deleted business';
+  END IF;
+END
+$campaign_guard$;
+
 -- Anonymous reads must hide the deleted business and every RLS-protected
 -- child row, while keeping active and unlinked campaigns visible.
 SELECT pg_catalog.set_config('request.jwt.claim.sub','',false);
