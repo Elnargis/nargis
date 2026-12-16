@@ -71,6 +71,10 @@ jobs:
         run: npm install --no-save --package-lock=false playwright
       - name: Install Chromium
         run: npx playwright install chromium
+      - name: Verify merchant activity photo failures and manual retry on Cloudflare Preview (Supabase reads mocked; writes blocked)
+        env:
+          NARGIS_BUSINESS_PREVIEW_URL: https://work-nargis-business-home-ph.nargis-business.pages.dev
+        run: node tests/browser/business-home-photo-resilience.preview.cjs
       - name: Measure shell and legacy readiness in Chromium for all roles
         run: node tests/browser/progressive-app-shell.browser.cjs
       - name: Verify resident/business data loading, guest smart ads, and browser cache isolation

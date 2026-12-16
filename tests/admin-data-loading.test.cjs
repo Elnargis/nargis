@@ -77,7 +77,7 @@ test('admin queue home reuses cached data and does not show loading on a fresh r
   assert.match(home, /const isAdminReview = role === 'control'/);
   assert.match(home, /roleHomeCache\.get\(key\)/);
   assert.match(home, /ADMIN_REVIEW_TIMEOUT_MS = 10000/);
-  assert.match(home, /ROLE_HOME_TIMEOUT_MS = 7000/);
+  assert.match(home, /ROLE_HOME_TIMEOUT_MS = 22000/);
   assert.match(home, /role==='control'\|\|role==='business'/);
 });
 
