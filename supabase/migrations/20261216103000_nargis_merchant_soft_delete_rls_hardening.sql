@@ -245,6 +245,32 @@ CREATE TRIGGER nargis_guard_deleted_business_campaign_v1
   FOR EACH ROW
   EXECUTE FUNCTION nargis_private.guard_deleted_business_campaign_v1();
 
+-- Backfill any already-existing campaigns that reference a deleted
+-- advertiser or destination. The trigger above keeps future writes disabled.
+UPDATE public.ad_campaigns_v1 c
+SET enabled = false
+WHERE c.enabled IS TRUE
+  AND (
+    (c.business_id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM public.businesses b
+      WHERE b.id = c.business_id AND b.deleted_at IS NOT NULL
+    ))
+    OR (c.target_kind = 'business' AND EXISTS (
+      SELECT 1 FROM public.businesses b
+      WHERE b.id = c.target_value::uuid AND b.deleted_at IS NOT NULL
+    ))
+    OR (c.target_kind = 'product' AND EXISTS (
+      SELECT 1 FROM public.catalog_items i
+      JOIN public.businesses b ON b.id = i.business_id
+      WHERE i.id = c.target_value::uuid AND b.deleted_at IS NOT NULL
+    ))
+    OR (c.target_kind = 'offer' AND EXISTS (
+      SELECT 1 FROM public.offers o
+      JOIN public.businesses b ON b.id = o.business_id
+      WHERE o.id = c.target_value::uuid AND b.deleted_at IS NOT NULL
+    ))
+  );
+
 COMMENT ON POLICY nargis_merchant_deleted_read_anon_v1 ON public.businesses IS
   'Anonymous readers cannot see merchant-soft-deleted businesses.';
 COMMENT ON POLICY nargis_merchant_deleted_update_guard_v1 ON public.businesses IS
