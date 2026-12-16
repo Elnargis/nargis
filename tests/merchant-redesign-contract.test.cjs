@@ -23,6 +23,13 @@ const businessManifest=JSON.parse(read('business.webmanifest'));
 const backend=read('backend.js');
 const merchantListings=read('n02.js');
 const merchantCommunity=read('n04.js');
+const directoryQueries=read('n03.js');
+const residentStore=read('src/resident-store-workspace.jsx');
+const businessHome=read('src/business-home-workspace.jsx');
+const businessMigration=read('supabase/migrations/20261216091100_nargis_business_social_links_soft_delete.sql');
+const migrationFixture=read('tests/sql/business-social-delete-fixture.sql');
+const migrationAssertions=read('tests/sql/business-social-delete-assertions.sql');
+const migrationWorkflow=read('.github/workflows/nargis-business-migration.yml');
 
 test('merchant redesign keeps the existing business route contract',()=>{
   for(const route of ["routeHash==='#mine'","routeHash==='#growth'","routeHash.startsWith('#rating-feedback/')","routeHash==='#business/new'","routeHash.startsWith('#edit/')","routeHash.startsWith('#manage/')","routeHash.startsWith('#item/')"])assert.ok(routes.includes(route),route);
@@ -179,4 +186,47 @@ test('admin can reach request moderation and campaign approval/rejection from th
   assert.match(growthAdmin,/open=\{!d\.packages\.some\(p=>p\.enabled\)\}/);
   assert.match(growthAdmin,/اكتب سبب الرفض الذي سيظهر للتاجر/);
   assert.match(growthAdmin,/onClick=\{reject\}/);
+});
+
+
+test('merchant can save validated social links and residents see only safe HTTPS platform links',()=>{
+  for(const platform of ['facebook','instagram','tiktok','youtube','website'])assert.match(business,new RegExp(platform));
+  assert.match(reference,/normalizeBusinessSocialLinks/);
+  assert.match(reference,/url\.protocol!=='https:'/);
+  assert.match(reference,/businessSocialHosts/);
+  assert.match(residentStore,/visibleBusinessSocialLinks/);
+  assert.match(residentStore,/resident-store-socials/);
+  assert.match(residentStore,/target="_blank" rel="noopener noreferrer"/);
+});
+
+test('business soft deletion is owner-only, reversible, and hidden from public listings',()=>{
+  assert.match(business,/window\.nargisSoftDeleteBusiness\(businessId\)/);
+  assert.match(business,/window\.nargisRestoreBusiness\(businessId\)/);
+  assert.match(business,/إخفاء النشاط من دليل السكان/);
+  assert.match(business,/استعادة النشاط/);
+  assert.match(reference,/merchant_soft_delete_business/);
+  assert.match(reference,/merchant_restore_business/);
+  assert.match(reference,/owner_id:'eq.'\+user\.id/);
+  assert.match(reference,/deleted_at:'is\.null'/);
+  assert.match(directoryQueries,/p\[prefix\+'deleted_at'\]='is\.null'/);
+  assert.match(merchantListings,/deleted_at:'is\.null'/);
+  assert.match(residentStore,/deleted_at:'is\.null'/);
+  assert.match(businessHome,/b\.deletedAt\?'محذوف من دليل السكان'/);
+});
+
+test('business profile migration is idempotent and secures owner-only soft-delete RPCs',()=>{
+  assert.match(businessMigration,/ADD COLUMN IF NOT EXISTS social_links jsonb/);
+  assert.match(businessMigration,/ADD COLUMN IF NOT EXISTS deleted_at timestamptz/);
+  assert.match(businessMigration,/CHECK \(pg_catalog\.jsonb_typeof\(social_links\) = 'object'\)/);
+  assert.match(businessMigration,/SECURITY DEFINER/);
+  assert.match(businessMigration,/SET search_path = ''/);
+  assert.match(businessMigration,/AND owner_id = auth\.uid\(\)/);
+  assert.match(businessMigration,/REVOKE ALL ON FUNCTION public\.merchant_soft_delete_business\(uuid\) FROM PUBLIC/);
+  assert.match(businessMigration,/GRANT EXECUTE ON FUNCTION public\.merchant_soft_delete_business\(uuid\) TO authenticated/);
+  assert.match(migrationFixture,/CREATE TABLE public\.businesses/);
+  assert.match(migrationAssertions,/non-owner unexpectedly restored/);
+  assert.match(migrationAssertions,/unauthenticated user unexpectedly deleted/);
+  assert.match(migrationWorkflow,/supabase\/postgres:17\.6\.1\.136/);
+  assert.match(migrationWorkflow,/supabase@3\.5\.0 migration new/);
+  assert.match(migrationWorkflow,/Apply the generated migration twice/);
 });
