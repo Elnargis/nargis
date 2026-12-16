@@ -151,6 +151,33 @@ jobs:
           GRANT SELECT ON storage.buckets TO anon, authenticated, service_role;
           GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated, service_role;
           SQL
+      - name: Initialize isolated Supabase Auth identity metadata
+        run: |
+          container="$(docker ps --filter ancestor=supabase/postgres:17.6.1.136 --format '{{.ID}}' | head -n 1)"
+          test -n "$container"
+          docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS auth;
+          CREATE TABLE IF NOT EXISTS auth.users (
+            id uuid PRIMARY KEY,
+            email text,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          ALTER TABLE auth.users
+            ADD COLUMN IF NOT EXISTS email text,
+            ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz,
+            ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+            ADD COLUMN IF NOT EXISTS phone text,
+            ADD COLUMN IF NOT EXISTS phone_confirmed_at timestamptz,
+            ADD COLUMN IF NOT EXISTS phone_change text,
+            ADD COLUMN IF NOT EXISTS email_change text;
+          CREATE TABLE IF NOT EXISTS auth.identities (
+            user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+            provider text NOT NULL
+          );
+          ALTER TABLE auth.identities
+            ADD COLUMN IF NOT EXISTS user_id uuid,
+            ADD COLUMN IF NOT EXISTS provider text;
+          SQL
       - name: Apply every tracked NARGIS migration in timestamp order
         run: |
           set -euo pipefail
