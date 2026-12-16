@@ -160,7 +160,15 @@ jobs:
           test -n "$container"
           echo "Applying ${#migrations[@]} tracked migration files to isolated Supabase PostgreSQL 17."
           for migration in "${migrations[@]}"; do
-            echo "::group::$(basename "$migration")"
+            migration_name="$(basename "$migration")"
+            if [[ "$migration_name" == "20261210070710_nargis_cleanup_v2_foreign_key_indexes.sql" ]]; then
+              relation_exists="$(docker exec "$container" psql -U supabase_admin -d postgres -Atc "SELECT to_regclass('nargis_private.admin_access_requests_v5') IS NOT NULL")"
+              if [[ "$relation_exists" != "t" ]]; then
+                echo "::error::Tracked migration $migration_name requires nargis_private.admin_access_requests_v5, but no earlier tracked migration creates it. Reconcile the missing baseline before hosted rollout."
+                exit 1
+              fi
+            fi
+            echo "::group::$migration_name"
             docker exec -i "$container" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 < "$migration"
             echo "::endgroup::"
           done
