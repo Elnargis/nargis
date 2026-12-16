@@ -113,6 +113,41 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -Atc "SELECT version();" | grep -q 'PostgreSQL 17\.'
           psql -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM pg_available_extensions WHERE name IN ('pgcrypto','postgis','pg_stat_statements');" | grep -qx '3'
+      - name: Initialize the isolated Supabase Storage metadata schema
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS storage;
+          CREATE TABLE IF NOT EXISTS storage.buckets (
+            id text PRIMARY KEY,
+            name text NOT NULL,
+            owner uuid,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now(),
+            public boolean NOT NULL DEFAULT false,
+            file_size_limit bigint,
+            allowed_mime_types text[],
+            owner_id text
+          );
+          CREATE TABLE IF NOT EXISTS storage.objects (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            bucket_id text REFERENCES storage.buckets(id),
+            name text NOT NULL,
+            owner uuid,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now(),
+            last_accessed_at timestamptz,
+            metadata jsonb,
+            path_tokens text[],
+            version text,
+            owner_id text,
+            user_metadata jsonb,
+            UNIQUE(bucket_id,name)
+          );
+          ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+          GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+          GRANT SELECT ON storage.buckets TO anon, authenticated, service_role;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated, service_role;
+          SQL
       - name: Apply every tracked NARGIS migration in timestamp order
         run: |
           set -euo pipefail
