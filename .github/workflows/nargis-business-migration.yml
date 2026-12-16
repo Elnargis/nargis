@@ -117,6 +117,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA IF NOT EXISTS storage;
+          GRANT USAGE, CREATE ON SCHEMA storage TO postgres;
           CREATE TABLE IF NOT EXISTS storage.buckets (
             id text PRIMARY KEY,
             name text NOT NULL,
