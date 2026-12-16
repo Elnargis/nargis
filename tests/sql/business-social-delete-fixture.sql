@@ -140,6 +140,27 @@ CREATE POLICY catalog_items_owner_insert ON public.catalog_items
     WHERE b.id=business_id AND b.owner_id=(SELECT auth.uid()) AND b.status='approved'
   ));
 
+CREATE TABLE public.offers (
+  id uuid PRIMARY KEY,
+  business_id uuid NOT NULL REFERENCES public.businesses(id),
+  status text NOT NULL DEFAULT 'pending'
+);
+ALTER TABLE public.offers ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.offers TO anon, authenticated;
+CREATE POLICY offers_anon_read ON public.offers
+  FOR SELECT TO anon
+  USING (status='approved' AND EXISTS (
+    SELECT 1 FROM public.businesses b WHERE b.id=business_id AND b.status='approved'
+  ));
+CREATE POLICY offers_authenticated_read ON public.offers
+  FOR SELECT TO authenticated
+  USING (
+    (status='approved' AND EXISTS (
+      SELECT 1 FROM public.businesses b WHERE b.id=business_id AND b.status='approved'
+    ))
+    OR EXISTS (SELECT 1 FROM public.businesses b WHERE b.id=business_id AND b.owner_id=(SELECT auth.uid()))
+  );
+
 CREATE TABLE public.ad_campaigns_v1 (
   id uuid PRIMARY KEY,
   business_id uuid REFERENCES public.businesses(id),
