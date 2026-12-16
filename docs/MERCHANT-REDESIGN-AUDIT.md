@@ -159,3 +159,16 @@ The follow-up migration `20261216103000_nargis_merchant_soft_delete_rls_hardenin
 - Disables linked ad campaigns when a business is soft-deleted. Restoring the business does not silently reactivate a campaign.
 
 The updated isolated PostgreSQL 17 fixture models the relevant current policy shape for businesses, directory sections, catalog items, and ad campaigns. Its assertions cover anonymous visibility, owner recovery visibility, blocked edits and catalog writes, public column grants, campaign shutdown, idempotent application, and restoration. This remains an isolated compatibility fixture, not a restore of the hosted NARGIS schema and not proof of the hosted migration ledger.
+
+
+## Full tracked migration-chain blocker
+
+A separate clean-database run against the tracked migration chain (77 SQL files, Supabase PostgreSQL 17.6.1.136) exposed a pre-existing missing prerequisite before it reaches the new merchant migrations:
+
+- `20261210070710_nargis_cleanup_v2_foreign_key_indexes.sql` creates an index on `nargis_private.admin_access_requests_v5(decided_by)`, but the relation does not exist at that point.
+- A scan of all tracked migration files found no `CREATE TABLE` for `nargis_private.admin_access_requests_v5`. The later `20261211122340_nargis_superadmin_control_v1.sql` also inserts into this table without creating it.
+- The full-chain workflow now stops with an explicit missing-baseline diagnostic rather than masking the problem with a guessed table definition.
+
+This is an existing migration-history gap, not introduced by PR #30. The exact table constraints, RLS, grants, and lifecycle are not established by the later INSERT alone. Do not synthesize a production table or assume the hosted database has the same state. The missing baseline must be recovered from its authoritative SQL/source or reconciled against an explicitly approved read-only schema source before the full migration chain can be certified.
+
+The two PR #30 migrations themselves still pass the isolated PostgreSQL 17.6.1.136 behavior fixture: applied twice, with grants, RLS visibility, archived-write denial, campaign shutdown/reactivation prevention, and restore assertions all passing. The full tracked-chain job remains a deliberate blocker until the pre-existing prerequisite is resolved.
