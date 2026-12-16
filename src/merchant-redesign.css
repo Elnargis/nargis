@@ -362,3 +362,19 @@ body[data-app-role="business"] .growth-page .studio-campaign-card>small{color:va
  body[data-app-role="business"] .rating-feedback-page .quality-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}
  body[data-app-role="business"] .rating-feedback-page .quality-review-top{align-items:flex-start;flex-direction:column}
 }
+
+/* Guided merchant ad request */
+body[data-app-role="business"] .merchant-ad-wizard{display:grid;gap:16px}
+body[data-app-role="business"] .merchant-ad-wizard-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+body[data-app-role="business"] .merchant-ad-wizard-head h2{margin:4px 0 0;font-size:19px}
+body[data-app-role="business"] .merchant-ad-wizard-head small,body[data-app-role="business"] .merchant-ad-wizard-head>span{color:var(--merchant-muted);font-size:11px;font-weight:700}
+body[data-app-role="business"] .merchant-ad-wizard-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+body[data-app-role="business"] .merchant-ad-wizard-progress i{height:5px;border-radius:99px;background:#E5E7EB}
+body[data-app-role="business"] .merchant-ad-wizard-progress i[data-active="true"]{background:var(--merchant-orange)}
+body[data-app-role="business"] .merchant-ad-step{display:grid;gap:13px}
+body[data-app-role="business"] .merchant-ad-step h3{margin:0;font-size:15px}
+body[data-app-role="business"] .merchant-ad-step .field{margin:0}
+body[data-app-role="business"] .merchant-ad-step-actions{display:flex;gap:8px;flex-wrap:wrap}
+body[data-app-role="business"] .merchant-ad-step-actions .btn{flex:1}
+body[data-app-role="business"] .merchant-ad-step .ad-placement h4{margin:0 0 8px;font-size:13px}
+@media(max-width:480px){body[data-app-role="business"] .merchant-ad-wizard{padding:14px}body[data-app-role="business"] .merchant-ad-wizard-head h2{font-size:16px}}
