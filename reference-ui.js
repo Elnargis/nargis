@@ -515,7 +515,7 @@ window.nargisGrowthRead=async function(admin=false){
  const [packages,requests,businesses,campaigns,trialPolicies]=await Promise.all([
  api.rest('ad_packages_v1',{select:'id,title,placements,duration_days,price,enabled',order:'id.asc'}),
  api.rest('ad_requests_v1',{select:'id,business_id,package_id,goal,title,notes,preferred_days,budget,creative_type,needs_design,trial_requested,status,quoted_price,admin_message,campaign_id,created_at',...(admin?{}:{requester_id:'eq.'+u.id}),order:'created_at.desc,id.asc',limit:'100'}),
- admin?[]:api.rest('businesses',{select:'id,name,category_id,area_id',owner_id:'eq.'+u.id,status:'eq.approved',paused:'eq.false',limit:'100'}),
+ admin?[]:api.rest('businesses',{select:'id,name,category_id,area_id',owner_id:'eq.'+u.id,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:'100'}),
  admin?api.rest('ad_campaigns_v1',{select:'id,title,business_id',order:'created_at.desc,id.asc',limit:'100'}):api.rpc('merchant_ad_campaigns_v1',{}),api.rest('ad_trial_policy_v2',{select:'enabled,duration_days,max_awards',singleton:'eq.true',limit:'1'})
  ]);
  return {state:'ready',packages,requests,businesses,campaigns,trialPolicy:trialPolicies[0]||null};
@@ -614,7 +614,7 @@ function decodePushKeyV1(value){return Uint8Array.from(atob(value.replace(/-/g,'
 async function pushBusinessEligibleV1(userId){
  if(typeof userId!=='string'||!userId)return false;
  try{
-  const rows=await api.rest('businesses',{select:'id',owner_id:'eq.'+userId,status:'eq.approved',paused:'eq.false',limit:'1'});
+  const rows=await api.rest('businesses',{select:'id',owner_id:'eq.'+userId,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:'1'});
   return Array.isArray(rows)&&rows.length>0;
  }catch{return false}
 }
