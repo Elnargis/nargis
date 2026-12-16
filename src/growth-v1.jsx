@@ -20,7 +20,7 @@ function RequestForm({data,onSaved}){
   try{
    let encoded=null,creativeType=file?.type||null;
    if(file?.type.startsWith('image/')){
-    const prepared=await window.nargisPrepareListingPhotoV5(file),match=/^data:image\\/webp;base64,([A-Za-z0-9+/]+={0,2})$/.exec(prepared||'');
+    const prepared=await window.nargisPrepareListingPhotoV5(file),match=/^data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})$/.exec(prepared||'');
     if(!match)throw Error('تعذر تجهيز الصورة بصيغة WebP. جرّب صورة أخرى.');
     encoded=match[1];creativeType='image/webp';
    }else if(file){
