@@ -131,3 +131,15 @@ Eighteen focused source acceptance checks passed manually. The full `npm test` s
 The merchant PWA theme color in both `business.html` and `business.webmanifest` now matches the refined primary orange `#F97316`; Arabic RTL metadata and existing icons/start URL remain unchanged.
 
 Historical initial-redesign preview (superseded by the current guest-gate preview): `https://56ab6381.nargis-business.pages.dev`, deployment `56ab6381-c79e-4689-aac8-f2074072e75b`, commit `c82143ffc23231d7c37800848ae12891e8c7bfbd`.
+
+## Merchant profile social links and reversible business removal
+
+The merchant business form now accepts optional HTTPS links for Facebook, Instagram, TikTok, YouTube, and a website. The save boundary normalizes and validates each URL against its platform host before persisting the `social_links` JSON object. Resident business details render only validated HTTPS links; empty or malformed values are omitted.
+
+Business removal is intentionally a reversible soft delete, not a physical delete. The owner action calls `merchant_soft_delete_business(uuid)`, which checks `auth.uid()` against `businesses.owner_id` and sets `deleted_at`. `merchant_restore_business(uuid)` performs the inverse ownership check. Both SECURITY DEFINER functions use an empty search path, revoke PUBLIC/anon execution, and grant execution only to authenticated users. Related catalog, offers, ratings, and requests are retained.
+
+Public directory, store-detail, embedded listing, promotion, push-eligibility, and ad-delivery queries now exclude `deleted_at IS NOT NULL` businesses. Owner dashboards retain deleted rows and show a restore action. A deleted business cannot create or manage new catalog items through the existing merchant routes.
+
+Migration: `supabase/migrations/20261216091100_nargis_business_social_links_soft_delete.sql`.
+
+The migration is tested in a dedicated GitHub Actions service using `supabase/postgres:17.6.1.136`, not against any connected Supabase project. The workflow invokes the pinned Supabase CLI to generate a migration skeleton, applies the committed migration twice to an isolated fixture, and tests owner-only delete/restore, anonymous denial, JSON shape, and row preservation. No staging or production Supabase project is targeted by this workflow.
