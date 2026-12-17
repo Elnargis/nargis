@@ -4,6 +4,7 @@
 .studio-summary>div{display:grid;gap:6px;padding:12px;border:1px solid #e0e8f3;background:#fff;border-radius:15px;min-width:0}
 .studio-summary small{color:#596d86;font-size:11px}.studio-summary b{font-size:18px;color:#173e72;overflow-wrap:anywhere}
 .studio-inventory{padding:13px}.studio-inventory summary{font-weight:800;color:#173e72;cursor:pointer}
+.studio-legacy{width:100%}
 .studio-list-heading,.studio-editor-head{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:15px 0 8px}.studio-list-heading h2,.studio-editor-head h2{font-size:19px;margin:0}.studio-list-heading select{max-width:55%;min-height:42px;border:1px solid #dce4ef;border-radius:11px;padding:6px;background:white;color:#24436b}
 .studio-editor-head{margin:0}.studio-editor-head .btn{min-width:70px}.studio-form-section{display:grid;gap:11px;padding-top:14px;border-top:1px solid #e6ecf5;min-width:0}.studio-form-section h3{margin:0;font-size:16px;color:#173e72}.studio-form-section p{margin:0;font-size:12px;color:#61738a}.studio-form-section .field{margin:0;min-width:0}.studio-form-section :is(input,select){max-width:100%;box-sizing:border-box}
 @media(max-width:350px){.studio-summary b{font-size:15px}}
