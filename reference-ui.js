@@ -556,29 +556,30 @@ async function smartAdAdminAllowed({signal}={}){
   ensureActive();
   return rows.length?'ready':'unauthorized';
  }
- const nargisAdminReadCacheV1=new Map(),nargisAdminReadInflightV1=new Map();let nargisAdminReadCacheEpochV1=0;
+ const nargisAdminReadCacheV1=new Map(),nargisAdminReadInflightV1=new Map(),nargisAdminReadCacheEpochV1=new Map();
+ const nargisBumpAdminReadEpochV1=key=>nargisAdminReadCacheEpochV1.set(key,(nargisAdminReadCacheEpochV1.get(key)||0)+1);
  const nargisAdminReadKeyV1=key=>api.identityKey()+'|'+key;
  function nargisAdminReadCacheClearV1(event){
   const endpoint=String(event?.detail?.endpoint||'').split('?')[0];
-  if(!endpoint){nargisAdminReadCacheEpochV1++;nargisAdminReadCacheV1.clear();nargisAdminReadInflightV1.clear();return;}
+  if(!endpoint){const keys=new Set([...nargisAdminReadCacheV1.keys(),...nargisAdminReadInflightV1.keys()]);for(const full of keys){const key=full.slice(full.lastIndexOf('|')+1);nargisBumpAdminReadEpochV1(key);}nargisAdminReadCacheV1.clear();nargisAdminReadInflightV1.clear();return;}
   const affected=[];
   if(['/rest/v1/smart_broadcasts_v1','/rest/v1/categories','/rest/v1/admin_members','/rest/v1/rpc/notice_permissions_read_v2'].includes(endpoint))affected.push('broadcast-admin');
   if(['/rest/v1/ad_campaigns_v1','/rest/v1/rpc/ad_admin_campaigns_read_v1','/rest/v1/rpc/ad_admin_summary_v1'].includes(endpoint))affected.push('smart-ads-admin');
   if(!affected.length)return;
   for(const key of affected){
    const full=nargisAdminReadKeyV1(key);
+   nargisBumpAdminReadEpochV1(key);
    nargisAdminReadCacheV1.delete(full);
    nargisAdminReadInflightV1.delete(full);
   }
-  nargisAdminReadCacheEpochV1++;
  }
  function nargisAdminReadCachedV1(key,loader,ttl=15000){
   const full=nargisAdminReadKeyV1(key),cached=nargisAdminReadCacheV1.get(full);
   const refresh=()=>{
    if(nargisAdminReadInflightV1.has(full))return nargisAdminReadInflightV1.get(full);
-   const epoch=nargisAdminReadCacheEpochV1;
+   const epoch=nargisAdminReadCacheEpochV1.get(key)||0;
    const task=Promise.resolve().then(loader).then(data=>{
-    if(epoch===nargisAdminReadCacheEpochV1&&data?.state==='ready'){
+    if(epoch===(nargisAdminReadCacheEpochV1.get(key)||0)&&data?.state==='ready'){
      nargisAdminReadCacheV1.set(full,{at:Date.now(),value:data});
      if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('nargis-admin-data-updated',{detail:{key,data}}));
     }
