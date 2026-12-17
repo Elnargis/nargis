@@ -22,7 +22,8 @@ const assignedGroups={
   ["window.nargisOffersFeed=async function({q='',cat='',page=0}={}){",'window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0){',['nargisOffersFeed','nargisOfferCategories'],[],[]],
   ['window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0){','const businessSocialHosts={',['nargisResidentStoreData','nargisStoreLoyalty','nargisJoinStoreLoyalty','nargisRecordStoreInteraction'],[],[]],
   ['window.nargisRecordSearchInterest=async function(topics,area,session){','window.nargisMerchantSearchInterest=async function(id){',['nargisRecordSearchInterest'],[],[]],
-  ['window.nargisRecordSmartAd=async function(id,placement,event,session){','window.nargisGrowthRead=async function(admin=false){',['nargisRecordSmartAd'],[],[]]
+  ['window.nargisRecordSmartAd=async function(id,placement,event,session){','window.nargisGrowthRead=async function(admin=false){',['nargisRecordSmartAd'],[],[]],
+  ['window.nargisListingData=async function(kind,id){','window.nargisAdsRead=async function(admin=false){',['nargisListingData'],[],[]]
  ],
  control:[
   ['window.nargisAdminSectionsFeed=async function(){','window.nargisCachedVisibleSectionIds=',['nargisAdminSectionsFeed','nargisSetSectionVisibility'],[],[]],
