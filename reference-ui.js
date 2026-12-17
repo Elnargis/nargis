@@ -652,15 +652,19 @@ window.nargisGrowthCreative=async function(id){
  if(!validId(id))return null;
  const [row]=await api.rest('ad_requests_v1',{select:'creative_type,creative_b64',id:'eq.'+id,limit:'1'});return row||null;
 };
-window.nargisBroadcastRead=async function(){
+window.nargisBroadcastRead=async function({signal}={}){
+  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+  ensureActive();
   return nargisAdminReadCachedV1('broadcast-admin',async()=>{
-   const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'notification-center'});if(!user)return {state:'signed-out'};
+   ensureActive();
+   const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'notification-center'});ensureActive();if(!user)return {state:'signed-out'};
    const [membershipResult,permissionResult,categoryResult,historyResult]=await Promise.allSettled([
-    api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400,diagnosticScope:'notification-center'}),
-    api.rpc('notice_permissions_read_v2',{},{timeoutMs:2400,diagnosticScope:'notification-center'}),
-    api.rest('categories',{select:'id,name',business_enabled:'eq.true',order:'name.asc'},{timeoutMs:2400,diagnosticScope:'notification-center'}),
-    api.rest('smart_broadcasts_v1',{select:'id,title,body,audience,area,category_id,sound,destination,send_at,recipient_count,created_at,purpose,image_path',order:'created_at.desc,id.asc',limit:'50'},{timeoutMs:2400,forceRefresh:true,diagnosticScope:'notification-center'})
+    api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400,diagnosticScope:'notification-center',signal}),
+    api.rpc('notice_permissions_read_v2',{},{timeoutMs:2400,diagnosticScope:'notification-center',signal}),
+    api.rest('categories',{select:'id,name',business_enabled:'eq.true',order:'name.asc'},{timeoutMs:2400,diagnosticScope:'notification-center',signal}),
+    api.rest('smart_broadcasts_v1',{select:'id,title,body,audience,area,category_id,sound,destination,send_at,recipient_count,created_at,purpose,image_path',order:'created_at.desc,id.asc',limit:'50'},{timeoutMs:2400,forceRefresh:true,diagnosticScope:'notification-center',signal})
    ]);
+   ensureActive();
    if(membershipResult.status==='rejected'){const error=membershipResult.reason;if([401,403].includes(error?.status)||error?.code==='42501')return {state:'unauthorized'};throw error;}
    if(!membershipResult.value?.length)return {state:'unauthorized'};
    if(permissionResult.status==='rejected'){
@@ -675,15 +679,17 @@ window.nargisBroadcastRead=async function(){
    const categories=categoryResult.value,history=historyResult.value;
    if(history.length){
     const ids=history.map(x=>x.id),cacheEpoch=nargisAdminReadCacheEpochV1;
-    api.rpc('broadcast_stats_v2',{p_ids:ids},{timeoutMs:2400,diagnosticScope:'notification-center'}).then(stats=>{
+    api.rpc('broadcast_stats_v2',{p_ids:ids},{timeoutMs:2400,diagnosticScope:'notification-center',signal}).then(stats=>{
+     ensureActive();
      if(cacheEpoch!==nargisAdminReadCacheEpochV1)return;
      nargisAdminReadCachePatchV1('broadcast-admin',{stats:Array.isArray(stats)?stats:[]},current=>JSON.stringify((current.history||[]).map(x=>x.id))===JSON.stringify(ids));
     }).catch(()=>{});
    }
+   ensureActive();
    return {state:'ready',categories,history,permissions,stats:null};
   },15000);
  };
- window.nargisNoticeTargets=async function(kind,query='',page=0,{signal}={}){
+window.nargisNoticeTargets=async function(kind,query='',page=0,{signal}={}){
  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
  ensureActive();
  if(await smartAdAdminAllowed({signal})!=='ready')throw Error('غير مصرح');
