@@ -49,7 +49,12 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          if [[ ! -f supabase/config.toml ]]; then supabase init; fi
+          supabase init --force
+          if [[ ! -f supabase/config.toml ]]; then
+            echo 'supabase init did not create supabase/config.toml; directory contents:'
+            find supabase -maxdepth 2 -type f -print
+            exit 1
+          fi
           test -f supabase/config.toml
           echo "Runner-only config created; no hosted project linked."
       - name: Start local Supabase without Edge Runtime or Push worker
