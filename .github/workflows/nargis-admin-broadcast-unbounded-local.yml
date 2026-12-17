@@ -1,0 +1,85 @@
+name: NARGIS admin broadcast unbounded — local Supabase
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/nargis-admin-broadcast-unbounded-v1]
+    paths:
+      - .github/workflows/nargis-admin-broadcast-unbounded-local.yml
+      - supabase/migrations/20261217190000_nargis_admin_broadcast_unbounded_v1.sql
+      - tests/admin-broadcast-unbounded-policy.test.cjs
+      - tests/admin-broadcast-unbounded-local-fixture.sql
+      - tests/admin-broadcast-unbounded-local-assertions.sql
+      - tests/admin-broadcast-unbounded-local.sh
+      - docs/NARGIS-ADMIN-BROADCAST-UNBOUNDED-V1.md
+      - src/broadcast-admin.jsx
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - .github/workflows/nargis-admin-broadcast-unbounded-local.yml
+      - supabase/migrations/20261217190000_nargis_admin_broadcast_unbounded_v1.sql
+      - tests/admin-broadcast-unbounded-policy.test.cjs
+      - tests/admin-broadcast-unbounded-local-fixture.sql
+      - tests/admin-broadcast-unbounded-local-assertions.sql
+      - tests/admin-broadcast-unbounded-local.sh
+      - docs/NARGIS-ADMIN-BROADCAST-UNBOUNDED-V1.md
+      - src/broadcast-admin.jsx
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nargis-admin-broadcast-unbounded-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-supabase-integration-and-benchmark:
+    name: Local Supabase migrations, policy tests and 10k/50k benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Initialize temporary local Supabase config
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ ! -f supabase/config.toml ]]; then supabase init; fi
+          test -f supabase/config.toml
+          echo "Runner-only config created; no hosted project linked."
+      - name: Start local Supabase without Edge Runtime or Push worker
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set -o pipefail
+          if ! supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor 2>&1 | tee /tmp/nargis-supabase-start.log; then
+            echo "::error::Local Supabase startup or migration failed. Raw CLI output follows:"
+            cat /tmp/nargis-supabase-start.log
+            grep -E 'Applying migration|ERROR|Error|error|failed|Failed' /tmp/nargis-supabase-start.log | tail -n 40 || true
+            exit 1
+          fi
+      - name: Replay every supabase/migrations file from a clean local database
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set -o pipefail
+          if ! supabase db reset --local --no-seed 2>&1 | tee /tmp/nargis-migration-reset.log; then
+            echo "::error::Migration replay failed. Unmodified CLI output below includes migration filename and PostgreSQL error:"
+            cat /tmp/nargis-migration-reset.log
+            grep -E 'Applying migration|ERROR|Error|error|failed|Failed' /tmp/nargis-migration-reset.log | tail -n 60 || true
+            exit 1
+          fi
+          supabase migration list --local
+      - name: Verify PostgreSQL client
+        run: psql --version
+      - name: Run synthetic policy tests and 10k/50k benchmarks
+        shell: bash
+        run: bash tests/admin-broadcast-unbounded-local.sh
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
