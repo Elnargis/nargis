@@ -50,7 +50,7 @@ export function createResidentHome(shared) {
     useEffect(()=>{if(!active||!ready||visibleSections)return;const timer=setTimeout(()=>setSectionsSlow(true),4000);return()=>clearTimeout(timer);},[active,ready,visibleSections,sectionsReload]);
     const retryHome=()=>{forceRefreshRef.current=true;setHomeReload(x=>x+1);setSectionsReload(x=>x+1);};
     const ratingFeed=useRatingSummaries(feed.rows,active&&ready&&feed.state==='ready'&&!feed.demo);const ratings=ratingFeed.values;
-    const favoriteState=useResidentFavoriteState(feed.rows,active&&ready&&feed.state==='ready',feed.demo);
+    const favoriteState=useResidentFavoriteState(feed.rows,active&&ready,feed.state==='ready',feed.demo);
     const homeAds=useSmartPlacements(active&&ready,['A01','A02','A03'],{page:'home'});
     if(!active)return null;
     const search=e=>{e.preventDefault();const q=String(new FormData(e.currentTarget).get('q')||'').trim();window.nargisOpenDirectory?.(q);};
