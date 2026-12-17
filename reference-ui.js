@@ -298,7 +298,7 @@ const directoryPageCache=new Map(),directoryPageCacheTtlMs=30000,directoryPageCa
 let directoryPageRequestEpoch=0;
 const directoryPageCacheKey=state=>JSON.stringify([state.q,state.cat,state.sort,state.page,state.area,state.demo]);
 const rememberDirectoryPage=(key,value,epoch)=>{if(epoch!==directoryPageRequestEpoch)return;directoryPageCache.delete(key);directoryPageCache.set(key,{at:Date.now(),value});while(directoryPageCache.size>directoryPageCacheMax)directoryPageCache.delete(directoryPageCache.keys().next().value);};
-const invalidateDirectoryPageCache=()=>{directoryPageRequestEpoch++;directoryPageCache.clear();};
+const invalidateDirectoryPageCache=()=>{directoryPageRequestEpoch++;directoryPageCache.clear();if(typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-directory-cache-invalidated'));};
 window.nargisCancelDirectoryPage=()=>{directoryPageRequestEpoch++;};
 window.nargisDirectoryCachedPage=({q='',cat='',sort='auto',page=0,area='all'}={})=>{
  const safeCat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'',safePage=Number.isInteger(page)&&page>=0?Math.min(page,100):0,scope=area==='n1'||area==='n2'?area:'all';
