@@ -140,3 +140,14 @@ body[data-app-role=business] .app-header-business .app-full-logo,body[data-app-r
 .resident-empty-state p{margin:0 0 9px;color:#716b79;font-size:13px;line-height:1.7}
 .resident-empty-state a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:12px;background:#7100ca;color:#fff;text-decoration:none;font-size:12px;font-weight:850}
 @media(max-width:520px){.resident-empty-state{align-items:flex-start;padding:15px}.resident-empty-state>span{flex-basis:42px;width:42px;height:42px}}
+
+
+/* Resident activity cards: never cut off a business name on home or directory. */
+.shell .resident-featured .lock-business-card .resident-business-copy,
+.shell .resident-directory .directory-result-grid>.lock-business-card .resident-business-copy{min-width:0;overflow-wrap:anywhere}
+.shell .resident-featured .lock-business-card .resident-business-copy b,
+.shell .resident-directory .directory-result-grid>.lock-business-card .resident-business-copy b{
+  display:block;overflow:visible;white-space:normal;text-overflow:clip;overflow-wrap:anywhere;line-height:1.4;
+}
+.shell .resident-featured .lock-business-card .resident-business-copy>span,
+.shell .resident-directory .directory-result-grid>.lock-business-card .resident-business-copy>span{overflow-wrap:anywhere;line-height:1.45}
