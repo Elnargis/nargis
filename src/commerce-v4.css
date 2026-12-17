@@ -379,3 +379,20 @@ html { scroll-padding-top: 88px; scroll-padding-bottom: calc(116px + env(safe-ar
 }
 .shell .resident-store :is(a,button):focus-visible{outline:2px solid var(--action-ink,#760080);outline-offset:3px}
 
+/* Listing detail: make publisher, current price and offer expiry easy to scan. */
+.shell .listing-detail .ux-listing-source{margin:4px 0 12px;color:var(--commerce-muted,#62576a);font-size:13px;line-height:1.5}
+.shell .listing-detail .ux-listing-source a{display:inline-flex;align-items:center;min-height:40px;margin-inline-start:3px;color:var(--commerce-accent,#760080);font-weight:800;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.shell .listing-detail .ux-listing-price{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px;margin:14px 0}
+.shell .listing-detail .ux-listing-old-price,.shell .listing-detail .ux-listing-current-price{display:flex;flex-direction:column;gap:3px;min-width:0}
+.shell .listing-detail .ux-listing-old-price small,.shell .listing-detail .ux-listing-current-price small{font-size:11px;color:var(--commerce-muted,#62576a)}
+.shell .listing-detail .ux-listing-old-price del{font-size:14px;color:#756b78}
+.shell .listing-detail .ux-listing-current-price strong{font-size:22px;line-height:1.35;color:var(--commerce-accent,#a40077);overflow-wrap:anywhere}
+.shell .listing-detail .ux-listing-expiry{margin:8px 0;padding:9px 11px;border-radius:10px;background:#fff5e8;color:#69431b;font-size:12px;line-height:1.5}
+.shell .listing-detail .ux-listing-actions{display:flex;flex-wrap:wrap;gap:8px}
+.shell .listing-detail .ux-listing-actions :is(a,button){min-height:44px}
+.shell .listing-detail :is(a,button):focus-visible{outline:2px solid var(--action-ink,#760080);outline-offset:3px}
+@media(max-width:360px){
+  .shell .listing-detail .ux-listing-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+  .shell .listing-detail .ux-listing-actions>a{width:100%;justify-content:center}
+}
+
