@@ -15,7 +15,14 @@ const groups={
 };
 const assignedGroups={
  control:[
-  ['window.nargisAdminSectionsFeed=async function(){','window.nargisCachedVisibleSectionIds=',['nargisAdminSectionsFeed','nargisSetSectionVisibility'],[],[]]
+  ['window.nargisAdminSectionsFeed=async function(){','window.nargisCachedVisibleSectionIds=',['nargisAdminSectionsFeed','nargisSetSectionVisibility'],[],[]],
+  ['window.nargisBroadcastRead=async function(){','window.nargisSmartInbox=async function(user,unread=false){',['nargisBroadcastRead','nargisNoticeTargets','nargisBroadcast'],[],[]],
+  ['window.nargisAdminTasksV51=async function(user){','// Smart Ads V1:',['nargisAdminTasksV51'],[],[]],
+  ['window.nargisAdTargets=async function(kind){','window.nargisUnreadV51=async function(){',['nargisAdTargets','nargisAdSave','nargisAdDelete'],[],[]],
+  ['window.nargisSmartAdPause=async function(id){','window.nargisRecordSmartAd=async function(id,placement,event,session){',['nargisSmartAdPause'],[],[]],
+  ['window.nargisConvertAdRequest=async function(id,topics){','window.nargisTrialPolicy=async function(body){',['nargisConvertAdRequest'],[],[]],
+  ['window.nargisTrialPolicy=async function(body){','window.nargisRecordSearchInterest=async function(topics,area,session){',['nargisTrialPolicy'],[],[]],
+  ['window.nargisNoticePermissionSet=async function(id,enabled){','window.nargisNoticeImageUrl=path=>api.noticeImageUrl(path);',['nargisNoticePermissionSet','nargisNoticeUpload'],[],[]]
  ],
  business:[
   ['const businessSocialHosts={','// Smart navigation and bounded advertising;',['nargisBusinessFormData','nargisSaveBusiness','nargisSoftDeleteBusiness','nargisRestoreBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'],['businessSocialHosts'],['normalizeBusinessSocialLinks']]
