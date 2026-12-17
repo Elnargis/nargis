@@ -31,7 +31,7 @@ export function createResidentDirectory(shared) {
         const now=Date.now(),cooldown=lastSuccessfulLoad.current?60000:15000;
         if(now-lastSuccessfulLoad.current<cooldown||now-lastResumeRefresh.current<1000)return;
         lastResumeRefresh.current=now;
-        setPage(0);window.nargisDirectoryUpdate?.({page:0});setRefresh(x=>x+1);
+        setRefresh(x=>x+1);
       };
       const visible=()=>{if(document.visibilityState==='visible')refreshOnResume();};
       window.addEventListener('nargis-demo-change',changed);
