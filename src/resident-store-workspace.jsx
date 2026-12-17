@@ -3,6 +3,7 @@ import {BackLink} from './smart-navigation.jsx';
 import {SmartPlacement,useSmartPlacements} from './smart-ads-ui.jsx';
 import {useRatingSummaries,RatingStars,RatingPanel} from './ratings.jsx';
 import {ListingPhoto} from './listing-photo-v5.jsx';
+import {useResidentFavoriteState} from './resident-catalog-shared.jsx';
 
 const publicSocialLabels={facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',website:'الموقع الإلكتروني'};
 const publicSocialHosts={facebook:['facebook.com','fb.com'],instagram:['instagram.com'],tiktok:['tiktok.com'],youtube:['youtube.com','youtu.be']};
@@ -36,9 +37,11 @@ export function createResidentStore(shared) {
     const offerPage=Number.isSafeInteger(Number(parts[3]))&&Number(parts[3])>=0?Math.min(Number(parts[3]),10000):0;
     const [result,setResult]=useState({state:'loading'});
     const [retry,setRetry]=useState(0);
-    const [saved,setSaved]=useState(false),[saving,setSaving]=useState(false),[notice,setNotice]=useState('');
+    const [saving,setSaving]=useState(false),[notice,setNotice]=useState('');
     const [catalogKind,setCatalogKind]=useState('all');
     const ratings=useRatingSummaries(result.business?[result.business]:[],active&&ready&&result.state==='ready');
+    const favoriteState=useResidentFavoriteState(result.business?[{id:result.business.id}]:[],active&&ready&&result.state==='ready',false);
+    const saved=favoriteState.ids.has(String(id));
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisResidentStoreData!=='function')return;
       let cancelled=false;const controller=new AbortController();setResult({state:'loading'});
@@ -52,7 +55,7 @@ export function createResidentStore(shared) {
     const publicContact=window.nargisPublicContactLinks?.(result.business?.public_phone);
     const socialLinks=visibleBusinessSocialLinks(result.business?.social_links);
     const contact=()=>window.nargisRecordStoreInteraction?.(id,'contact');
-    const save=async()=>{if(saving||saved)return;setSaving(true);try{const state=await window.nargisSaveFavorite?.(id);if(state==='saved'){setSaved(true);window.nargisSuccessV51?.('تم الحفظ في المفضلة');}else if(state!=='signed-out')setNotice('تعذر الحفظ، حاول مرة أخرى.')}catch{setNotice('تعذر الحفظ، حاول مرة أخرى.')}finally{setSaving(false)}};
+    const save=async()=>{if(saving||saved||favoriteState.status==='loading')return;setSaving(true);setNotice('');try{const state=await window.nargisSaveFavorite?.(id);if(state==='saved'){favoriteState.markSaved(id);window.nargisSuccessV51?.('تم الحفظ في المفضلة');}else{setNotice(state==='signed-out'?'سجّل الدخول الأول علشان تحفظ النشاط في المفضلة.':'تعذر الحفظ، حاول مرة أخرى.');}}catch{setNotice('تعذر الحفظ، حاول مرة أخرى.')}finally{setSaving(false)}};
     const share=async()=>{const url=location.href;try{if(navigator.share)await navigator.share({title:result.business.name,url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);setNotice('تم نسخ رابط النشاط.')}else setNotice('يمكنك نسخ الرابط من شريط العنوان.')}catch(e){if(e.name!=='AbortError')setNotice('تعذرت المشاركة. انسخ الرابط من شريط العنوان.')}};
     const visibleItems=(result.items||[]).filter(item=>catalogKind==='all'||item.kind===catalogKind);
     return <main className="resident-store">
@@ -62,7 +65,7 @@ export function createResidentStore(shared) {
       {result.state==='unavailable'?<section className="resident-empty"><b>النشاط غير متاح</b><p>قد يكون غير منشور حاليًا أو انتهت إتاحته.</p><a className="btn secondary" href="#directory-ui">العودة للاستكشاف</a></section>:null}
       {result.state==='ready'?<>
         <section className="resident-store-hero"><div className="commerce-store-cover">
-          {result.photo?<img className="resident-store-photo" src={`data:image/jpeg;base64,${result.photo}`} alt={`صورة ${result.business.name}`} width="720" height="420"/>:<div className="resident-store-photo-fallback"><Icon name="shop" size={42}/><span>لا توجد صورة منشورة</span></div>}<div className="commerce-store-cover-actions"><button type="button" aria-label="حفظ النشاط" aria-pressed={saved} disabled={saving||saved} onClick={save}><Icon name="heart" size={22}/></button><button type="button" aria-label="مشاركة النشاط" onClick={share}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-3M9 14l6 3"/></svg></button></div></div>
+          {result.photo?<img className="resident-store-photo" src={`data:image/jpeg;base64,${result.photo}`} alt={`صورة ${result.business.name}`} width="720" height="420"/>:<div className="resident-store-photo-fallback"><Icon name="shop" size={42}/><span>لا توجد صورة منشورة</span></div>}<div className="commerce-store-cover-actions"><button type="button" aria-label={saving?'جاري الحفظ في المفضلة':saved?'النشاط محفوظ في المفضلة':'حفظ النشاط في المفضلة'} aria-pressed={saved} aria-busy={saving||favoriteState.status==='loading'} disabled={saving||saved||favoriteState.status==='loading'} onClick={save}><Icon name="heart" size={22}/></button><button type="button" aria-label="مشاركة النشاط" onClick={share}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-3M9 14l6 3"/></svg></button></div></div>
           <div className="resident-store-copy"><small>{catName(result.business.category_id)} · {areaName(result.business.area_id)}</small><div className="commerce-store-title"><h1>{result.business.name}</h1><RatingStars rating={ratings[id]}/></div><p>{result.business.description}</p><div className="resident-store-meta">{result.availabilityText?<span className="lock-availability">{result.availabilityText}</span>:null}{result.business.public_location?<span>{result.business.public_location}</span>:null}{result.business.hours_text?<span>{result.business.hours_text}</span>:null}</div>{socialLinks.length?<nav className="resident-store-socials" aria-label="روابط التواصل الاجتماعي">{socialLinks.map(link=><a key={link.key} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>:null}
             <div className="resident-store-actions">{publicContact?<><a className="btn" href={`tel:${publicContact.tel}`} onClick={contact}><Icon name="phone" size={18}/> اتصل</a><a className="btn resident-whatsapp" href={`https://wa.me/${publicContact.whatsapp}`} target="_blank" rel="noopener noreferrer" onClick={contact}>واتساب</a></>:null}<a className="resident-store-report" href={`#report/business_id/${encodeURIComponent(id)}`}>إبلاغ</a></div>
           </div>
