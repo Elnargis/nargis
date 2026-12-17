@@ -328,13 +328,18 @@ window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}
  return {state:'ready',business:businesses[0],items:items.slice(0,24),offers:offers.slice(0,24),hasMoreItems:items.length>24,hasMoreOffers:offers.length>24,itemPage:ip,offerPage:op,photo:photos[0]?.image_b64||null,availabilityText:availability?.[0]&&Date.parse(availability[0].expires_at)>Date.now()?availabilityText12(availability[0]):''};
 };
 // Restore the approved loyalty workflow on the React-owned store.
-window.nargisStoreLoyalty=async function(id){
+window.nargisStoreLoyalty=async function(id,{signal}={}){
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
  if(!validId(id)||demoOn())return {state:'unavailable'};
- const programs=await api.rest('loyalty_programs',{select:'id,reward,target',business_id:'eq.'+id,status:'eq.approved',limit:'1'});
+ const programs=await api.rest('loyalty_programs',{select:'id,reward,target',business_id:'eq.'+id,status:'eq.approved',limit:'1'},{signal});
+ ensureActive();
  const program=programs[0];if(!program||!validId(program.id))return {state:'unavailable'};
  const u=await api.user();
+ ensureActive();
  if(!u)return {state:'signed-out',program};
- const members=await api.rest('loyalty_members',{select:'id,balance',program_id:'eq.'+program.id,resident_id:'eq.'+u.id,limit:'1'});
+ const members=await api.rest('loyalty_members',{select:'id,balance',program_id:'eq.'+program.id,resident_id:'eq.'+u.id,limit:'1'},{signal});
+ ensureActive();
  return {state:members.length?'joined':'eligible',program,member:members[0]||null};
 };
 window.nargisJoinStoreLoyalty=async function(id){
