@@ -25,7 +25,9 @@ const assignedGroups={
   ['window.nargisNoticePermissionSet=async function(id,enabled){','window.nargisNoticeImageUrl=path=>api.noticeImageUrl(path);',['nargisNoticePermissionSet','nargisNoticeUpload'],[],[]]
  ],
  business:[
-  ['const businessSocialHosts={','// Smart navigation and bounded advertising;',['nargisBusinessFormData','nargisSaveBusiness','nargisSoftDeleteBusiness','nargisRestoreBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'],['businessSocialHosts'],['normalizeBusinessSocialLinks']]
+  ['const businessSocialHosts={','// Smart navigation and bounded advertising;',['nargisBusinessFormData','nargisSaveBusiness','nargisSoftDeleteBusiness','nargisRestoreBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'],['businessSocialHosts'],['normalizeBusinessSocialLinks']],
+  ['window.nargisMerchantDemand=async function(id){','window.nargisConvertAdRequest=async function(id,topics){',['nargisMerchantDemand'],[],[]],
+  ['window.nargisMerchantSearchInterest=async function(id){','window.nargisNoticePermissionSet=async function(id,enabled){',['nargisMerchantSearchInterest'],[],[]]
  ]
 };
 export function splitLegacy(source){
