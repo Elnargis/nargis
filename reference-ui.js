@@ -294,14 +294,30 @@ window.nargisDirectorySelection=()=>({q:videoState.q||'',cat:videoState.cat||'',
 window.nargisDirectoryUpdate=({q=videoState.q,cat=videoState.cat,sort=videoState.sort,page=videoState.page}={})=>{videoState.q=String(q||'').trim().slice(0,80);videoState.cat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'';videoState.sort=sort==='latest'?'latest':'auto';videoState.page=Number.isInteger(page)&&page>=0?Math.min(page,100):0;};
 window.nargisDirectoryFilters=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return videoCats.filter(row=>row[0]&&(!row[2]||active.has(row[2]))).map(([id,label])=>[id,label]);};
 window.nargisDirectorySpecialties=async()=>{const rows=await api.rest('business_subcategories',{select:'id,name,category_id',enabled:'eq.true',order:'category_id.asc,name.asc,id.asc',limit:'1000'});return rows.filter(r=>validId(r.id)&&businessCategories.has(r.category_id)).map(r=>({id:'specialty:'+r.id,name:r.name,group:catName(r.category_id)}));};
+const directoryPageCache=new Map(),directoryPageCacheTtlMs=30000,directoryPageCacheMax=20;
 let directoryPageRequestEpoch=0;
+const directoryPageCacheKey=state=>JSON.stringify([state.q,state.cat,state.sort,state.page,state.area,state.demo]);
+const rememberDirectoryPage=(key,value,epoch)=>{if(epoch!==directoryPageRequestEpoch)return;directoryPageCache.delete(key);directoryPageCache.set(key,{at:Date.now(),value});while(directoryPageCache.size>directoryPageCacheMax)directoryPageCache.delete(directoryPageCache.keys().next().value);};
+const invalidateDirectoryPageCache=()=>{directoryPageRequestEpoch++;directoryPageCache.clear();};
 window.nargisCancelDirectoryPage=()=>{directoryPageRequestEpoch++;};
+window.nargisDirectoryCachedPage=({q='',cat='',sort='auto',page=0,area='all'}={})=>{
+ const safeCat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'',safePage=Number.isInteger(page)&&page>=0?Math.min(page,100):0,scope=area==='n1'||area==='n2'?area:'all';
+ const state={q:cleanSearch(q),cat:safeCat,sort:sort==='latest'?'latest':'auto',page:safePage,area:scope,demo:demoOn()},key=directoryPageCacheKey(state),entry=directoryPageCache.get(key);
+ if(!entry)return null;
+ directoryPageCache.delete(key);directoryPageCache.set(key,entry);
+ return entry.value;
+};
+window.addEventListener('nargis-data-cache-invalidated',invalidateDirectoryPageCache);
+window.addEventListener('nargis-auth-changed',invalidateDirectoryPageCache);
+window.addEventListener('nargis-demo-change',invalidateDirectoryPageCache);
 window.nargisDirectoryPage=async function({q='',cat='',sort='auto',page=0,area='all',signal}={}){
  const requestEpoch=++directoryPageRequestEpoch,stillCurrent=()=>requestEpoch===directoryPageRequestEpoch;
  const safeCat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'',safePage=Number.isInteger(page)&&page>=0?Math.min(page,100):0;
- const scope=area==='n1'||area==='n2'?area:'all',term=cleanSearch(q),demo=demoOn(),state={q:term,cat:safeCat,sort:sort==='latest'?'latest':'auto',page:safePage,area:scope};
+ const scope=area==='n1'||area==='n2'?area:'all',term=cleanSearch(q),demo=demoOn(),state={q:term,cat:safeCat,sort:sort==='latest'?'latest':'auto',page:safePage,area:scope,demo},cacheKey=directoryPageCacheKey(state),cached=directoryPageCache.get(cacheKey);
+ if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
+ if(cached&&Date.now()-cached.at<directoryPageCacheTtlMs){directoryPageCache.delete(cacheKey);directoryPageCache.set(cacheKey,cached);return cached.value;}
  const shopResult=row=>({id:String(row.id),name:String(row.name||''),area:areaName(row.area_id),category:catName(row.category_id),publicPhone:demo?'':String(row.public_phone||''),demo});
- if(!term||demo){const rows=await videoDirectoryRows(state,stillCurrent,signal);if(!stillCurrent())return null;return {demo,hasMore:rows.length>24,items:rows.slice(0,24).map(shopResult),listings:[],posts:[]};}
+ if(!term||demo){const rows=await videoDirectoryRows(state,stillCurrent,signal);if(!stillCurrent())return null;const value={demo,hasMore:rows.length>24,items:rows.slice(0,24).map(shopResult),listings:[],posts:[]};rememberDirectoryPage(cacheKey,value,requestEpoch);return value;}
  const shops=await videoDirectoryRows(state,stillCurrent,signal);if(!stillCurrent())return null;
  const businessIds=shops.slice(0,24).map(x=>x.id).filter(validId);
  const listingQuery=table=>{if(safeCat&&!businessIds.length)return Promise.resolve([]);const p=queryParams(table,{q:term,area:scope,offset:safePage*24});p.limit='25';if(safeCat)p.business_id='in.('+businessIds.join(',')+')';return api.rest(table,p,{signal});};
@@ -311,7 +327,9 @@ window.nargisDirectoryPage=async function({q='',cat='',sort='auto',page=0,area='
  const found=new Map(shops.slice(0,24).map(x=>[x.id,shopResult(x)]));
  const listings=[...products.slice(0,24).map(x=>({...x,type:'product',title:x.name})),...offers.slice(0,24).map(x=>({...x,type:'offer'}))].filter(x=>validId(x.id)&&x.businesses&&validId(x.businesses.id));
  for(const x of listings){const shop=x.businesses,existing=found.get(shop.id)||shopResult(shop);existing.matches=[...new Set([...(existing.matches||[]),x.title])].slice(0,5);found.set(shop.id,existing);}
- return {demo:false,hasMore:[shops,products,offers,posts].some(x=>x.length>24),items:[...found.values()],listings:listings.map(x=>({id:x.id,type:x.type,title:x.title,description:x.description,price:x.price,businessId:x.business_id,business:x.businesses.name})),posts:posts.slice(0,24).map(x=>({id:x.id,title:x.title,kind:communityKinds[x.kind]||'منشور',area:areaName(x.area_id)}))};
+ const value={demo:false,hasMore:[shops,products,offers,posts].some(x=>x.length>24),items:[...found.values()],listings:listings.map(x=>({id:x.id,type:x.type,title:x.title,description:x.description,price:x.price,businessId:x.business_id,business:x.businesses.name})),posts:posts.slice(0,24).map(x=>({id:x.id,title:x.title,kind:communityKinds[x.kind]||'منشور',area:areaName(x.area_id)}))};
+ rememberDirectoryPage(cacheKey,value,requestEpoch);
+ return value;
 };
 window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){
  const [offerSection]=await api.rest('app_sections',{select:'id,is_enabled',id:'eq.offers',limit:'1'},{signal});if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}if(!offerSection?.is_enabled)return {disabled:true,demo:false,hasMore:false,offers:[]};
