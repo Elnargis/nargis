@@ -19,19 +19,41 @@ The migration reads the currently deployed `nargis_growth_private.broadcast_v2` 
 
 It fails closed if either exact clause is absent or if the resulting definition still contains either quota error. It preserves the existing function definition rather than rebuilding its logic from a partial copy.
 
-## Test status — NOT EXECUTED
+## Test status — PASSED in isolated local Supabase CI
 
-No real isolated-database integration test or performance benchmark has been run for this PR.
+The PR workflow completed successfully on the public GitHub-hosted standard runner:
 
-The available execution environment for this work session had no `docker`, `podman`, `psql`, `postgres`, `initdb`, or `pg_ctl` binary, and outbound DNS/network access to clone the repository was unavailable. The GitHub connector can read and write repository files, but it cannot run a local PostgreSQL/Supabase stack. Creating a Supabase development branch would incur separate compute charges and was not authorized.
+- Tested commit: `e49cf461ab13c65cad984d613304505d7a15d6d8`.
+- Run: https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49982972396
+- Job timeout: 30 minutes; actual job completed successfully.
+- `supabase init --force` created a temporary runner-only config (`supabase/config.jsonc` with the current CLI); it was not committed.
+- `supabase start` excluded Studio, imgproxy, Edge Runtime, Logflare, Vector, and Supavisor.
+- `supabase db reset --local --no-seed` replayed the complete `supabase/migrations` chain, including `20261217190000_nargis_admin_broadcast_unbounded_v1.sql`. No migration failed.
+- The fixture inspected `information_schema.columns` for `auth.users`, `auth.sessions`, and `public.profiles`; it aborts if unhandled mandatory columns appear instead of guessing values.
+- Exactly 50,000 synthetic residents were created (10,000 in n1 and 40,000 in n2). No Push subscriptions were present; Edge Runtime and the Push worker were not started.
 
-Therefore none of the following is claimed as passed:
-- More than 10,000 recipients.
-- More than three campaigns in one hour.
-- Rejection of a caller without `can_send`.
-- Marketing preference enforcement under live function execution.
-- Duplicate-campaign rejection under live function execution.
-- 10,000- or 50,000-recipient latency.
+### Integration assertions — PASSED
+
+- An admin with a valid active session but `can_send=false` was rejected with SQLSTATE `42501`.
+- Marketing audience contained the opted-in synthetic recipient and excluded the opted-out recipient.
+- An identical campaign was rejected as a duplicate.
+- Four distinct campaigns were accepted within one hour, proving removal of the former three-campaign quota.
+- Both audience sizes returned the exact expected recipient counts.
+
+### Authenticated benchmark — PASSED
+
+Each measurement used the authenticated role and `statement_timeout=8s`; five independent calls were run per size. Times below are client wall-clock milliseconds, including the `psql` process/connection overhead, not pure server execution time.
+
+| Audience | Five runs (ms) | Median | p95 nearest-rank | Maximum |
+|---|---:|---:|---:|---:|
+| 10,000 | 340, 441, 328, 359, 424 | 359 | 441 | 441 |
+| 50,000 | 1,718, 1,697, 1,751, 1,706, 1,882 | 1,718 | 1,882 | 1,882 |
+
+All 10 benchmark calls completed below the 8-second statement timeout. The 50,000-recipient p95/max is below the 6-second engineering trigger defined below, so this local result does not itself trigger the proposed batch architecture.
+
+**Important limitation:** this is an isolated local Supabase stack on a GitHub-hosted runner, not a load test on the hosted Supabase project's compute tier. It demonstrates the migration and function behavior on the local stack; it does not guarantee identical hosted latency under production load. Do not treat it as a production deployment authorization.
+
+No Supabase branch or paid external service was created. No production database was contacted or modified, no real notification was sent, and no Push worker was started.
 
 ### Supabase timeout evidence
 
@@ -42,15 +64,15 @@ Read-only settings queried on the currently live project:
 - `anon` role `statement_timeout=3s`.
 - The SQL tool session itself reported `statement_timeout=2min`, which is not the PostgREST authenticated-role limit.
 
-These are settings, not measured execution times. No production broadcast or benchmark query was run.
+These live settings were read only; no production broadcast or benchmark query was run.
 
 ### Performance risk and batch design trigger
 
-The current function calculates the audience more than once (count/distinct people, Push device count, then recipient insertion) and inserts all recipient inbox rows in one transaction. At 50,000 recipients this is a material timeout/lock-duration risk against the 8-second authenticated-role statement timeout. Without an isolated benchmark, it is not responsible to assert that the current one-transaction implementation is safe at 50,000.
+The local benchmark shows the current single-transaction function completed five 50,000-recipient runs with a maximum client wall time of 1.882 seconds on the CI runner. This is comfortably below the 6-second trigger (75% of the 8-second authenticated statement timeout). Therefore no batch implementation is included or recommended solely on the basis of this local benchmark.
 
-Before enabling large-scale campaigns, benchmark the exact migration and function against seeded 10,000 and 50,000-recipient datasets on an isolated Supabase-compatible database. If p95 reaches 6 seconds (75% of the 8-second limit), or any run reaches 8 seconds, do not enable the single-transaction path for that audience size.
+Because hosted Supabase compute and concurrent production load differ from the CI runner, retain the 6-second p95 / any 8-second run threshold for a future hosted-equivalent benchmark before enabling large-scale production campaigns. If that threshold is crossed, use the batch architecture below rather than raising timeouts.
 
-Proposed next architecture if the benchmark crosses that threshold:
+Proposed next architecture if a future hosted-equivalent benchmark crosses that threshold:
 1. Create a campaign in a short transaction with a stable audience snapshot/cursor and `queued` state.
 2. Populate recipients in resumable batches (for example 500–1,000 rows per transaction), using a unique campaign/recipient/role key for idempotency.
 3. Have a worker claim batches with `FOR UPDATE SKIP LOCKED`, leases, bounded retries, and a dead-letter state.
