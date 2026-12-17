@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import './broadcast-admin.css';
 import {day,useLoad,Gate,Frame} from './growth-common.jsx';
 export function BroadcastAdmin({ready}){
  const [v,setV]=useState(0),[audience,setAudience]=useState('all'),[area,setArea]=useState('all'),[category,setCategory]=useState(''),[purpose,setPurpose]=useState('general'),[title,setTitle]=useState(''),[body,setBody]=useState(''),[sound,setSound]=useState(true),[dest,setDest]=useState('#notices'),[schedule,setSchedule]=useState(''),[count,setCount]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[image,setImage]=useState(null),[imageSrc,setImageSrc]=useState(''),[uploaded,setUploaded]=useState('');
