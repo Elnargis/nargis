@@ -341,14 +341,27 @@ window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){
  return {demo,hasMore:rows.length>24,offers:rows.slice(0,24).map(row=>demo?{id:String(row.id),title:String(row.item||''),description:String(row.description||''),business:String(row.name||''),area:areaName(row.area_id),price:row.price,oldPrice:null,url:'#demo-store/'+encodeURIComponent(row.id),report:null}:{id:String(row.id),businessId:String(row.business_id||''),title:String(row.title||''),description:String(row.description||''),business:String(row.businesses?.name||'نشاط محلي'),area:areaName(row.businesses?.area_id),price:row.price,oldPrice:row.old_price,endsAt:row.ends_at,url:'#listing/offer/'+encodeURIComponent(row.id),report:'#report/offer_id/'+encodeURIComponent(row.id)})};
 };
 window.nargisOfferCategories=async({signal}={})=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'},{signal});if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}const active=new Set(rows.map(x=>x.id));return categories.filter(row=>businessCategories.has(row[0])&&active.has(row[0])).map(([id,label])=>({id,label}));};
+const residentStoreDataCache=new Map(),residentStoreDataCacheTtlMs=15000,residentStoreDataCacheMax=20;
+function clearResidentStoreDataCache(){residentStoreDataCache.clear();}
+if(typeof window!=='undefined'){
+ window.addEventListener('nargis-data-cache-invalidated',clearResidentStoreDataCache);
+ window.addEventListener('nargis-auth-changed',clearResidentStoreDataCache);
+ window.addEventListener('nargis-demo-change',clearResidentStoreDataCache);
+}
 window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}={}){
- if(!validId(id))return {state:'unavailable'};
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();if(!validId(id))return {state:'unavailable'};
  const page=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=10000?Number(value):0;
- const ip=page(itemPage),op=page(offerPage),businesses=await api.rest('businesses',{select:businessFields,id:'eq.'+id,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:'1'},{signal});
+ const ip=page(itemPage),op=page(offerPage),area=region?.value||'all',demo=demoOn(),cacheKey=[id,ip,op,area,demo?'demo':'live'].join('|'),cached=residentStoreDataCache.get(cacheKey);
+ if(cached&&Date.now()-cached.at<residentStoreDataCacheTtlMs){residentStoreDataCache.delete(cacheKey);residentStoreDataCache.set(cacheKey,cached);return cached.value;}
+ if(cached)residentStoreDataCache.delete(cacheKey);
+ const businesses=await api.rest('businesses',{select:businessFields,id:'eq.'+id,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:'1'},{signal});ensureActive();
  if(!businesses.length)return {state:'unavailable'};
- const params=(type,offset)=>({...queryParams(type,{area:region?.value||'all'}),business_id:'eq.'+id,limit:'25',offset:String(offset*24)});
+ const params=(type,offset)=>({...queryParams(type,{area}),business_id:'eq.'+id,limit:'25',offset:String(offset*24)});
  const [items,offers,photos,availability]=await Promise.all([api.rest('catalog_items',params('catalog_items',ip),{signal}),api.rest('offers',params('offers',op),{signal}),api.rest('entity_photos',{select:'image_b64,business_id',business_id:'eq.'+id,status:'eq.approved',limit:'1'},{signal}).catch(error=>{if(signal?.aborted)throw error;return []}),api.rest('business_availability',{select:'state,expires_at',business_id:'eq.'+id,limit:'1'},{signal}).catch(error=>{if(signal?.aborted)throw error;return []})]);
- return {state:'ready',business:businesses[0],items:items.slice(0,24),offers:offers.slice(0,24),hasMoreItems:items.length>24,hasMoreOffers:offers.length>24,itemPage:ip,offerPage:op,photo:photos[0]?.image_b64||null,availabilityText:availability?.[0]&&Date.parse(availability[0].expires_at)>Date.now()?availabilityText12(availability[0]):''};
+ ensureActive();const value={state:'ready',business:businesses[0],items:items.slice(0,24),offers:offers.slice(0,24),hasMoreItems:items.length>24,hasMoreOffers:offers.length>24,itemPage:ip,offerPage:op,photo:photos[0]?.image_b64||null,availabilityText:availability?.[0]&&Date.parse(availability[0].expires_at)>Date.now()?availabilityText12(availability[0]):''};
+ residentStoreDataCache.delete(cacheKey);residentStoreDataCache.set(cacheKey,{at:Date.now(),value});while(residentStoreDataCache.size>residentStoreDataCacheMax)residentStoreDataCache.delete(residentStoreDataCache.keys().next().value);
+ return value;
 };
 // Restore the approved loyalty workflow on the React-owned store.
 window.nargisStoreLoyalty=async function(id,{signal}={}){
