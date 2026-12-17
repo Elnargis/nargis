@@ -38,9 +38,12 @@ jobs:
       - name: Checkout PR branch
         uses: actions/checkout@v4
       - name: Set up Supabase CLI
+        id: supabase_cli
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
+      - name: Verify Supabase CLI version
+        run: supabase --version
       - name: Initialize temporary local Supabase config
         shell: bash
         run: |
@@ -83,5 +86,5 @@ jobs:
         shell: bash
         run: bash tests/admin-broadcast-unbounded-local.sh
       - name: Stop local Supabase
-        if: always()
+        if: always() && steps.supabase_cli.outcome == 'success'
         run: supabase stop --no-backup
