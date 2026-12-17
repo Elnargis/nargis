@@ -61,3 +61,13 @@
  .offer-report{align-self:flex-start}
 }
 
+
+
+/* Directory recovery feedback: distinguish taxonomy failure from an empty result set. */
+.directory-filter-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0;padding:10px 12px;border:1px solid #eadff0;border-radius:12px;background:#fff;color:#5f5868;font-size:12px;line-height:1.6}
+.directory-filter-status button{flex:0 0 auto;min-height:38px;padding:0 12px;border:1px solid #9200ff;border-radius:999px;background:#fff;color:#760080;font:inherit;font-weight:800}
+.directory-empty{margin:16px 0;padding:18px;border:1px solid #eadff0;border-radius:18px;background:#fff;line-height:1.7}
+.directory-empty>b{display:block;margin-bottom:5px;color:#471050;font-size:16px}
+.directory-empty>p{margin:0 0 12px;color:#716b79;font-size:13px;overflow-wrap:anywhere}
+.directory-empty>.btn{min-height:42px}
+@media(max-width:420px){.directory-filter-status{align-items:flex-start;flex-direction:column}.directory-filter-status button{width:100%}}
