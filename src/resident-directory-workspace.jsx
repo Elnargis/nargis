@@ -86,7 +86,7 @@ export function createResidentDirectory(shared) {
     },[active,ready,q,cat,sort,page,refresh,areaVersion]);
     useEffect(()=>{if(!active||!ready||!q.trim()||page!==0||result.state!=='ready'||result.demo||result.queryKey!==q)return;const timer=setTimeout(()=>recordSearchInterest(q),850);return()=>clearTimeout(timer);},[active,ready,q,page,result,areaVersion]);
     const ratings=useRatingSummaries(result.items,active&&ready&&result.state==='ready'&&!result.demo);
-    const favoriteState=useResidentFavoriteState(result.items,active&&ready&&result.state==='ready',result.demo);
+    const favoriteState=useResidentFavoriteState(result.items,active&&ready,result.state==='ready',result.demo);
     const categoryLabel=specialties.find(x=>x.id===cat)?.name||filters.find(x=>x[0]===cat)?.[1]||cat;
     const categoryMode=!!cat&&!q.trim();
     const directoryAds=useSmartPlacements(active&&ready,categoryMode?['A07']:['A04','A05'],{page:categoryMode?'category':'search',query:q,category:categoryLabel});
