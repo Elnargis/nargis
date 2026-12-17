@@ -35,7 +35,7 @@ async function moderate07(v,table,state='pending',page='0',rawQuery=''){
  let query='';
  if(table==='businesses'){
   try{query=decodeURIComponent(String(rawQuery||''))}catch{query=''}
-  query=query.replace(/[,*%()\\\"']/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
+  query=query.replace(/[^\\p{L}\\p{M}\\p{N}\\s_-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,80);
   if(query)params.name='ilike.*'+query+'*';
  }
  const rows=await api.rest(table,params);
