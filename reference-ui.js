@@ -129,10 +129,11 @@ window.nargisHomeFeed=async function(forceRefresh=false,{signal}={}){
 };
 // The React discovery cards request one approved public cover only when visible.
 const approvedBusinessPhotoCache=new Map(),approvedBusinessPhotoQueue=new Map(),approvedBusinessPhotoInFlight=new Map();
+const approvedBusinessPhotoCacheTtlMs=300000;
 let approvedBusinessPhotoTimer=null,approvedBusinessPhotoEpoch=0;
 function approvedBusinessPhotoData(data){return typeof data==='string'&&data.length>=16&&data.length<=128000&&data.length%4===0&&/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(data)?'data:image/jpeg;base64,'+data:'';}
 function rememberApprovedBusinessPhoto(id,value){
- approvedBusinessPhotoCache.delete(id);approvedBusinessPhotoCache.set(id,value);
+ approvedBusinessPhotoCache.delete(id);approvedBusinessPhotoCache.set(id,{value,at:Date.now()});
  while(approvedBusinessPhotoCache.size>30)approvedBusinessPhotoCache.delete(approvedBusinessPhotoCache.keys().next().value);
 }
 function settleApprovedBusinessPhotoConsumer(consumer,value){
@@ -198,7 +199,7 @@ if(typeof window!=='undefined')window.addEventListener('nargis-auth-changed',()=
 });
 window.nargisApprovedBusinessPhoto=async function(id,{signal}={}){
  if(demoOn()||!validId(id)||signal?.aborted)return '';
- if(approvedBusinessPhotoCache.has(id)){const value=approvedBusinessPhotoCache.get(id);approvedBusinessPhotoCache.delete(id);approvedBusinessPhotoCache.set(id,value);return value;}
+ if(approvedBusinessPhotoCache.has(id)){const cached=approvedBusinessPhotoCache.get(id);if(Date.now()-cached.at<approvedBusinessPhotoCacheTtlMs){approvedBusinessPhotoCache.delete(id);approvedBusinessPhotoCache.set(id,cached);return cached.value;}approvedBusinessPhotoCache.delete(id);}
  return new Promise(resolve=>{
   const consumer={resolve,signal,onAbort:null,settled:false,entry:null};
   const existing=approvedBusinessPhotoInFlight.get(id);
