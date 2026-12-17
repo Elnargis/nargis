@@ -14,8 +14,8 @@ export function useRatingSummaries(rows,enabled,revision=0){
  },[enabled,ids,revision,reload]);
  return {values:enabled&&result.key===ids?result.values:{},loading:enabled&&!!ids&&(result.key!==ids||result.loading),error:enabled&&result.key===ids&&result.error,retry:()=>setReload(value=>value+1)};
 }
-export function RatingStars({rating,reserve=false}){
- if(!rating)return reserve?<span className="rating-summary rating-summary-placeholder" aria-label="لا توجد تقييمات بعد"><span className="rating-stars" aria-hidden="true">★★★★★</span><b>جديد</b></span>:null;
+export function RatingStars({rating,reserve=false,state='ready'}){
+ if(!rating){if(!reserve)return null;const label=state==='loading'?'جاري التحميل':state==='error'?'غير متاح':'جديد';const description=state==='loading'?'جاري تحميل التقييمات':state==='error'?'تعذر تحميل التقييمات':'لا توجد تقييمات بعد';return <span className="rating-summary rating-summary-placeholder" aria-label={description}>{state==='ready'&&<span className="rating-stars" aria-hidden="true">★★★★★</span>}<b>{label}</b></span>;}
  const count=Number(rating.count)||0,average=Math.max(0,Math.min(5,Number(rating.average)||0));
  return <span className="rating-summary" aria-label={count?average+' من 5، '+count+' تقييم':'لا توجد تقييمات بعد'}><span className="rating-stars" aria-hidden="true">{[1,2,3,4,5].map(n=><span key={n} className={n<=Math.round(average)?'filled':''}>★</span>)}</span><b>{count?average.toFixed(1):'جديد'}</b>{count>0&&<small>({count} تقييم)</small>}</span>;
 }
