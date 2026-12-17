@@ -29,12 +29,25 @@ function moderationSpec(table,state,page){
  if(state!=='all')params.status='eq.'+state;if(table==='community_posts'&&state==='pending'){params.closed='eq.false';params.expires_at='gt.'+new Date().toISOString();}
  return {meta,states,params,n};
 }
-async function moderate07(v,table,state='pending',page='0'){
+async function moderate07(v,table,state='pending',page='0',rawQuery=''){
  if(!await needAdmin(v)||!current(v))return;
  const {meta,states,params,n}=moderationSpec(table,state,page);
+ let query='';
+ if(table==='businesses'){
+  try{query=decodeURIComponent(String(rawQuery||''))}catch{query=''}
+  query=query.replace(/[,*%()\\\"']/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
+  if(query)params.name='ilike.*'+query+'*';
+ }
  const rows=await api.rest(table,params);
- const link=(s,p)=>'#moderate/'+table+'/'+s+'/'+p;
- if(!setView(v,`<a class="back" href="#admin-center">‹ الإدارة</a><h1>إدارة ${esc(meta.label)}</h1><div class="chips">${['all',...states].map(s=>`<a class="chip" ${s===state?'aria-current="page"':''} href="${link(s,0)}">${esc(s==='all'?'الكل':n05Status(s))}</a>`).join('')}</div>${rows.length?rows.slice(0,30).map(r=>`<article class="panel"><h2>${esc(r.title||r.name||r.reward||meta.label)}</h2><p>${esc(r.description||r.message||r.reason||'')}</p>${typeof reviewDetails12==='function'?reviewDetails12(r):''}${r.business_subcategories?.name?`<p>التخصص: ${esc(r.business_subcategories.name)}</p>`:''}<p class="muted">${esc(n05Status(r.status))}${r.closed?' · مغلق':postExpired16(r)?' · انتهت الصلاحية':''}</p><details class="v5-technical-details"><summary>معرّف العنصر</summary><small dir="ltr">${esc(r[meta.key])}</small></details>${r.business_id?`<p><a class="back" href="#store/${esc(r.business_id)}">عرض النشاط</a></p>`:''}${r.post_id?`<p><a class="back" href="#post/${esc(r.post_id)}">عرض المنشور</a></p>`:''}${table==='reports'?reportTargetLink17(r):''}${table==='business_verifications'?`<a class="btn" href="#exact-review/business_verifications/${esc(r[meta.key])}">فتح تفاصيل التوثيق واتخاذ القرار</a>`:reasonField14(r.review_reason)}<div class="actions">${(table==='business_verifications'?[]:states).filter(s=>s!=='pending'&&s!==r.status&&!(table==='community_posts'&&s==='approved'&&(r.closed||postExpired16(r)))).map(s=>`<button class="btn secondary" data-mod-id="${esc(r[meta.key])}" data-mod-status="${s}">${esc(({approved:'نشر',rejected:'رفض',suspended:'إيقاف',resolved:'تمت المعالجة',dismissed:'حفظ دون إجراء'})[s]||n05Status(s))}</button>`).join('')}</div><p role="status" class="muted mod-note"></p></article>`).join(''):empty('لا توجد عناصر','جرب حالة أخرى.')}<div class="actions">${n>0?`<a class="btn secondary" href="${link(state,n-1)}">السابق</a>`:''}${rows.length>30?`<a class="btn secondary" href="${link(state,n+1)}">التالي</a>`:''}</div>`))return;
+ const encodedQuery=query?'/'+encodeURIComponent(query):'';
+ const link=(s,p)=>'#moderate/'+table+'/'+s+'/'+p+encodedQuery;
+ const searchForm=table==='businesses'?'<form id="moderation-business-search07" class="panel"><label class="field" for="moderation-business-name07">ابحث باسم النشاط<input id="moderation-business-name07" name="q" type="search" maxlength="80" autocomplete="off" placeholder="اكتب اسم النشاط أو جزءًا منه" value="'+esc(query)+'"></label><div class="actions"><button class="btn" type="submit">بحث</button>'+(query?'<a class="btn secondary" href="'+link(state,0).replace(encodedQuery,'')+'">مسح البحث</a>':'')+'</div></form>':'';
+ const noResults=empty(query?'لا توجد أنشطة مطابقة':'لا توجد عناصر',query?'جرّب جزءًا آخر من اسم النشاط.':'جرب حالة أخرى.');
+ if(!setView(v,`<a class="back" href="#admin-center">‹ الإدارة</a><h1>إدارة ${esc(meta.label)}</h1>${searchForm}<div class="chips">${['all',...states].map(s=>`<a class="chip" ${s===state?'aria-current="page"':''} href="${link(s,0)}">${esc(s==='all'?'الكل':n05Status(s))}</a>`).join('')}</div>${rows.length?rows.slice(0,30).map(r=>`<article class="panel"><h2>${esc(r.title||r.name||r.reward||meta.label)}</h2><p>${esc(r.description||r.message||r.reason||'')}</p>${typeof reviewDetails12==='function'?reviewDetails12(r):''}${r.business_subcategories?.name?`<p>التخصص: ${esc(r.business_subcategories.name)}</p>`:''}<p class="muted">${esc(n05Status(r.status))}${r.closed?' · مغلق':postExpired16(r)?' · انتهت الصلاحية':''}</p><details class="v5-technical-details"><summary>معرّف العنصر</summary><small dir="ltr">${esc(r[meta.key])}</small></details>${r.business_id?`<p><a class="back" href="#store/${esc(r.business_id)}">عرض النشاط</a></p>`:''}${r.post_id?`<p><a class="back" href="#post/${esc(r.post_id)}">عرض المنشور</a></p>`:''}${table==='reports'?reportTargetLink17(r):''}${table==='business_verifications'?`<a class="btn" href="#exact-review/business_verifications/${esc(r[meta.key])}">فتح تفاصيل التوثيق واتخاذ القرار</a>`:reasonField14(r.review_reason)}<div class="actions">${(table==='business_verifications'?[]:states).filter(s=>s!=='pending'&&s!==r.status&&!(table==='community_posts'&&s==='approved'&&(r.closed||postExpired16(r)))).map(s=>`<button class="btn secondary" data-mod-id="${esc(r[meta.key])}" data-mod-status="${s}">${esc(({approved:'نشر',rejected:'رفض',suspended:'إيقاف',resolved:'تمت المعالجة',dismissed:'حفظ دون إجراء'})[s]||n05Status(s))}</button>`).join('')}</div><p role="status" class="muted mod-note"></p></article>`).join(''):noResults}<div class="actions">${n>0?`<a class="btn secondary" href="${link(state,n-1)}">السابق</a>`:''}${rows.length>30?`<a class="btn secondary" href="${link(state,n+1)}">التالي</a>`:''}</div>`))return;
+ if(table==='businesses'){
+  const form=main.querySelector('#moderation-business-search07');
+  form.onsubmit=e=>{e.preventDefault();const value=form.elements.q.value.trim();location.hash='#moderate/businesses/'+state+'/0'+(value?'/'+encodeURIComponent(value):'');};
+ }
  main.querySelectorAll('[data-mod-id]').forEach(btn=>btn.onclick=async()=>{
   const id=btn.dataset.modId,next=btn.dataset.modStatus,row=rows.find(r=>r[meta.key]===id);if(!row||!Number.isSafeInteger(row.review_revision)||!validId(id)||!states.includes(next)||next==='pending')return;
   if(!await confirmDecisionV5('تأكيد تغيير حالة العنصر؟')||!current(v))return;
@@ -48,9 +61,9 @@ async function admin07(v){
 function wireResend11(){const f=main.querySelector('#resend-confirmation');if(!f)return;f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;try{await api.resendConfirmation(new FormData(f).get('email').trim());status('resend-status','لو الحساب بحاجة للتأكيد، راجع بريدك الإلكتروني.');}catch{status('resend-status','تعذر إرسال الطلب الآن. حاول لاحقًا.');}finally{b.disabled=false;}};}
 const route06=route;
 route=function(){
- const [page,kind,state='pending',offset='0']=(location.hash.slice(1)||'home').split('/');
+ const [page,kind,state='pending',offset='0',searchQuery='']=(location.hash.slice(1)||'home').split('/');
  if(['admin','review-items','review-community','review05'].includes(page)){location.hash='admin-center';return;}
- if(page==='moderate'||page==='admin-center'){const v=++viewVersion;main.textContent='جاري التحميل…';(page==='moderate'?moderate07(v,kind,state,offset):admin07(v)).catch(()=>fail(v));return;}
+ if(page==='moderate'||page==='admin-center'){const v=++viewVersion;main.textContent='جاري التحميل…';(page==='moderate'?moderate07(v,kind,state,offset,searchQuery):admin07(v)).catch(()=>fail(v));return;}
  if(page==='auth-return'){
   ++viewVersion;
   main.innerHTML=`<section class="panel"><h1>${kind==='error'?'تعذر تأكيد الحساب':'أكمل تسجيل الدخول'}</h1><p>${kind==='error'?'قد يكون الرابط منتهيًا. راجع بريدك أو اطلب رابطًا جديدًا من الإدارة.':'رجعت من رابط تأكيد البريد. سجل دخولك بالبريد وكلمة المرور للتحقق من حسابك.'}</p><a class="btn" href="#account">حسابي</a><form id="resend-confirmation"><label class="field">البريد الإلكتروني<input type="email" name="email" autocomplete="email" required></label><button class="btn secondary">إعادة إرسال رسالة التأكيد</button><p role="status" id="resend-status"></p></form></section>`;
