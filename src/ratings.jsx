@@ -67,6 +67,7 @@ export function RatingPanel({business,ready}){
   try{
    const result=await window.nargisSubmitRating(business.id,stars,reason.trim());
    if(result==='signed-out'){setSignIn(true);setMessage('سجّل الدخول لتتمكن من إرسال تقييمك.');return}
+   if(result!=='saved')throw Error('لم نتلقَّ تأكيدًا بحفظ التقييم. حاول مرة أخرى.');
    setReason('');setStars(0);setOpen(false);setRevision(n=>n+1);setMessage('تم حفظ تقييمك بنجاح. يمكنك تحديثه بإرسال تقييم جديد، والتعليق لا يظهر للجمهور إلا بعد مراجعته واعتماده.');window.nargisSuccessV51?.('تم حفظ تقييمك');
   }catch{setMessage('تعذر إرسال التقييم. ربما سبق لك تقييم هذا النشاط، أو أن النشاط غير مؤهل للتقييم.') }
   finally{setBusy(false)}
