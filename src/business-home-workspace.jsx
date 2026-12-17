@@ -1,14 +1,16 @@
+import React,{useState} from 'react';
+
 export function createBusinessHome(shared) {
   const {useRoleHomeFeed,Icon,ContentSkeleton,ApprovedBusinessPhoto,businessState}=shared;
   return function BusinessHome({active,ready}) {
     const {feed,retry}=useRoleHomeFeed('business',active,ready);
+    const [businessFilter,setBusinessFilter]=useState('all');
     if(!active)return null;
     const login=<section className="role-home-message"><b>{feed.state==='unauthorized'?'الحساب غير مخوّل للإدارة':'سجّل الدخول للمتابعة'}</b><p>{feed.state==='unauthorized'?'قدّم طلب صلاحية الإدارة من حسابك؛ يراجع المالك الطلب.':'استخدم حسابك للوصول إلى بياناتك المحفوظة.'}</p><a className="btn" href="#account">{feed.state==='unauthorized'?'طلب صلاحية الإدارة':'تسجيل الدخول'}</a></section>;
     const businesses=feed.businesses||[];
     const approved=businesses.filter(b=>b.status==='approved'&&!b.deletedAt&&!b.paused).length;
     const pending=businesses.filter(b=>b.status==='pending'&&!b.deletedAt).length;
     const needsAttention=businesses.filter(b=>!b.deletedAt&&(b.status==='rejected'||b.paused)).length;
-    const [businessFilter,setBusinessFilter]=useState('all');
     const filters=[
       {id:'all',label:'الكل',count:businesses.length},
       {id:'approved',label:'منشورة',count:approved},
@@ -43,7 +45,7 @@ export function createBusinessHome(shared) {
         </section>
         <div className="merchant-section-heading"><div><h2>أنشطتك</h2><p>بيانات وحالات الأنشطة المسجلة على حسابك.</p></div></div>
         {businesses.length?<>
-          <div className="merchant-business-filters" role="group" aria-label="تصفية الأنشطة حسب الحالة">{filters.filter(filter=>filter.id==='all'||filter.count>0).map(filter=><button type="button" key={filter.id} className="merchant-filter-chip" aria-pressed={businessFilter===filter.id} onClick={()=>setBusinessFilter(filter.id)}>{filter.label}<span>{filter.count.toLocaleString('ar-EG')}</span></button>)}</div>
+          <div className="merchant-business-filters" role="group" aria-label="تصفية الأنشطة حسب الحالة">{filters.map(filter=><button type="button" key={filter.id} className="merchant-filter-chip" aria-pressed={businessFilter===filter.id} onClick={()=>setBusinessFilter(filter.id)}>{filter.label}<span>{filter.count.toLocaleString('ar-EG')}</span></button>)}</div>
           {filteredBusinesses.length?<div className="owned-businesses">{filteredBusinesses.map((b,i)=><article className="owned-business" key={b.id}>
           <ApprovedBusinessPhoto businessId={b.id} index={i} className="owned-business-photo"/>
           <div className="owned-business-copy"><small>{b.area} · {b.category}</small><b>{b.name}</b><span className={`business-state state-${b.deletedAt?'deleted':b.status}`}>{b.deletedAt?'محذوف من دليل السكان':businessState[b.status]||'الحالة قيد التحقق'}{!b.deletedAt&&b.paused?' · متوقف مؤقتًا':''}</span></div>
