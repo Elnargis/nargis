@@ -48,7 +48,7 @@ export function createResidentStore(shared) {
     const [catalogKind,setCatalogKindState]=useState(()=>residentStoreCatalogFilters.get(id)||'all');
     const setCatalogKind=kind=>{const next=['all','product','menu','service'].includes(kind)?kind:'all';rememberResidentStoreCatalogFilter(id,next);setCatalogKindState(next);};
     const ratings=useRatingSummaries(result.business?[result.business]:[],active&&ready&&result.state==='ready');
-    const favoriteState=useResidentFavoriteState(result.business?[{id:result.business.id}]:[],active&&ready&&result.state==='ready',false);
+    const favoriteState=useResidentFavoriteState(result.business?[{id:result.business.id}]:[],active&&ready,result.state==='ready',false);
     const saved=favoriteState.ids.has(String(id));
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisResidentStoreData!=='function')return;
