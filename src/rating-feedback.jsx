@@ -8,6 +8,7 @@ export function RatingFeedback({role,ready,routeHash}){
  const [page,setPage]=useState(0),[retry,setRetry]=useState(0),[result,setResult]=useState({state:'loading',rows:[]});
  const [metrics,setMetrics]=useState({state:'loading',rows:[]}),[drafts,setDrafts]=useState({}),[busy,setBusy]=useState(''),[notice,setNotice]=useState(''),[signIn,setSignIn]=useState(false);
  const load=()=>setRetry(v=>v+1);
+ useEffect(()=>{setPage(0);setDrafts({});setNotice('');setSignIn(false)},[id]);
  useEffect(()=>{
   if(!ready)return;let active=true;setResult({state:'loading',rows:[]});
   window.nargisRatingFeedback(id,page*25).then(data=>{if(active)setResult(data)}).catch(()=>{if(active)setResult({state:'error',rows:[]})});
@@ -44,12 +45,13 @@ export function RatingFeedback({role,ready,routeHash}){
   {metrics.state==='loading'&&<p className="quality-note" role="status">جاري تحميل مؤشرات الجودة…</p>}
   {metrics.state==='signed-out'&&<section className="panel"><p>سجّل الدخول لعرض مؤشرات الجودة.</p><a className="btn" href="#account">تسجيل الدخول</a></section>}
   {metrics.state==='error'&&<section className="panel"><p className="quality-note">تعذر تحميل مؤشرات الجودة أو لا تملك الصلاحية.</p><button className="btn secondary" type="button" onClick={load}>إعادة المحاولة</button></section>}
-  {role==='control'&&!id&&metrics.state==='ready'&&<section className="quality-business-list"><h2>مؤشرات الأنشطة</h2>{metricRows.map(r=><a key={r.business_id} href={'#ratings-admin/'+r.business_id}><b>{r.business_name}</b><span>{r.total_reviews} تقييم · {r.average_stars??'—'} ★ · {r.low_reviews} منخفض</span></a>)}</section>}
+  {metrics.state==='ready'&&!metricRows.length&&<section className="panel">{role==='control'&&!id?'لا توجد مؤشرات تقييمات متاحة حاليًا.':'لا توجد تقييمات مسجلة لهذا النشاط حتى الآن.'}</section>}
+  {role==='control'&&!id&&metrics.state==='ready'&&!!metricRows.length&&<section className="quality-business-list"><h2>مؤشرات الأنشطة</h2>{metricRows.map(r=><a key={r.business_id} href={'#ratings-admin/'+r.business_id}><b>{r.business_name}</b><span>{r.total_reviews} تقييم · {r.average_stars??'—'} ★ · {r.low_reviews} منخفض</span></a>)}</section>}
   <h2 className="quality-section-title">{role==='control'?'مراجعة التعليقات والتقييمات':'تقييمات العملاء وردودك'}</h2>
   {result.state==='loading'&&<p role="status">جاري تحميل التقييمات…</p>}
   {result.state==='signed-out'&&<section className="panel"><p>سجّل الدخول للوصول إلى التقييمات.</p><a className="btn" href="#account">تسجيل الدخول</a></section>}
   {result.state==='error'&&<section className="panel"><p>تعذر تحميل التقييمات أو لا تملك الصلاحية.</p><button className="btn secondary" type="button" onClick={load}>إعادة المحاولة</button></section>}
-  {result.state==='ready'&&!result.rows.length&&<section className="panel">لا توجد تقييمات بعد.</section>}
+  {result.state==='ready'&&!result.rows.length&&<section className="panel">{page>0?'لا توجد تقييمات إضافية في هذه الصفحة.':'لا توجد تقييمات بعد.'}</section>}
   {result.state==='ready'&&result.rows.map((row,i)=><article className="rating-feedback-card" key={row.business_id+'-'+row.reviewer_id+'-'+i}>
    {role==='control'&&<h2>{row.business_name}</h2>}
    <div className="quality-review-top"><RatingStars rating={{average:row.stars,count:1}}/><small>{reviewDate(row.updated_at)}</small></div>
@@ -58,7 +60,7 @@ export function RatingFeedback({role,ready,routeHash}){
    {row.owner_reply&&<div className="quality-owner-reply"><b>رد صاحب النشاط</b><p>{row.owner_reply}</p></div>}
    {role==='business'&&!row.owner_reply&&<form className="quality-reply-form" aria-busy={busy==='reply-'+row.reviewer_id} onSubmit={e=>{e.preventDefault();act('reply-'+row.reviewer_id,()=>window.nargisReplyRating(row.business_id,row.reviewer_id,drafts[row.reviewer_id]||''))}}>
     <label>ردك على العميل<textarea maxLength={500} minLength={2} value={drafts[row.reviewer_id]||''} onChange={e=>setDrafts(v=>({...v,[row.reviewer_id]:e.target.value}))} placeholder="اشكره ووضح له كيف هتتعامل مع ملاحظته." required/></label>
-    <button type="submit" className="btn" disabled={!!busy||!(drafts[row.reviewer_id]||'').trim()} aria-busy={busy==='reply-'+row.reviewer_id}>{busy==='reply-'+row.reviewer_id?'جاري الحفظ…':'إرسال الرد'}</button>
+    <button type="submit" className="btn" disabled={!!busy||(drafts[row.reviewer_id]||'').trim().length<2} aria-busy={busy==='reply-'+row.reviewer_id}>{busy==='reply-'+row.reviewer_id?'جاري الحفظ…':'إرسال الرد'}</button>
    </form>}
    {role==='control'&&row.reason&&row.public_status!=='approved'&&row.public_status!=='rejected'&&<div className="quality-moderation-actions">
     <button type="button" className="btn" disabled={!!busy} aria-busy={busy==='approve-'+row.reviewer_id} onClick={()=>act('approve-'+row.reviewer_id,()=>window.nargisModerateRating(row.business_id,row.reviewer_id,'approved'))}>{busy==='approve-'+row.reviewer_id?'جاري الاعتماد…':'اعتماد التعليق للنشر'}</button>
