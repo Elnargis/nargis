@@ -13,16 +13,18 @@ export function createResidentHome(shared) {
     const [visibleSections,setVisibleSections]=useState(()=>{const ids=window.nargisCachedVisibleSectionIds?.();return Array.isArray(ids)?new Set(ids):null;});
     const [sectionsError,setSectionsError]=useState(false);
     const [sectionsSlow,setSectionsSlow]=useState(false);
-    const lastSuccessfulLoad=useRef(0);
+    const lastSuccessfulHomeLoad=useRef(0);
+    const lastSuccessfulSectionsLoad=useRef(0);
     const lastResumeRefresh=useRef(0);
     const forceRefreshRef=useRef(false);
-    const [reload,setReload]=useState(0);
+    const [homeReload,setHomeReload]=useState(0);
+    const [sectionsReload,setSectionsReload]=useState(0);
     const [areaVersion,setAreaVersion]=useState(0);
-    useEffect(()=>{const changed=()=>setReload(x=>x+1);window.addEventListener('nargis-demo-change',changed);return()=>window.removeEventListener('nargis-demo-change',changed);},[]);
+    useEffect(()=>{const changed=()=>{setHomeReload(x=>x+1);setSectionsReload(x=>x+1);};window.addEventListener('nargis-demo-change',changed);return()=>window.removeEventListener('nargis-demo-change',changed);},[]);
     useEffect(()=>{
       const region=document.getElementById('region');
       if(!region)return;
-      const changed=()=>setAreaVersion(x=>x+1);
+      const changed=()=>setHomeReload(x=>x+1);
       region.addEventListener('change',changed);
       return()=>region.removeEventListener('change',changed);
     },[]);
@@ -31,22 +33,22 @@ export function createResidentHome(shared) {
       const controller=new AbortController();
       setFeed(old=>({...old,state:old.rows.length?'ready':'loading',error:false}));
       const force=forceRefreshRef.current;
-      window.nargisHomeFeed(force,{signal:controller.signal}).then(result=>{if(!controller.signal.aborted){lastSuccessfulLoad.current=Date.now();setFeed({state:'ready',rows:result.rows,demo:result.demo,error:false});}})
+      window.nargisHomeFeed(force,{signal:controller.signal}).then(result=>{if(!controller.signal.aborted){lastSuccessfulHomeLoad.current=Date.now();setFeed({state:'ready',rows:result.rows,demo:result.demo,error:false});}})
         .catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setFeed(old=>({...old,state:old.rows.length?'ready':'error',error:true}));});
       return()=>controller.abort();
-    },[active,ready,reload,areaVersion]);
+    },[active,ready,homeReload,areaVersion]);
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisVisibleSectionIds!=='function')return;
       const controller=new AbortController(),force=forceRefreshRef.current;
       const pending=window.nargisVisibleSectionIds(force,{signal:controller.signal});
       forceRefreshRef.current=false;
-      pending.then(ids=>{if(!controller.signal.aborted){lastSuccessfulLoad.current=Date.now();setVisibleSections(new Set(ids));setSectionsError(false);setSectionsSlow(false);}})
+      pending.then(ids=>{if(!controller.signal.aborted){lastSuccessfulSectionsLoad.current=Date.now();setVisibleSections(new Set(ids));setSectionsError(false);setSectionsSlow(false);}})
        .catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setSectionsError(true);});
       return()=>controller.abort();
-    },[active,ready,reload]);
-    useEffect(()=>{const refresh=()=>{const now=Date.now();if(now-lastSuccessfulLoad.current>=60000&&now-lastResumeRefresh.current>=1000){lastResumeRefresh.current=now;setReload(value=>value+1);}};const visible=()=>{if(document.visibilityState==='visible')refresh();};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
-    useEffect(()=>{if(!active||!ready||visibleSections)return;const timer=setTimeout(()=>setSectionsSlow(true),4000);return()=>clearTimeout(timer);},[active,ready,visibleSections,reload]);
-    const retryHome=()=>{forceRefreshRef.current=true;setReload(x=>x+1);};
+    },[active,ready,sectionsReload]);
+    useEffect(()=>{const refresh=()=>{const now=Date.now();const refreshHome=now-lastSuccessfulHomeLoad.current>=60000;const refreshSections=now-lastSuccessfulSectionsLoad.current>=60000;if((refreshHome||refreshSections)&&now-lastResumeRefresh.current>=1000){lastResumeRefresh.current=now;if(refreshHome)setHomeReload(value=>value+1);if(refreshSections)setSectionsReload(value=>value+1);}};const visible=()=>{if(document.visibilityState==='visible')refresh();};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
+    useEffect(()=>{if(!active||!ready||visibleSections)return;const timer=setTimeout(()=>setSectionsSlow(true),4000);return()=>clearTimeout(timer);},[active,ready,visibleSections,sectionsReload]);
+    const retryHome=()=>{forceRefreshRef.current=true;setHomeReload(x=>x+1);setSectionsReload(x=>x+1);};
     const ratingFeed=useRatingSummaries(feed.rows,active&&ready&&feed.state==='ready'&&!feed.demo);const ratings=ratingFeed.values;
     const favoriteState=useResidentFavoriteState(feed.rows,active&&ready&&feed.state==='ready',feed.demo);
     const homeAds=useSmartPlacements(active&&ready,['A01','A02','A03'],{page:'home'});
