@@ -24,3 +24,8 @@ test('favorite action remains protected against duplicate clicks while pending',
   assert.match(source, /useResidentFavoriteState/);
   assert.match(source, /nargisFavoriteBusinessIds/);
 });
+
+test('favorite state is cleared and reloaded when the authenticated account changes', () => {
+  assert.match(source, /nargis-auth-changed/);
+  assert.match(source, /setSnapshot\(\{key:'',ids:new Set\(\),status:'idle'\}\)/);
+});
