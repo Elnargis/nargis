@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import './smart-ads-studio.css';
 import {PLACEMENTS,TOPICS,inferTopics,normalizeArabic,campaignHref,rankAds} from './ads-engine-v1.js';
 import {CampaignCreative} from './smart-ads-ui.jsx';
 import {placements,PlacementPreview} from './ads-preview.jsx';
