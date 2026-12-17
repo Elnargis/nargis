@@ -81,10 +81,12 @@ export default function AdminSections({ready}){
             <h2>{section.name}</h2>
             <p>{section.description||'قسم من أقسام النرجس.'}</p>
           </div>
-          <button type="button" className={section.is_enabled?'btn secondary':'btn'} aria-pressed={section.is_enabled} aria-busy={busy===section.id} aria-describedby={busy===section.id?'admin-section-save-status':undefined} disabled={!!busy||refreshRequired} onClick={()=>toggle(section)}>
-            {busy===section.id?'جارٍ الحفظ والتحديث…':section.is_enabled?'إخفاء القسم':'إظهار القسم'}
-          </button>
-          {busy===section.id?<span className="admin-section-row-status" id="admin-section-save-status" role="status">جارٍ حفظ التغيير. لا تغلق الصفحة حتى تنتهي العملية.</span>:null}
+          <div className="admin-section-actions">
+            <button type="button" className={section.is_enabled?'btn secondary':'btn'} aria-pressed={section.is_enabled} aria-busy={busy===section.id} aria-describedby={busy===section.id?'admin-section-save-status':undefined} disabled={!!busy||refreshRequired} onClick={()=>toggle(section)}>
+              {busy===section.id?'جارٍ الحفظ والتحديث…':section.is_enabled?'إخفاء القسم':'إظهار القسم'}
+            </button>
+            {busy===section.id?<span className="admin-section-row-status" id="admin-section-save-status" role="status">جارٍ حفظ التغيير. لا تغلق الصفحة حتى تنتهي العملية.</span>:null}
+          </div>
         </article>)}
       </div>
       <p className="business-form-status admin-section-feedback" role="status" aria-live="polite">{notice}</p>
