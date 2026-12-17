@@ -414,10 +414,13 @@ window.nargisRestoreBusiness=async function(id){
  if(result!==true&&result?.success!==true)throw Error('تعذر إعادة النشاط. تأكد من ملكيته وحاول مرة أخرى.');
  window.dispatchEvent(new Event('nargis-data-cache-invalidated'));return true;
 };
-window.nargisBusinessManageFeed=async function(id){
- const user=await api.user();if(!user)return {state:'signed-out'};if(!validId(id))return {state:'unavailable'};
- const businesses=await api.rest('businesses',{select:'id,name,description,status,category_id,area_id,paused,deleted_at,social_links',id:'eq.'+id,owner_id:'eq.'+user.id,limit:'1'});if(!businesses.length)return {state:'unavailable'};
- const [items,offers,metrics]=await Promise.all([api.rest('catalog_items',{select:'id,business_id,kind,name,description,price,available,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'}),api.rest('offers',{select:'id,business_id,title,description,price,old_price,starts_at,ends_at,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'}),api.rpc('merchant_metrics',{p_business:id}).catch(()=>null)]);
+window.nargisBusinessManageFeed=async function(id,{signal}={}){
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
+ const user=await api.user();ensureActive();if(!user)return {state:'signed-out'};if(!validId(id))return {state:'unavailable'};
+ const businesses=await api.rest('businesses',{select:'id,name,description,status,category_id,area_id,paused,deleted_at,social_links',id:'eq.'+id,owner_id:'eq.'+user.id,limit:'1'},{signal});ensureActive();if(!businesses.length)return {state:'unavailable'};
+ const [items,offers,metrics]=await Promise.all([api.rest('catalog_items',{select:'id,business_id,kind,name,description,price,available,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'},{signal}),api.rest('offers',{select:'id,business_id,title,description,price,old_price,starts_at,ends_at,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'},{signal}),api.rpc('merchant_metrics',{p_business:id}).catch(()=>null)]);
+ ensureActive();
  const metricRows=Array.isArray(metrics)?metrics:null;
  return {state:'ready',business:businesses[0],items,offers,metrics:metricRows};
 };
