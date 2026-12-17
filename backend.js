@@ -328,7 +328,10 @@ if(typeof window!=='undefined'){
   if(!validRatingId(id)||!Number.isInteger(stars)||stars<1||stars>5||typeof reason!=='string'||reason.trim().length<3||reason.trim().length>500)throw Error('اختر عدد النجوم واكتب تعليقًا من 3 إلى 500 حرف.');
   if(!api.hasSession())return 'signed-out';
   if(await api.rpc('submit_business_rating',{p_business_id:id,p_stars:stars,p_reason:reason.trim()})!==true)throw Error('تعذر حفظ التقييم.');
-  ratingSummaryEpoch++;ratingSummaryCache.clear();ratingSummaryInflight.clear();
+  ratingSummaryEpoch++;ratingSummaryCache.clear();
+  for(const entry of ratingSummaryInflight.values())entry.controller.abort();
+  ratingSummaryInflight.clear();
+  if(typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-rating-summaries-invalidated'));
   return 'saved';
  };
  window.nargisRatingFeedback=async (id,offset=0)=>{
