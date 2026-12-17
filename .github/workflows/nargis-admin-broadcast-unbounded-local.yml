@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nargis-admin-broadcast-unbounded-${{ github.event.pull_request.number || github.ref }}
+  group: nargis-admin-broadcast-unbounded-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -51,11 +51,13 @@ jobs:
           set -Eeuo pipefail
           supabase init --force
           if [[ ! -f supabase/config.toml ]]; then
-            echo 'supabase init did not create supabase/config.toml; directory contents:'
+            echo 'supabase init did not create a recognized config file; directory contents:'
             find supabase -maxdepth 2 -type f -print
             exit 1
           fi
-          test -f supabase/config.toml
+          echo 'Detected local config:'
+          ls -l supabase/config.toml supabase/config.jsonc 2>/dev/null || true
+          if [[ ! -f supabase/config.toml && ! -f supabase/config.jsonc ]]; then
           echo "Runner-only config created; no hosted project linked."
       - name: Start local Supabase without Edge Runtime or Push worker
         shell: bash
