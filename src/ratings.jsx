@@ -67,7 +67,7 @@ export function RatingPanel({business,ready}){
   try{
    const result=await window.nargisSubmitRating(business.id,stars,reason.trim());
    if(result==='signed-out'){setSignIn(true);setMessage('سجّل الدخول لتتمكن من إرسال تقييمك.');return}
-   setReason('');setStars(0);setOpen(false);setRevision(n=>n+1);setMessage('تم إرسال تقييمك. التقييم لا يمكن تعديله، والتعليق لا يظهر للجمهور إلا بعد مراجعته.');window.nargisSuccessV51?.('تم إرسال تقييمك');
+   setReason('');setStars(0);setOpen(false);setRevision(n=>n+1);setMessage('تم حفظ تقييمك بنجاح. يمكنك تحديثه بإرسال تقييم جديد، والتعليق لا يظهر للجمهور إلا بعد مراجعته واعتماده.');window.nargisSuccessV51?.('تم حفظ تقييمك');
   }catch{setMessage('تعذر إرسال التقييم. ربما سبق لك تقييم هذا النشاط، أو أن النشاط غير مؤهل للتقييم.') }
   finally{setBusy(false)}
  };
@@ -76,9 +76,9 @@ export function RatingPanel({business,ready}){
   {open&&<form className="rating-form" onSubmit={submit} aria-busy={busy}>
    <p>تقييمك بيساعد صاحب النشاط وإدارة النرجس على تحسين الخدمة.</p>
    <fieldset disabled={busy}><legend>اختار عدد النجوم</legend><div className="rating-picker" role="radiogroup" aria-label="عدد النجوم">{[1,2,3,4,5].map(n=><label key={n} className={n<=stars?'selected':''}><input type="radio" name="stars" value={n} checked={stars===n} onChange={()=>setStars(n)} required aria-label={n+' من 5'}/><span aria-hidden="true">★</span></label>)}</div></fieldset>
-   <label className="field">احكيلنا عن تجربتك (اختياري)<textarea maxLength={500} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} placeholder="إيه اللي عجبك؟ وإيه اللي محتاج يتحسن؟"/></label>
-   <p className="rating-privacy">🔒 صاحب النشاط وإدارة النرجس يقدروا يشوفوا تقييمك وتعليقك. التعليقات لا تظهر للجمهور إلا بعد مراجعة الإدارة واعتمادها. التقييم مرتبط بحساب موثّق، ومتاح مرة واحدة لكل نشاط.</p>
-   <button className="btn" disabled={busy||!stars} aria-busy={busy}>{busy?'جاري الإرسال…':'إرسال التقييم'}</button>
+   <label className="field">احكيلنا عن تجربتك<textarea maxLength={500} minLength={3} required value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} placeholder="اكتب 3 أحرف على الأقل عن تجربتك…"/></label>
+   <p className="rating-privacy">🔒 صاحب النشاط وإدارة النرجس يقدروا يشوفوا تقييمك وتعليقك. التعليقات لا تظهر للجمهور إلا بعد مراجعة الإدارة واعتمادها. التقييم مرتبط بحساب موثّق، ويمكنك تحديثه بإرسال تقييم جديد.</p>
+   <button className="btn" disabled={busy||!stars||reason.trim().length<3} aria-busy={busy}>{busy?'جاري الإرسال…':'إرسال التقييم'}</button>
   </form>}
   {message&&<p className="rating-message" role="status" aria-live="polite">{message}{signIn&&<a href="#account"> تسجيل الدخول</a>}</p>}
   <PublicRatingComments businessId={business.id}/>
