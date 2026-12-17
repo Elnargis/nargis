@@ -11,6 +11,7 @@ export function CommerceCategoryArt({id}){if(id==='games')return <span aria-hidd
 export function useResidentFavoriteState(rows,active,ready,demo) {
  const [snapshot,setSnapshot]=useState({key:'',ids:new Set(),status:'idle'});
  const [retry,setRetry]=useState(0);
+ useEffect(()=>{const changed=()=>{setSnapshot({key:'',ids:new Set(),status:'idle'});setRetry(value=>value+1);};window.addEventListener('nargis-auth-changed',changed);return()=>window.removeEventListener('nargis-auth-changed',changed);},[]);
  const businessIds=Array.isArray(rows)?rows.map(row=>String(row?.id||'')).filter(Boolean):[];
  const key=businessIds.join('|');
  useEffect(()=>{
