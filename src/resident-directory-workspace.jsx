@@ -64,9 +64,13 @@ export function createResidentDirectory(shared) {
       const area=document.getElementById('region')?.value||'all';
       const requestKey=JSON.stringify([q,cat,sort,page,area]);
       const delay=q.trim()&&q!==previousQuery.current?400:0;previousQuery.current=q;
-      setResult(old=>old.state==='ready'&&old.requestKey===requestKey
-        ?{...old,refreshing:true,refreshError:false}
-        :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q,requestKey});
+      setResult(old=>{
+        const cached=window.nargisDirectoryCachedPage?.({q,cat,sort,page,area});
+        if(cached)return {state:'ready',...cached,queryKey:q,requestKey,refreshing:true,refreshError:false};
+        return old.state==='ready'&&old.requestKey===requestKey
+          ?{...old,refreshing:true,refreshError:false}
+          :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q,requestKey};
+      });
       const timer=window.setTimeout(()=>window.nargisDirectoryPage({q,cat,sort,page,area,signal:controller.signal})
         .then(data=>{if(!cancelled&&data){lastSuccessfulLoad.current=Date.now();setResult({state:'ready',...data,queryKey:q,requestKey,refreshing:false,refreshError:false});}})
         .catch(error=>{if(cancelled||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')return;setResult(old=>old.state==='ready'&&old.requestKey===requestKey
