@@ -56,6 +56,45 @@ The exported `window.nargis*` functions are compatibility contracts consumed by 
 - `n09.js` and `n29-roles.js` observe the full `#main` subtree. PR #37 proposes frame-coalescing their callbacks; it does not remove observers or change their coverage.
 - React-owned route detection exists, but classic wrappers still need to preserve legacy routes and post-login/auth transitions.
 
+## React consumer inventory (static source scan)
+
+I scanned all 35 JavaScript/TypeScript source files under `src/` listed by the recursive Git tree at the base commit and matched the exported symbol names. This establishes direct React consumers, not all possible dynamic or string-based consumers.
+
+### Resident-only React consumers observed
+- `nargisHomeFeed`, `nargisOpenDirectory`, `nargisCachedVisibleSectionIds`, `nargisVisibleSectionIds`: `src/resident-home-workspace.jsx`.
+- `nargisDirectorySelection`, `nargisDirectoryUpdate`, `nargisDirectoryFilters`, `nargisDirectorySpecialties`, `nargisCancelDirectoryPage`, `nargisDirectoryPage`: `src/resident-directory-workspace.jsx`.
+- `nargisOffersFeed`, `nargisOfferCategories`: `src/resident-offers.jsx`.
+- `nargisResidentStoreData`, `nargisStoreLoyalty`, `nargisJoinStoreLoyalty`, `nargisRecordStoreInteraction`, `nargisSaveFavorite`: `src/resident-store-workspace.jsx` and/or `src/resident-catalog-shared.jsx`.
+- `nargisVisibleSectionIds`: also `src/resident-maintenance.jsx`.
+- `nargisRecordSearchInterest`: `src/smart-ads-ui.jsx`; this is a resident discovery signal even though it belongs to the advertising/analytics domain.
+
+### Business-only React consumers observed
+- `nargisBusinessFormData`, `nargisSaveBusiness`, `nargisSoftDeleteBusiness`, `nargisRestoreBusiness`, `nargisBusinessManageFeed`, `nargisBusinessItemFormData`, `nargisSaveBusinessItem`: `src/business-workspace.jsx`.
+- `nargisMerchantDemand`, `nargisMerchantSearchInterest`: `src/growth-v1.jsx` (merchant-side growth workflow).
+- Listing-photo helpers are not safely business-only: `nargisListingPhotoV5` and `nargisSaveListingPhotoV5` have a resident/merchant shared listing lifecycle; `nargisPrepareListingPhotoV5` is consumed by both `src/listing-photo-v5.jsx` and `src/smart-ads-studio.jsx` / `src/growth-v1.jsx`.
+
+### Control-only React consumers observed
+- `nargisAdminSectionsFeed`, `nargisSetSectionVisibility`: `src/admin-sections.jsx`.
+- `nargisAdsRead`, `nargisAdTargets`, `nargisAdSave`, `nargisAdDelete`: `src/ads-admin.jsx`.
+- `nargisBroadcastRead`, `nargisNoticeTargets`, `nargisBroadcast`, `nargisNoticePermissionSet`, `nargisNoticeUpload`, `nargisNoticeImageUrl`: `src/broadcast-admin.jsx`.
+- Growth administration functions: `src/growth-admin.jsx`; merchant-facing request/accept functions are in `src/growth-v1.jsx`, so the growth family is mixed-role.
+- Smart Ads Studio control operations: `src/smart-ads-studio.jsx`; public/listing interaction operations also appear in `src/smart-ads-ui.jsx`, so the smart-ads family is mixed-role.
+- `nargisAdminReadCacheGet`: `src/growth-common.jsx`.
+
+### Cross-role or shell-lifecycle consumers observed
+- Push offer/enable APIs are referenced by `src/main.jsx`; the runtime itself limits roles to resident/business. Do not move the push subsystem into one role chunk without tracing the full shell boot/auth lifecycle.
+- Notification inbox and preference APIs support resident and business roles, while broadcast/permission management is control-only. Keep recipient and sender flows separated; the shared runtime currently owns both.
+- `nargisApprovedBusinessPhoto` is referenced by `src/main.jsx` and is used by resident discovery UI; verify whether shell-level references make it common before extraction.
+- `nargisRoleHomeFeed` is called through `src/role-home-feed.jsx` for both business and control roles. Its implementation branches by role and is therefore intentionally cross-role.
+
+### Important negative finding
+
+Several exports in `reference-ui.js` did not appear in this 35-file React-source scan. That is **not evidence they are unused**: they may be called by legacy pages, referenced through dynamic property access, invoked from event handlers, or used by shell code not represented as a direct identifier in these files. Do not delete or relocate them based on this scan alone.
+
+## Updated next extraction candidates
+
+The cleanest *potential* first candidates are the admin-only section-management APIs (`nargisAdminSectionsFeed`, `nargisSetSectionVisibility`) and the merchant-only business CRUD APIs (`nargisBusinessFormData`, `nargisSaveBusiness`, `nargisSoftDeleteBusiness`, `nargisRestoreBusiness`, `nargisBusinessManageFeed`, `nargisBusinessItemFormData`, `nargisSaveBusinessItem`). They have clear React consumer files, but extraction is still blocked on proving their helper/state dependency closure and checking legacy callsites. Do not change `legacy-role-split.mjs` until that closure is established.
+
 ## Safe next steps
 
 1. Build a symbol/call-site inventory for the `window.nargis*` exports in `reference-ui.js`, including consumers in `apps/resident`, `apps/business`, `apps/control`, and legacy modules.
