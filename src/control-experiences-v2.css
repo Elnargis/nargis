@@ -59,3 +59,8 @@ body[data-app-role=control] #main .btn.secondary,body[data-app-role=control] .ro
 .control-ad-review-actions>a b{font-size:13px}
 .control-ad-review-actions>a small{font-size:11px;line-height:1.6;color:var(--muted,#737373)}
 @media(max-width:560px){.control-ad-review-actions{grid-template-columns:1fr}}
+
+@media(max-width:760px){.control-queue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.control-live-total{min-height:65px;padding:12px 14px}.control-live-total>b{font-size:28px}.control-live-total>span{font-size:11px}.control-queue-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.control-queue{min-height:115px;padding:10px;border-radius:17px}.control-queue>b{font-size:12px}.control-queue>strong{font-size:17px}}
+@media(max-width:560px){.admin-section-card{align-items:stretch;flex-direction:column}.admin-section-card>.btn{width:100%}}
+@media(prefers-reduced-motion:reduce){.control-queue{transition:none}}
