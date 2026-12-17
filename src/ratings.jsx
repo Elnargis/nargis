@@ -5,13 +5,14 @@ export function useRatingSummaries(rows,enabled,revision=0){
  const [result,setResult]=useState({key:'',values:{},error:false,loading:false});
  const [reload,setReload]=useState(0);
  useEffect(()=>{
-  if(!enabled||!ids||typeof window.nargisRatingSummaries!=='function')return;
+  if(!enabled||!ids)return;
+  if(typeof window.nargisRatingSummaries!=='function'){setResult({key:ids,values:{},error:true,loading:false});return;}
   const controller=new AbortController();
   setResult(old=>({key:ids,values:old.values||{},error:false,loading:true}));
   window.nargisRatingSummaries(ids.split(','),{signal:controller.signal}).then(values=>{if(!controller.signal.aborted)setResult({key:ids,values,error:false,loading:false});}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setResult(old=>({key:ids,values:old.values||{},error:true,loading:false}));});
   return()=>controller.abort();
  },[enabled,ids,revision,reload]);
- return {values:enabled?result.values:{},loading:enabled&&result.key===ids&&result.loading,error:enabled&&result.key===ids&&result.error,retry:()=>setReload(value=>value+1)};
+ return {values:enabled&&result.key===ids?result.values:{},loading:enabled&&!!ids&&(result.key!==ids||result.loading),error:enabled&&result.key===ids&&result.error,retry:()=>setReload(value=>value+1)};
 }
 export function RatingStars({rating,reserve=false}){
  if(!rating)return reserve?<span className="rating-summary rating-summary-placeholder" aria-hidden="true"><span className="rating-stars">★★★★★</span><b>0.0</b></span>:null;
@@ -51,7 +52,7 @@ function PublicRatingComments({businessId}){
  },[businessId,nearBusinessId,retry]);
  const sentinelNode=<div ref={sentinel} className="public-rating-comments-sentinel" aria-hidden="true"/>;
  if(state==='idle')return sentinelNode;
- if(state==='loading')return <>{sentinelNode}<p className="public-rating-status">جاري تحميل التعليقات المعتمدة…</p></>;
+ if(state==='loading')return <>{sentinelNode}<p className="public-rating-status" role="status">جاري تحميل التعليقات المعتمدة…</p></>;
  if(state==='error')return <>{sentinelNode}<p className="public-rating-status" role="status">تعذر تحميل التعليقات حاليًا. <button type="button" onClick={()=>setRetry(value=>value+1)}>إعادة المحاولة</button></p></>;
  if(!rows.length)return sentinelNode;
  return <>{sentinelNode}<section className="public-rating-comments"><h3>آراء العملاء المعتمدة</h3>{rows.map((r,i)=><article key={r.updated_at+'-'+i}><RatingStars rating={{average:r.stars,count:1}}/><p>{r.comment}</p>{r.owner_reply&&<div className="public-owner-reply"><b>رد صاحب النشاط</b><p>{r.owner_reply}</p></div>}</article>)}</section></>;
@@ -71,15 +72,15 @@ export function RatingPanel({business,ready}){
   finally{setBusy(false)}
  };
  return <section className="store-rating-panel">
-  <div className="store-rating-heading"><div><h2>تقييم النشاط</h2>{summary?<RatingStars rating={summary}/>:ratingFeed.error?<small role="status">تعذر تحميل التقييمات. <button type="button" onClick={ratingFeed.retry}>إعادة المحاولة</button></small>:<small role="status">{ready?'جاري تحميل التقييمات…':'تحميل بيانات النشاط…'}</small>}</div><button className="rating-action" type="button" onClick={()=>{setOpen(v=>!v);setMessage('')}} aria-expanded={open}>قيّم تجربتك</button></div>
-  {open&&<form className="rating-form" onSubmit={submit}>
+  <div className="store-rating-heading"><div><h2>تقييم النشاط</h2>{summary?<RatingStars rating={summary}/>:ratingFeed.error?<small role="status">تعذر تحميل التقييمات. <button type="button" onClick={ratingFeed.retry}>إعادة المحاولة</button></small>:ratingFeed.loading?<small role="status">جاري تحميل التقييمات…</small>:<small role="status">{ready?'لا توجد تقييمات بعد.':'تحميل بيانات النشاط…'}</small>}</div><button className="rating-action" type="button" onClick={()=>{setOpen(v=>!v);setMessage('')}} aria-expanded={open} disabled={busy}>قيّم تجربتك</button></div>
+  {open&&<form className="rating-form" onSubmit={submit} aria-busy={busy}>
    <p>تقييمك بيساعد صاحب النشاط وإدارة النرجس على تحسين الخدمة.</p>
    <fieldset disabled={busy}><legend>اختار عدد النجوم</legend><div className="rating-picker" role="radiogroup" aria-label="عدد النجوم">{[1,2,3,4,5].map(n=><label key={n} className={n<=stars?'selected':''}><input type="radio" name="stars" value={n} checked={stars===n} onChange={()=>setStars(n)} required aria-label={n+' من 5'}/><span aria-hidden="true">★</span></label>)}</div></fieldset>
    <label className="field">احكيلنا عن تجربتك (اختياري)<textarea maxLength={500} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} placeholder="إيه اللي عجبك؟ وإيه اللي محتاج يتحسن؟"/></label>
    <p className="rating-privacy">🔒 صاحب النشاط وإدارة النرجس يقدروا يشوفوا تقييمك وتعليقك. التعليقات لا تظهر للجمهور إلا بعد مراجعة الإدارة واعتمادها. التقييم مرتبط بحساب موثّق، ومتاح مرة واحدة لكل نشاط.</p>
-   <button className="btn" disabled={busy||!stars}>{busy?'جاري الإرسال…':'إرسال التقييم'}</button>
+   <button className="btn" disabled={busy||!stars} aria-busy={busy}>{busy?'جاري الإرسال…':'إرسال التقييم'}</button>
   </form>}
-  {message&&<p className="rating-message" role="status">{message}{signIn&&<a href="#account"> تسجيل الدخول</a>}</p>}
+  {message&&<p className="rating-message" role="status" aria-live="polite">{message}{signIn&&<a href="#account"> تسجيل الدخول</a>}</p>}
   <PublicRatingComments businessId={business.id}/>
  </section>;
 }
