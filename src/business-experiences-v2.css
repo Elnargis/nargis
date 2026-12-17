@@ -25,3 +25,6 @@ body[data-app-role=business] .business-metrics-grid article{border:1px solid #f4
 .business-social-fields>p{margin:10px 0;color:#737373;font-size:12px;line-height:1.7}
 .business-social-fields .business-form-row{margin-top:10px}
 .business-social-fields>.field{margin-top:10px}
+
+@media(max-width:520px){body[data-app-role=business] .business-form-heading,body[data-app-role=business] .business-manage-heading{padding:17px 15px}body[data-app-role=business] .business-form-heading h1,body[data-app-role=business] .business-manage-heading h1{font-size:25px}}
+@media(max-width:560px){.business-directory-options{grid-template-columns:1fr}}
