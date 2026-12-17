@@ -1,4 +1,4 @@
-// Split only whole, reviewed classic function declarations. All shared data and route wrappers stay in source order.
+// Split reviewed classic declarations and role-owned window API blocks. Shared data and route wrappers stay in source order.
 const groups={
  control:[
  ['async function audit06(','const route05=route;',['audit06']],
@@ -13,6 +13,14 @@ const groups={
  ['async function memberSearch16(','// One source of truth for nav selection across existing route layers.',['memberSearch16']]
  ]
 };
+const assignedGroups={
+ control:[
+  ['window.nargisAdminSectionsFeed=async function(){','window.nargisCachedVisibleSectionIds=',['nargisAdminSectionsFeed','nargisSetSectionVisibility'],[],[]]
+ ],
+ business:[
+  ['const businessSocialHosts={','// Smart navigation and bounded advertising;',['nargisBusinessFormData','nargisSaveBusiness','nargisSoftDeleteBusiness','nargisRestoreBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'],['businessSocialHosts'],['normalizeBusinessSocialLinks']]
+ ]
+};
 export function splitLegacy(source){
  const ranges=[];
  for(const [role,specs] of Object.entries(groups))for(const [start,end,names] of specs){
@@ -22,6 +30,16 @@ export function splitLegacy(source){
   const actual=[...code.matchAll(/^(?:async )?function (\w+)\(/gm)].map(m=>m[1]);
   if(actual.join(',')!==names.join(',')||/^(?:const|let|var|window\.|route=)/m.test(code))throw Error('Unsafe legacy extraction '+start);
   ranges.push({role,i,j,code,names});
+ }
+ for(const [role,specs] of Object.entries(assignedGroups))for(const [start,end,expectedExports,expectedConsts,expectedFunctions] of specs){
+  const i=source.indexOf(start),j=source.indexOf(end,i+start.length);
+  if(i<0||j<=i||source.indexOf(start,i+1)!==-1)throw Error('Legacy assignment split marker drift: '+start);
+  const code=source.slice(i,j);
+  const actualExports=[...code.matchAll(/^window\.(nargis\w+)\s*=/gm)].map(m=>m[1]);
+  const actualConsts=[...code.matchAll(/^(?:const|let|var)\s+(\w+)\s*=/gm)].map(m=>m[1]);
+  const actualFunctions=[...code.matchAll(/^(?:async\s+)?function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
+  if(actualExports.join(',')!==expectedExports.join(',')||actualConsts.join(',')!==expectedConsts.join(',')||actualFunctions.join(',')!==expectedFunctions.join(',')||/^route\s*=|^window\.(?!nargis)/m.test(code))throw Error('Unsafe role API extraction '+start);
+  ranges.push({role,i,j,code,names:expectedExports});
  }
  ranges.sort((a,b)=>a.i-b.i);
  for(let i=1;i<ranges.length;i++)if(ranges[i].i<ranges[i-1].j)throw Error('Overlapping legacy extraction');
