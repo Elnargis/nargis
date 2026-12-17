@@ -6,7 +6,7 @@ export function ResidentCommerceFilters({Icon,CommerceCategoryArt,homeCategories
  const primary=homeCategories.map(([id,label,art])=>({id,name:label,art})).filter(x=>filters.some(([id])=>id===x.id));
  const norm=x=>String(x||'').normalize('NFKD').replace(/[\u064B-\u065F\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').toLowerCase().trim();
  const chosen=specialties.find(x=>x.id===cat)?.name||filters.find(x=>x[0]===cat)?.[1]||'';
- const extras=[...filters.filter(([id])=>!primary.some(x=>x.id===id)).map(([id,name])=>({id,name})),...specialties].filter(x=>!query||norm(x.name).includes(norm(query)));
+ const extras=[...new Map([...filters.filter(([id])=>!primary.some(x=>x.id===id)).map(([id,name])=>({id,name})),...specialties].map(item=>[item.id,item])).values()].filter(x=>!query||norm(x.name).includes(norm(query)));
  const close=()=>setOpen(false);
  useEffect(()=>{const d=dialog.current;if(!d)return;if(open&&!d.open)d.showModal();else if(!open&&d.open){d.close();trigger.current?.focus()}},[open]);
  return <div className="commerce-filter"><button ref={trigger} type="button" className="ux-specialty-trigger commerce-filter-trigger" aria-label="تصفية النتائج" aria-haspopup="dialog" aria-expanded={open} onClick={()=>{setDraft(cat);setOrder(sort);setMore(false);setQuery('');setOpen(true)}}><span><Icon name="filter" size={19}/> تصفية{chosen?' · '+chosen:''}</span><span aria-hidden="true">⌄</span></button>
