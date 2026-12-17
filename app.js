@@ -22,7 +22,7 @@ else if(page==='favorites'){main.innerHTML='<h1>المفضلة</h1>'+empty('جا
 else if(page==='account'){main.innerHTML='<h1>حسابي</h1>'+empty('جاري تحميل الحساب','إذا استمر التحميل، حدّث الصفحة.');}
 else{main.innerHTML=empty('الصفحة غير موجودة','ارجع إلى الرئيسية.')+'<a class="btn" href="#home">الرئيسية</a>'}
 const form=document.querySelector('#search-form');if(form)form.addEventListener('submit',e=>{e.preventDefault();const q=new FormData(form).get('q').trim();location.hash=q?'search/'+encodeURIComponent(q):'explore'});}
-region.addEventListener('change',()=>{storage.set('nargis-region',region.value);route()});window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0);main.focus()});
+const renderLegacyRoute=()=>{if(window.nargisReactOwnsRoute?.())return;route()};region.addEventListener('change',()=>{storage.set('nargis-region',region.value);renderLegacyRoute()});window.addEventListener('hashchange',()=>{if(window.nargisReactOwnsRoute?.())return;route();window.scrollTo(0,0);main.focus()});
 if(!window.nargisDevRuntime&&'serviceWorker' in navigator && location.protocol!=='file:'){
  const workers=navigator.serviceWorker,hadController=!!workers.controller;
  let prompted=false;
