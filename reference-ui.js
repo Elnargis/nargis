@@ -403,11 +403,14 @@ window.nargisBusinessManageFeed=async function(id){
  const metricRows=Array.isArray(metrics)?metrics:null;
  return {state:'ready',business:businesses[0],items,offers,metrics:metricRows};
 };
-window.nargisBusinessItemFormData=async function(type,businessId,itemId=''){
- const user=await api.user();if(!user)return {state:'signed-out'};if(!['catalog_items','offers'].includes(type)||!validId(businessId)||(itemId&&!validId(itemId)))return {state:'unavailable'};
- const businesses=await api.rest('businesses',{select:'id,name,status,owner_id,deleted_at',id:'eq.'+businessId,owner_id:'eq.'+user.id,limit:'1'});const business=businesses[0];if(!business||business.status!=='approved'||business.deleted_at)return {state:'unavailable'};
+window.nargisBusinessItemFormData=async function(type,businessId,itemId='',{signal}={}){
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
+ const user=await api.user();ensureActive();if(!user)return {state:'signed-out'};if(!['catalog_items','offers'].includes(type)||!validId(businessId)||(itemId&&!validId(itemId)))return {state:'unavailable'};
+ const businesses=await api.rest('businesses',{select:'id,name,status,owner_id,deleted_at',id:'eq.'+businessId,owner_id:'eq.'+user.id,limit:'1'},{signal});ensureActive();const business=businesses[0];if(!business||business.status!=='approved'||business.deleted_at)return {state:'unavailable'};
  const fresh=type==='offers'?{title:'',description:'',price:'',old_price:'',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+86400000).toISOString()}:{name:'',kind:'product',description:'',price:'',available:true};let item=fresh;
- if(itemId){const fields=type==='offers'?offerFields:catalogFields;const rows=await api.rest(type,{select:fields,id:'eq.'+itemId,business_id:'eq.'+businessId,limit:'1'});if(!rows.length||rows[0].status==='suspended')return {state:'unavailable'};item=rows[0];}
+ if(itemId){const fields=type==='offers'?offerFields:catalogFields;const rows=await api.rest(type,{select:fields,id:'eq.'+itemId,business_id:'eq.'+businessId,limit:'1'},{signal});ensureActive();if(!rows.length||rows[0].status==='suspended')return {state:'unavailable'};item=rows[0];}
+ ensureActive();
  return {state:'ready',business,item};
 };
 window.nargisSaveBusinessItem=async function(type,businessId,itemId,form){
