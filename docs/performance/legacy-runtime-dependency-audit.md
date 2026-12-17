@@ -91,6 +91,20 @@ I scanned all 35 JavaScript/TypeScript source files under `src/` listed by the r
 
 Several exports in `reference-ui.js` did not appear in this 35-file React-source scan. That is **not evidence they are unused**: they may be called by legacy pages, referenced through dynamic property access, invoked from event handlers, or used by shell code not represented as a direct identifier in these files. Do not delete or relocate them based on this scan alone.
 
+## Legacy observer and event-listener inventory
+
+A static scan of the 19 runtime files (excluding the separately inventoried `reference-ui.js`) found these persistent DOM-observation hotspots on the current main branch:
+
+- `n09.js`: one `IntersectionObserver` for lazy-loading visible business/post photos, plus one `MutationObserver` watching all child-list changes under `#main`. The mutation callback re-scans photo targets, releases detached nodes, and schedules queued photo fetches. This observer is functionally justified by legacy HTML rendering; removing it would break photo hydration unless replaced with explicit route-level registration.
+- `scripts/n29-roles.js`: one `MutationObserver` watching all child-list changes under `#main` and calling `decorate()`. This is a broad observer and is a candidate for narrower observation or explicit decoration hooks, but only after every legacy renderer and route transition is mapped. PR #37 proposes coalescing this callback once per animation frame; it does not narrow the observed subtree.
+- `app.js`: one global `hashchange` listener calls the legacy `route()`, then scrolls to top and focuses `#main`. PR #33 proposes skipping this legacy work for React-owned routes while preserving legacy route behavior. Main is unchanged until merge.
+- `n02.js`: temporary `visibilitychange` and `pageshow` listeners exist only during the Google sign-in redirect flow; the local cleanup removes both. These are not permanent per-navigation observers.
+- The scan did not find persistent `ResizeObserver` or `scroll` listeners in the remaining legacy source files. This is a static pattern scan, not proof that listeners are absent when attached through aliases or helper abstractions.
+
+## Observer conclusions
+
+The two broad `#main` subtree MutationObservers are the clearest recurring DOM-work hotspots. They are not safe to delete as generic cleanup: one hydrates photo cards and the other decorates role UI. A future optimization should replace broad subtree rescans with targeted registration or filtered MutationRecords, then verify that dynamic legacy forms, auth transitions, photo hydration, and role decorations still work. No such behavioral rewrite is included in this audit.
+
 ## Updated next extraction candidates
 
 The cleanest *potential* first candidates are the admin-only section-management APIs (`nargisAdminSectionsFeed`, `nargisSetSectionVisibility`) and the merchant-only business CRUD APIs (`nargisBusinessFormData`, `nargisSaveBusiness`, `nargisSoftDeleteBusiness`, `nargisRestoreBusiness`, `nargisBusinessManageFeed`, `nargisBusinessItemFormData`, `nargisSaveBusinessItem`). They have clear React consumer files, but extraction is still blocked on proving their helper/state dependency closure and checking legacy callsites. Do not change `legacy-role-split.mjs` until that closure is established.
