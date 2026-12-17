@@ -23,8 +23,8 @@ It fails closed if either exact clause is absent or if the resulting definition 
 
 The PR workflow completed successfully on the public GitHub-hosted standard runner:
 
-- Tested commit: `e49cf461ab13c65cad984d613304505d7a15d6d8`.
-- Run: https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49982972396
+- Tested commit: `9e82ec2c5713d8575783b479114669d4f821a568`.
+- Run: https://github.com/abdelrahmanalaaegy/nargis/actions/runs/49983375951
 - Job timeout: 30 minutes; actual job completed successfully.
 - `supabase init --force` created a temporary runner-only config (`supabase/config.jsonc` with the current CLI); it was not committed.
 - `supabase start` excluded Studio, imgproxy, Edge Runtime, Logflare, Vector, and Supavisor.
@@ -34,8 +34,10 @@ The PR workflow completed successfully on the public GitHub-hosted standard runn
 
 ### Integration assertions — PASSED
 
+- An admin with a missing/invalid active session was rejected with SQLSTATE `42501`.
 - An admin with a valid active session but `can_send=false` was rejected with SQLSTATE `42501`.
-- Marketing audience contained the opted-in synthetic recipient and excluded the opted-out recipient.
+- Marketing preview contained the opted-in synthetic recipient and excluded the opted-out recipient.
+- The persisted marketing inbox contained exactly the opted-in recipient; the opted-out recipient had no inbox row.
 - An identical campaign was rejected as a duplicate.
 - Four distinct campaigns were accepted within one hour, proving removal of the former three-campaign quota.
 - Both audience sizes returned the exact expected recipient counts.
@@ -46,8 +48,8 @@ Each measurement used the authenticated role and `statement_timeout=8s`; five in
 
 | Audience | Five runs (ms) | Median | p95 nearest-rank | Maximum |
 |---|---:|---:|---:|---:|
-| 10,000 | 340, 441, 328, 359, 424 | 359 | 441 | 441 |
-| 50,000 | 1,718, 1,697, 1,751, 1,706, 1,882 | 1,718 | 1,882 | 1,882 |
+| 10,000 | 350, 353, 453, 376, 472 | 376 | 472 | 472 |
+| 50,000 | 1,871, 1,901, 1,914, 1,924, 1,908 | 1,908 | 1,924 | 1,924 |
 
 All 10 benchmark calls completed below the 8-second statement timeout. The 50,000-recipient p95/max is below the 6-second engineering trigger defined below, so this local result does not itself trigger the proposed batch architecture.
 
@@ -68,7 +70,7 @@ These live settings were read only; no production broadcast or benchmark query w
 
 ### Performance risk and batch design trigger
 
-The local benchmark shows the current single-transaction function completed five 50,000-recipient runs with a maximum client wall time of 1.882 seconds on the CI runner. This is comfortably below the 6-second trigger (75% of the 8-second authenticated statement timeout). Therefore no batch implementation is included or recommended solely on the basis of this local benchmark.
+The local benchmark shows the current single-transaction function completed five 50,000-recipient runs with a maximum client wall time of 1.924 seconds on the CI runner. This is comfortably below the 6-second trigger (75% of the 8-second authenticated statement timeout). Therefore no batch implementation is included or recommended solely on the basis of this local benchmark.
 
 Because hosted Supabase compute and concurrent production load differ from the CI runner, retain the 6-second p95 / any 8-second run threshold for a future hosted-equivalent benchmark before enabling large-scale production campaigns. If that threshold is crossed, use the batch architecture below rather than raising timeouts.
 
