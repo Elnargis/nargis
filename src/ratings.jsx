@@ -4,6 +4,7 @@ export function useRatingSummaries(rows,enabled,revision=0){
  const ids=[...new Set((rows||[]).filter(r=>!r.demo).map(r=>r.id))].sort().join(',');
  const [result,setResult]=useState({key:'',values:{},error:false,loading:false});
  const [reload,setReload]=useState(0);
+ useEffect(()=>{const invalidate=()=>setReload(value=>value+1);window.addEventListener('nargis-rating-summaries-invalidated',invalidate);return()=>window.removeEventListener('nargis-rating-summaries-invalidated',invalidate)},[]);
  useEffect(()=>{
   if(!enabled||!ids)return;
   if(typeof window.nargisRatingSummaries!=='function'){setResult({key:ids,values:{},error:true,loading:false});return;}
@@ -69,8 +70,8 @@ function PublicRatingComments({businessId}){
 }
 
 export function RatingPanel({business,ready}){
- const [stars,setStars]=useState(0),[reason,setReason]=useState(''),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[revision,setRevision]=useState(0),[signIn,setSignIn]=useState(false);
- const ratingFeed=useRatingSummaries([business],ready,revision),summary=ratingFeed.values[business.id];
+ const [stars,setStars]=useState(0),[reason,setReason]=useState(''),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[signIn,setSignIn]=useState(false);
+ const ratingFeed=useRatingSummaries([business],ready),summary=ratingFeed.values[business.id];
  const submit=async e=>{
   e.preventDefault();if(busy||!stars)return;
   setBusy(true);setMessage('');setSignIn(false);
@@ -78,7 +79,7 @@ export function RatingPanel({business,ready}){
    const result=await window.nargisSubmitRating(business.id,stars,reason.trim());
    if(result==='signed-out'){setSignIn(true);setMessage('سجّل الدخول لتتمكن من إرسال تقييمك.');return}
    if(result!=='saved')throw Error('لم نتلقَّ تأكيدًا بحفظ التقييم. حاول مرة أخرى.');
-   setReason('');setStars(0);setOpen(false);setRevision(n=>n+1);setMessage('تم حفظ تقييمك بنجاح. يمكنك تحديثه بإرسال تقييم جديد، والتعليق لا يظهر للجمهور إلا بعد مراجعته واعتماده.');window.nargisSuccessV51?.('تم حفظ تقييمك');
+   setReason('');setStars(0);setOpen(false);setMessage('تم حفظ تقييمك بنجاح. يمكنك تحديثه بإرسال تقييم جديد، والتعليق لا يظهر للجمهور إلا بعد مراجعته واعتماده.');window.nargisSuccessV51?.('تم حفظ تقييمك');
   }catch{setMessage('تعذر حفظ التقييم. تأكد من توثيق حسابك وأن النشاط متاح للتقييم، ثم حاول مرة أخرى.') }
   finally{setBusy(false)}
  };
