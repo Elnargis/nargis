@@ -29,3 +29,11 @@ test('favorite state is cleared and reloaded when the authenticated account chan
   assert.match(source, /nargis-auth-changed/);
   assert.match(source, /setSnapshot\(\{key:'',ids:new Set\(\),status:'idle'\}\)/);
 });
+
+
+test('resident activity names wrap fully instead of being ellipsized on home and directory cards', () => {
+  const styles = require('fs').readFileSync(require('path').join(__dirname, '../src/resident-home.css'), 'utf8');
+  assert.match(styles, /resident-featured \.lock-business-card \.resident-business-copy b/);
+  assert.match(styles, /resident-directory \.directory-result-grid>\.lock-business-card \.resident-business-copy b/);
+  assert.match(styles, /white-space:normal;text-overflow:clip;overflow-wrap:anywhere/);
+});
