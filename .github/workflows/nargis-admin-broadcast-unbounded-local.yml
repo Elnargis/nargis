@@ -26,6 +26,12 @@ on:
       - docs/NARGIS-ADMIN-BROADCAST-UNBOUNDED-V1.md
       - src/broadcast-admin.jsx
 
+# The push and pull_request events can target the same branch at once.
+# Serialize this local stack because Supabase CLI binds fixed localhost ports.
+concurrency:
+  group: nargis-admin-broadcast-local-supabase
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
