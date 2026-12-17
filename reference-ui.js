@@ -419,7 +419,16 @@ window.nargisSaveBusinessItem=async function(type,businessId,itemId,form){
 };
 
 // Smart navigation and bounded advertising; all writes remain subject to database RLS.
-window.nargisListingData=async function(kind,id){if(!validId(id)||!['product','offer'].includes(kind))return null;const table=kind==='offer'?'offers':'catalog_items';const p=queryParams(table,{area:'all'});p.id='eq.'+id;p.limit='1';const [row]=await api.rest(table,p);return row||null;};
+window.nargisListingData=async function(kind,id,{signal}={}){
+ if(!validId(id)||!['product','offer'].includes(kind))return null;
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
+ const table=kind==='offer'?'offers':'catalog_items',p=queryParams(table,{area:'all'});
+ p.id='eq.'+id;p.limit='1';
+ const [row]=await api.rest(table,p,{signal});
+ ensureActive();
+ return row||null;
+};
 window.nargisAdsRead=async function(admin=false,{signal}={}){if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}if(admin){const u=await api.user();if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}if(!u)return {state:'signed-out'};const a=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+u.id,limit:'1'},{signal});if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}if(!a.length)return {state:'unauthorized'};}const p={select:'slot,title,media_type,target_kind,target_value,enabled,starts_at,ends_at',order:'slot.asc',limit:'3'};if(!admin){const now=new Date().toISOString();p.enabled='eq.true';p.starts_at='lte.'+now;p.ends_at='gt.'+now;}const rows=await api.rest('home_ad_slots',p,{signal});if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}return {state:'ready',rows};};
 window.nargisAdMedia=async function(slot,admin=false,{signal}={}){if(![1,2,3].includes(Number(slot)))return null;const p={select:'media_type,media_b64',slot:'eq.'+slot,limit:'1'};if(!admin){const now=new Date().toISOString();p.enabled='eq.true';p.starts_at='lte.'+now;p.ends_at='gt.'+now;}const [row]=await api.rest('home_ad_slots',p,{signal});if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}return row||null;};
 window.nargisAdTargets=async function(kind){if(!['business','product','offer','post'].includes(kind))return [];const table={business:'businesses',product:'catalog_items',offer:'offers',post:'community_posts'}[kind];const p=kind==='post'?{select:'id,title',status:'eq.approved',closed:'eq.false',expires_at:'gt.'+new Date().toISOString()}:queryParams(table,{area:'all'});p.limit='100';const rows=await api.rest(table,p);return rows.map(x=>({id:x.id,label:x.title||x.name}));};
