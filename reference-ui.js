@@ -127,7 +127,7 @@ window.nargisHomeFeed=async function(forceRefresh=false){
 // The React discovery cards request one approved public cover only when visible.
 const approvedBusinessPhotoCache=new Map(),approvedBusinessPhotoQueue=new Map(),approvedBusinessPhotoInFlight=new Map();
 let approvedBusinessPhotoTimer=null,approvedBusinessPhotoEpoch=0;
-function approvedBusinessPhotoData(data){return typeof data==='string'&&data.length>=16&&data.length<=128000&&data.length%4===0&&/^\\/9j\\/[A-Za-z0-9+/]*={0,2}$/.test(data)?'data:image/jpeg;base64,'+data:'';}
+function approvedBusinessPhotoData(data){return typeof data==='string'&&data.length>=16&&data.length<=128000&&data.length%4===0&&/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(data)?'data:image/jpeg;base64,'+data:'';}
 function rememberApprovedBusinessPhoto(id,value){
  approvedBusinessPhotoCache.delete(id);approvedBusinessPhotoCache.set(id,value);
  while(approvedBusinessPhotoCache.size>30)approvedBusinessPhotoCache.delete(approvedBusinessPhotoCache.keys().next().value);
