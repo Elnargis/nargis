@@ -40,6 +40,12 @@ export function createResidentDirectory(shared) {
       return()=>{window.removeEventListener('nargis-demo-change',changed);window.removeEventListener('focus',refreshOnResume);document.removeEventListener('visibilitychange',visible);};
     },[]);
     useEffect(()=>{
+      if(!active)return;
+      const invalidate=()=>setRefresh(x=>x+1);
+      window.addEventListener('nargis-directory-cache-invalidated',invalidate);
+      return()=>window.removeEventListener('nargis-directory-cache-invalidated',invalidate);
+    },[active]);
+    useEffect(()=>{
       const region=document.getElementById('region');if(!region)return;
       const changed=()=>{setPage(0);window.nargisDirectoryUpdate?.({page:0});setAreaVersion(x=>x+1);};region.addEventListener('change',changed);
       return()=>region.removeEventListener('change',changed);
