@@ -114,3 +114,21 @@ However, the surrounding maintenance component also uses `video-intro`, `video-k
 4. If and only if all consumers are route-exclusive, move the exact rules to a maintenance-route stylesheet imported by the lazy component. Keep shared intro/kicker/button rules in the shared layer.
 5. Defer visual regression, build and browser validation until the user authorizes tests again.
 
+
+
+## Legacy call-site and DOM ancestry verification
+
+The `video-maint-card` and `react-legacy-maintenance` strings were checked across the legacy runtime source modules: `app.js`, `backend.js`, `demo.js`, `n02.js` through `n18.js` (all present role modules), `reference-ui.js`, `notices-v52.js`, `video-ui05.js`, and `scripts/n29-roles.js`. No occurrences were found in those files. The only source occurrence found is the React component in `src/resident-maintenance.jsx`.
+
+The React render tree in `src/main.jsx` places the resident route output directly inside `.shell`. `ResidentMaintenance` returns a `<main class="react-legacy-maintenance">` as its own route content; it is not nested under the legacy `#main` element. Consequently, `#main .video-maint-card` in `src/vibrant-v2.css` does not style this React component. The component receives its visible card rules from the three unscoped `.video-maint-card` selectors in `reference-ui.css`.
+
+## Candidate disposition
+
+The maintenance-card rules are now sufficiently isolated at source level to be a technically plausible lazy-CSS extraction. However, the three base rules are very small (only a few hundred source bytes). Moving them would not materially reduce initial CSS or address the reported navigation jank. It would add another chunk/request and a new visual-regression surface for negligible savings.
+
+**Decision: do not create a code PR for this candidate.** Keep the rules in the shared stylesheet until a larger, measured, route-exclusive CSS group is identified. This is an intentional rejection on performance ROI, not an unresolved consumer search.
+
+## Build instrumentation already present
+
+The existing `vite.config.js` build reporting emits per-role initial and deferred CSS byte counts (`PERF V8`), alongside JS sizes. It also records deferred CSS filenames. This is the correct existing measurement point for a later authorized build; do not invent a parallel size-reporting script. No build was run during this audit.
+
