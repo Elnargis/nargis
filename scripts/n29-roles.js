@@ -103,6 +103,8 @@
   main.hidden=false;if(p==='listing-photo-review'){const [,raw='0',filter='approved']=h.slice(1).split('/');const v=++viewVersion;main.innerHTML='<p role="status">جاري التحميل…</p>';listingPhotoReviewV5(v,raw,filter).catch(()=>fail(v));return}previous();decorate();
  };
  chrome();
- new MutationObserver(()=>decorate()).observe(main,{childList:true,subtree:true});
+ let decorateFrame=0;
+ function scheduleDecorate(){if(decorateFrame)return;decorateFrame=requestAnimationFrame(()=>{decorateFrame=0;decorate()})}
+ new MutationObserver(scheduleDecorate).observe(main,{childList:true,subtree:true});
  route();
 })();
