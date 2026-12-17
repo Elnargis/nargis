@@ -1,0 +1,27 @@
+/* Business-only styles. Loaded with the lazy business route module. */
+body[data-app-role=business] #nav a[aria-current=page]{background:#fff0e2;color:#c95300}
+body[data-app-role=business] #nav a[aria-current=page] svg{color:#c95300}
+body[data-app-role=business] .business-form-heading,body[data-app-role=business] .business-manage-heading{position:relative;overflow:hidden;border:0;background:linear-gradient(118deg,#ff6b00,#ff9a00 62%,#ffe000);box-shadow:0 10px 24px #ff6b001a}
+body[data-app-role=business] .business-form-heading:after,body[data-app-role=business] .business-manage-heading:after{position:absolute;inset:auto -25px -75px auto;width:160px;height:160px;border:21px solid #ffffff68;border-radius:50%;content:"";pointer-events:none}
+body[data-app-role=business] .business-form-heading small,body[data-app-role=business] .business-manage-heading>small{color:#542900}
+body[data-app-role=business] .business-form-heading h1,body[data-app-role=business] .business-manage-heading h1{color:#171321}
+body[data-app-role=business] .business-form-heading p,body[data-app-role=business] .business-manage-heading p{color:#3d2917}
+body[data-app-role=business] .business-form-card,body[data-app-role=business] .managed-item{border-color:#f4dfcb;border-radius:18px}
+body[data-app-role=business] .business-form-card .field input:focus,body[data-app-role=business] .business-form-card .field select:focus,body[data-app-role=business] .business-form-card .field textarea:focus{outline:3px solid #ff6b0030;border-color:#ff6b00}
+body[data-app-role=business] .managed-item-icon{background:#fff0de;color:#d85a00}
+body[data-app-role=business] .managed-item-icon.offer{background:#fff2cc;color:#a85c00}
+body[data-app-role=business] .business-metrics{border-color:#f5dfc9;background:linear-gradient(110deg,#fff0df,#fff 64%,#fff8d9)}
+body[data-app-role=business] .business-metrics-grid strong{color:#d85a00}
+body[data-app-role=business] .business-metrics-grid article{border:1px solid #f4e8de}
+.business-directory-sections{border:1px solid var(--line,#e2e8f0);border-radius:16px;padding:14px;margin:16px 0}
+.business-directory-sections legend{font-weight:800;padding:0 6px}
+.business-directory-sections>p{margin:4px 0 12px}
+.business-directory-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.business-directory-options .business-consent{margin:0;padding:10px;border:1px solid var(--line,#e2e8f0);border-radius:12px}
+.business-state.state-deleted{background:#f1f1f1;color:#555}
+.business-social-fields{margin:14px 0;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}
+.business-social-fields>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}
+.business-social-fields>summary::-webkit-details-marker{display:none}
+.business-social-fields>p{margin:10px 0;color:#737373;font-size:12px;line-height:1.7}
+.business-social-fields .business-form-row{margin-top:10px}
+.business-social-fields>.field{margin-top:10px}
