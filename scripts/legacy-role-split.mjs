@@ -42,10 +42,10 @@ export function splitLegacy(source){
   const i=source.indexOf(start),j=source.indexOf(end,i+start.length);
   if(i<0||j<=i||source.indexOf(start,i+1)!==-1)throw Error('Legacy assignment split marker drift: '+start);
   const code=source.slice(i,j);
-  const actualExports=[...code.matchAll(/^window\.(nargis\w+)\s*=/gm)].map(m=>m[1]);
-  const actualConsts=[...code.matchAll(/^(?:const|let|var)\s+(\w+)\s*=/gm)].map(m=>m[1]);
-  const actualFunctions=[...code.matchAll(/^(?:async\s+)?function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
-  if(actualExports.join(',')!==expectedExports.join(',')||actualConsts.join(',')!==expectedConsts.join(',')||actualFunctions.join(',')!==expectedFunctions.join(',')||/^route\s*=|^window\.(?!nargis)/m.test(code))throw Error('Unsafe role API extraction '+start);
+  const actualExports=[...code.matchAll(/^[ \t]*window\.(nargis\w+)\s*=/gm)].map(m=>m[1]);
+  const actualConsts=[...code.matchAll(/^[ \t]*(?:const|let|var)\s+(\w+)\s*=/gm)].map(m=>m[1]);
+  const actualFunctions=[...code.matchAll(/^[ \t]*(?:async\s+)?function\s+(\w+)\s*\(/gm)].map(m=>m[1]);
+  if(actualExports.join(',')!==expectedExports.join(',')||actualConsts.join(',')!==expectedConsts.join(',')||actualFunctions.join(',')!==expectedFunctions.join(',')||/^[ \t]*route\s*=|^[ \t]*window\.(?!nargis)/m.test(code))throw Error('Unsafe role API extraction '+start);
   ranges.push({role,i,j,code,names:expectedExports});
  }
  ranges.sort((a,b)=>a.i-b.i);
