@@ -31,7 +31,7 @@
 .role-home-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
 .role-home-shortcuts>a{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-width:0;min-height:48px;padding:10px 14px;border:1px solid #e8eaf1;border-radius:15px;background:#fff;color:#171321;text-decoration:none;font-size:13px;font-weight:800;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 4px 13px #1713210a}
 .role-home-message{border:1px dashed #ded4e7;border-radius:20px;background:#faf9fc}
-@media(max-width:760px){.role-home{padding:8px 14px 128px}.control-queue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.role-home{padding:8px 14px 128px}}
 @media(max-width:520px){
  .role-home{padding:6px 12px 126px}
  .role-home-hero{margin:3px 0 18px;padding:17px 16px;border-radius:21px}
@@ -44,22 +44,13 @@
  .owned-business-copy>b{font-size:13px}
  .owned-business-action{grid-column:2;justify-self:start;min-height:35px;padding-inline:13px}
  .owned-business-edit{grid-column:2}
- .control-live-total{min-height:65px;padding:12px 14px}
- .control-live-total>b{font-size:28px}
- .control-live-total>span{font-size:11px}
- .control-queue-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .control-queue{min-height:115px;padding:10px;border-radius:17px}
- .control-queue>b{font-size:12px}
- .control-queue>strong{font-size:17px}
  .role-home-shortcuts{grid-template-columns:1fr}
  .role-home-shortcuts>a{min-height:44px}
- body[data-app-role=business] .business-form-heading,body[data-app-role=business] .business-manage-heading{padding:17px 15px}
- body[data-app-role=business] .business-form-heading h1,body[data-app-role=business] .business-manage-heading h1{font-size:25px}
 }
-@media(prefers-reduced-motion:reduce){.control-queue{transition:none}}
 
 
-@media(max-width:560px){.admin-section-card{align-items:stretch;flex-direction:column}.admin-section-card>.btn{width:100%}.business-directory-options{grid-template-columns:1fr}}
+
+
 
 
 
