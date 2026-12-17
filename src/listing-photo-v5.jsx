@@ -1,12 +1,26 @@
 import React,{useEffect,useRef,useState} from 'react';
 
+const listingPhotoCache=new Map(),listingPhotoCacheTtlMs=30000,listingPhotoCacheMax=40;
+function clearListingPhotoCache(){listingPhotoCache.clear();}
+if(typeof window!=='undefined'){
+ window.addEventListener('nargis-data-cache-invalidated',clearListingPhotoCache);
+ window.addEventListener('nargis-auth-changed',clearListingPhotoCache);
+ window.addEventListener('nargis-demo-change',clearListingPhotoCache);
+}
+function rememberListingPhoto(key,value){
+ listingPhotoCache.delete(key);listingPhotoCache.set(key,{value,at:Date.now()});
+ while(listingPhotoCache.size>listingPhotoCacheMax)listingPhotoCache.delete(listingPhotoCache.keys().next().value);
+}
 export function ListingPhoto({kind,id,className='',fallback=null,alt=''}) {
  const ref=useRef(null),[photo,setPhoto]=useState(null);
  const key=kind+':'+id;
  useEffect(()=>{
   if(!id||!ref.current||typeof window.nargisListingPhotoV5!=='function')return;
+  const cached=listingPhotoCache.get(key);
+  if(cached&&Date.now()-cached.at<listingPhotoCacheTtlMs){listingPhotoCache.delete(key);listingPhotoCache.set(key,cached);setPhoto({key,src:cached.value});return;}
+  if(cached)listingPhotoCache.delete(key);
   const controller=new AbortController();
-  const load=()=>window.nargisListingPhotoV5(kind,id,false,{signal:controller.signal}).then(row=>{if(!controller.signal.aborted)setPhoto(row?.src?{key,src:row.src}:null)}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setPhoto(null)});
+  const load=()=>window.nargisListingPhotoV5(kind,id,false,{signal:controller.signal}).then(row=>{if(!controller.signal.aborted){const value=row?.src||'';if(value){rememberListingPhoto(key,value);setPhoto({key,src:value});}else setPhoto(null);}}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setPhoto(null)});
   if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();load()}},{rootMargin:'120px'});observer.observe(ref.current);return()=>{controller.abort();observer.disconnect()}}
   load();return()=>controller.abort();
  },[kind,id,key]);
