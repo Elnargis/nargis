@@ -79,3 +79,38 @@ This does not imply that their styles are already split. Most of the shared styl
 - No changes to splash, startup, routing, permissions, data access or backend.
 - No tests/build/browser profiling.
 - No merge or deployment.
+
+
+## Component-level class ownership evidence (static scan)
+
+The following React modules were inspected on `main`. This is a direct JSX className inventory, not proof that similarly named classes are unused elsewhere in legacy HTML or dynamically generated markup.
+
+| React module | Observed class families |
+|---|---|
+| `resident-home-workspace.jsx` | `resident-home`, `resident-search`, `resident-category*`, `resident-featured`, `resident-business-grid`, `community-hub*`, `resident-home-footer` |
+| `resident-directory-workspace.jsx` | `resident-directory`, `directory-*`, `commerce-result-toolbar`, `v51-search-*`, `resident-empty` |
+| `resident-offers.jsx` | `resident-offers`, `commerce-offer-filters`, `offer-card*`, `commerce-offer-expiry`, `directory-pagination` |
+| `resident-maintenance.jsx` | `react-legacy-maintenance`, `video-intro`, `video-kicker`, `video-maint-card`, `video-wide` |
+| `resident-store-workspace.jsx` | `resident-store*`, `commerce-store-*`, `commerce-catalog-filters`, `resident-store-items`, shared offer-card classes |
+| `business-home-workspace.jsx` | `role-home`, `business-home`, `merchant-*`, `owned-business*`, `role-home-shortcuts` |
+| `business-workspace.jsx` | `business-form-*`, `business-manage-*`, `business-social-fields`, `managed-item*`, `business-metrics*` |
+| `control-home-workspace.jsx` | `control-home`, `role-home`, `control-*`, `role-home-shortcuts` |
+
+The role route factories use `React.lazy` for their page modules. The resident maintenance component is therefore a route-level lazy component; it is not part of the initial route module's JSX payload.
+
+## First narrow candidate examined: maintenance-card styling
+
+The `video-maint-card` component class appears in the inspected `src/resident-maintenance.jsx` component. Its base rules are in `reference-ui.css` (three selectors: the card, its direct span, and its small text). A later visual override exists in `src/vibrant-v2.css` under `#main .video-maint-card`.
+
+However, the surrounding maintenance component also uses `video-intro`, `video-kicker`, and `video-wide`, whose selectors are shared/overridden across multiple stylesheets and roles. The visual override's `#main` ancestry also needs confirmation against the actual rendered DOM. A source-level scan of selected React modules is insufficient to prove there are no legacy consumers of `video-maint-card`.
+
+**Decision: do not extract this CSS yet.** First prove all repository call sites (including legacy string templates), confirm the component's actual DOM ancestry, and inspect the full cascade/order. This avoids shipping a lazy CSS chunk that silently drops an existing legacy consumer or changes selector specificity.
+
+## Updated next action
+
+1. Complete repository-wide call-site search for the narrow `video-maint-card` candidate, including `app.js`, `legacy-runtime.js`, and all legacy modules.
+2. Inspect the rendered maintenance route's parent structure from `src/main.jsx` to verify whether `#main` selectors currently match.
+3. Inspect the complete related rule blocks and cascade order before moving any declaration.
+4. If and only if all consumers are route-exclusive, move the exact rules to a maintenance-route stylesheet imported by the lazy component. Keep shared intro/kicker/button rules in the shared layer.
+5. Defer visual regression, build and browser validation until the user authorizes tests again.
+
