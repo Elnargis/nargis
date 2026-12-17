@@ -38,6 +38,16 @@ function PublicRatingComments({businessId}){
   observer.observe(target);return()=>observer.disconnect();
  },[businessId]);
  useEffect(()=>{
+  const invalidate=event=>{
+   if(event?.detail?.businessId!==businessId)return;
+   publicRatingCommentsCache.delete(businessId);
+   if(nearBusinessId!==businessId)return;
+   setRows([]);setState('loading');setRetry(value=>value+1);
+  };
+  window.addEventListener('nargis-public-rating-comments-invalidated',invalidate);
+  return()=>window.removeEventListener('nargis-public-rating-comments-invalidated',invalidate);
+ },[businessId,nearBusinessId]);
+ useEffect(()=>{
   if(nearBusinessId!==businessId)return;
   const controller=new AbortController();setState('loading');
   if(typeof window.nargisPublicRatingComments!=='function'){setState('error');return()=>controller.abort();}
