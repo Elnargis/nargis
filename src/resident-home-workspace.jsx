@@ -81,7 +81,7 @@ export function createResidentHome(shared) {
       {feed.error&&<p className="resident-load-error" role="alert">تعذر تحديث المحلات. {feed.rows.length?'نعرض آخر بيانات تم تحميلها بنجاح.':'حاول إعادة التحميل.'} <button type="button" onClick={retryHome}>إعادة المحاولة</button></p>}
       {feed.state==='ready'&&!feed.demo&&(feed.rows.length>0?<section className="resident-section resident-featured">
         <div className="resident-section-head"><h2>محلات قريبة منك</h2><a href="#directory-ui">عرض الكل</a></div>
-        <div className="resident-business-grid">{feed.rows.map((row,i)=><ApprovedBusinessCard row={row} index={i} rating={ratings[row.id]} saved={favoriteState.ids.has(row.id)} favoriteState={favoriteState.status} onFavoriteSaved={favoriteState.markSaved} key={row.id}/>)}</div>
+        <div className="resident-business-grid">{feed.rows.map((row,i)=><ApprovedBusinessCard row={row} index={i} rating={ratings[row.id]} ratingState={ratingFeed.error?'error':ratingFeed.loading?'loading':'ready'} saved={favoriteState.ids.has(row.id)} favoriteState={favoriteState.status} onFavoriteSaved={favoriteState.markSaved} key={row.id}/>)}</div>
       </section>:<section className="resident-section resident-empty-state" aria-live="polite"><span aria-hidden="true">⌂</span><div><h2>لسه مفيش أنشطة منشورة هنا</h2><p>تقدر تستكشف كل الأدلة أو ترجع لاحقًا لما تنضم أنشطة جديدة لمنطقتك.</p><a href="#directory-ui">استكشف كل الأنشطة</a></div></section>)}
       <SmartPlacement placement="A03" match={homeAds.ads.A03}/>
       <section className="community-hub" aria-label="مجتمع النرجس">
