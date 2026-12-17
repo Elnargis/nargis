@@ -6,5 +6,6 @@
 .studio-inventory{padding:13px}.studio-inventory summary{font-weight:800;color:#173e72;cursor:pointer}
 .studio-legacy{width:100%}
 .studio-list-heading,.studio-editor-head{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:15px 0 8px}.studio-list-heading h2,.studio-editor-head h2{font-size:19px;margin:0}.studio-list-heading select{max-width:55%;min-height:42px;border:1px solid #dce4ef;border-radius:11px;padding:6px;background:white;color:#24436b}
+.smart-campaign-editor{display:grid;gap:18px;margin-top:14px;padding:13px}
 .studio-editor-head{margin:0}.studio-editor-head .btn{min-width:70px}.studio-form-section{display:grid;gap:11px;padding-top:14px;border-top:1px solid #e6ecf5;min-width:0}.studio-form-section h3{margin:0;font-size:16px;color:#173e72}.studio-form-section p{margin:0;font-size:12px;color:#61738a}.studio-form-section .field{margin:0;min-width:0}.studio-form-section :is(input,select){max-width:100%;box-sizing:border-box}
 @media(max-width:350px){.studio-summary b{font-size:15px}}
