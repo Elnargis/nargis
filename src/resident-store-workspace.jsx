@@ -24,7 +24,7 @@ export function createResidentStore(shared) {
    const mounted=useRef(false);
    useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
    useEffect(()=>{const update=()=>{setData({state:'loading'});setNote('');setRevision(n=>n+1)};window.addEventListener('nargis-auth-changed',update);return()=>window.removeEventListener('nargis-auth-changed',update)},[]);
-   useEffect(()=>{if(!ready)return;let stale=false;setData({state:'loading'});window.nargisStoreLoyalty(id).then(x=>{if(!stale)setData(x)}).catch(()=>{if(!stale)setData({state:'error'})});return()=>{stale=true}},[ready,id,revision]);
+   useEffect(()=>{if(!ready)return;const controller=new AbortController();setData({state:'loading'});window.nargisStoreLoyalty(id,{signal:controller.signal}).then(x=>{if(!controller.signal.aborted)setData(x)}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setData({state:'error'})});return()=>controller.abort()},[ready,id,revision]);
    if(data.state==='unavailable')return null;
    if(data.state==='loading')return <section className="panel" data-store-loyalty="true" aria-busy="true"><h2>كارت الولاء</h2><p role="status">{note||'جاري تحميل برنامج الولاء…'}</p></section>;
    const join=async()=>{if(busy)return;setBusy(true);setNote('');try{const result=await window.nargisJoinStoreLoyalty(id);if(mounted.current&&result==='joined'){setNote('تم الانضمام لبرنامج الولاء. جاري تحديث رصيدك…');setData({state:'loading'});setRevision(n=>n+1)}else if(mounted.current&&result!=='signed-out'){setNote('لم نتمكن من تأكيد الانضمام. حدّث الحالة وحاول مرة أخرى.')}}catch{if(mounted.current)setNote('تعذر الانضمام. تأكد من إتاحة البرنامج وحاول مرة أخرى.')}finally{if(mounted.current)setBusy(false)}};
