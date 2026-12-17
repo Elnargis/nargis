@@ -3,7 +3,7 @@ import './broadcast-admin.css';
 import {day,useLoad,Gate,Frame} from './growth-common.jsx';
 export function BroadcastAdmin({ready}){
  const [v,setV]=useState(0),[audience,setAudience]=useState('all'),[area,setArea]=useState('all'),[category,setCategory]=useState(''),[purpose,setPurpose]=useState('general'),[title,setTitle]=useState(''),[body,setBody]=useState(''),[sound,setSound]=useState(true),[dest,setDest]=useState('#notices'),[schedule,setSchedule]=useState(''),[count,setCount]=useState(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[image,setImage]=useState(null),[imageSrc,setImageSrc]=useState(''),[uploaded,setUploaded]=useState('');
- const d=useLoad(ready,()=>window.nargisBroadcastRead(),v,'broadcast-admin',8000),refresh=()=>setV(x=>x+1);
+ const d=useLoad(ready,signal=>window.nargisBroadcastRead({signal}),v,'broadcast-admin',8000),refresh=()=>setV(x=>x+1);
  const scheduleTimestamp=schedule?new Date(schedule).getTime():null;
  const scheduleError=schedule&&(Number.isNaN(scheduleTimestamp)?'صيغة موعد الإرسال غير صحيحة.':scheduleTimestamp<=Date.now()?'موعد الإرسال يجب أن يكون في المستقبل.':'');
  const minSchedule=(()=>{const now=new Date(Date.now()-new Date().getTimezoneOffset()*60000);return now.toISOString().slice(0,16)})();
