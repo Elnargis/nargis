@@ -33,7 +33,7 @@ export function useResidentFavoriteState(rows,active,ready,demo) {
  return {ids,status,markSaved,retry:()=>setRetry(value=>value+1)};
 }
 
-export function ResidentApprovedBusinessCard({row,index,rating,Icon,ApprovedBusinessPhoto,RatingStars,saved:storedSaved=false,favoriteState='ready',onFavoriteSaved}) {
+export function ResidentApprovedBusinessCard({row,index,rating,ratingState='ready',Icon,ApprovedBusinessPhoto,RatingStars,saved:storedSaved=false,favoriteState='ready',onFavoriteSaved}) {
  const [optimisticSaved,setOptimisticSaved]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const saved=storedSaved||optimisticSaved;
  useEffect(()=>{if(favoriteState==='loading'&&!storedSaved)setOptimisticSaved(false);},[favoriteState,storedSaved,row.id]);
@@ -44,7 +44,7 @@ export function ResidentApprovedBusinessCard({row,index,rating,Icon,ApprovedBusi
  return <article className="resident-business-card lock-business-card">
   <div className="lock-card-cover"><a href={href} aria-label={'عرض '+row.name}><ApprovedBusinessPhoto businessId={row.demo?'':row.id} index={index} className="resident-business-photo"/></a>
   {!row.demo&&<button className={'lock-favorite'+(saved?' saved':'')} type="button" onClick={save} disabled={busy||saved||favoriteState==='loading'} aria-busy={busy||favoriteState==='loading'} aria-label={busy?'جاري الحفظ في المفضلة':favoriteState==='loading'?'جاري التحقق من المفضلة':saved?'محفوظ في المفضلة':'حفظ '+row.name} aria-pressed={saved}><Icon name="heart" size={20}/></button>}</div>
-  <a className="resident-business-copy" href={href}><small>{row.demo?'مثال توضيحي · ليس نشاطًا حقيقيًا':row.area}</small><b>{row.name}</b><span>{row.category}</span><RatingStars rating={rating} reserve/></a>
+  <a className="resident-business-copy" href={href}><small>{row.demo?'مثال توضيحي · ليس نشاطًا حقيقيًا':row.area}</small><b>{row.name}</b><span>{row.category}</span><RatingStars rating={rating} reserve state={ratingState}/></a>
   {links?<div className="lock-card-actions"><a href={`tel:${links.tel}`} onClick={record} aria-label={`الاتصال بـ ${row.name}`}><Icon name="phone" size={15}/> اتصال</a><a href={`https://wa.me/${links.whatsapp}`} onClick={record} target="_blank" rel="noopener noreferrer" aria-label={`مراسلة ${row.name} عبر واتساب`}>واتساب</a></div>:null}
   {notice&&<small className="lock-card-notice" role="status">{notice}</small>}
  </article>;
