@@ -258,7 +258,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  if(token)await request('/auth/v1/logout?scope=local',{method:'POST',token});
 }
  async function scopedResponse(path,options){const epoch=identityEpoch;try{const result=await request(path,options);if(epoch!==identityEpoch)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');return result}catch(error){if(epoch!==identityEpoch)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');throw error}}
- const publicReadTables=new Set(['app_sections','businesses','areas','categories','business_subcategories','catalog_items','offers','entity_photos','rpc/business_rating_summaries']);
+ const publicReadTables=new Set(['app_sections','businesses','areas','categories','business_subcategories','catalog_items','offers','entity_photos','rpc/business_rating_summaries','rpc/business_rating_public_comments']);
  async function rest(table,params={},options={}){if(!/^(?:rpc\/)?[a-z_][a-z0-9_]*$/.test(table))throw Error('مسار بيانات غير صالح.');const method=options.method||'GET';if(['POST','PATCH','PUT'].includes(method))nargisValidatePublicWrite(table,options.body);const q=new URLSearchParams(params),path='/rest/v1/'+table+'?'+q;if(options.public===true){if(method!=='GET'||!publicReadTables.has(table))throw Error('القراءة العامة غير مسموحة لهذا المسار.');const {public:publicMode,forceRefresh,...requestOptions}=options;return request(path,{...requestOptions,method,skipCache:forceRefresh===true});}const {forceRefresh,...requestOptions}=options;const hadSession=!!session,token=await access({timeoutMs:options.timeoutMs,diagnosticScope:options.diagnosticScope});assertCurrentToken(hadSession,token,method!=='GET');return scopedResponse(path,{...requestOptions,method,token,skipCache:forceRefresh===true});}
  async function rpc(name,body,options={}){
   if(!/^[a-z_][a-z0-9_]*$/.test(name))throw Error('invalid rpc');
@@ -341,12 +341,14 @@ if(typeof window!=='undefined'){
   if(!validRatingId(businessId)||!validRatingId(reviewerId)||typeof reply!=='string'||reply.trim().length<2||reply.trim().length>500)throw Error('الرد غير صالح');
   if(!api.hasSession())return 'signed-out';
   if(await api.rpc('reply_business_rating',{p_business_id:businessId,p_reviewer_id:reviewerId,p_reply:reply.trim()})!==true)throw Error('تعذر حفظ الرد');
+  if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('nargis-public-rating-comments-invalidated',{detail:{businessId}}));
   return 'saved';
  };
  window.nargisModerateRating=async (businessId,reviewerId,status)=>{
   if(!validRatingId(businessId)||!validRatingId(reviewerId)||!['approved','rejected'].includes(status))throw Error('قرار المراجعة غير صالح');
   if(!api.hasSession())return 'signed-out';
   if(await api.rpc('moderate_business_rating',{p_business_id:businessId,p_reviewer_id:reviewerId,p_status:status})!==true)throw Error('تعذر حفظ قرار المراجعة');
+  if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('nargis-public-rating-comments-invalidated',{detail:{businessId}}));
   return 'saved';
  };
  window.nargisRatingQualityMetrics=async businessId=>{
@@ -357,7 +359,7 @@ if(typeof window!=='undefined'){
  };
  window.nargisPublicRatingComments=async (businessId,{signal}={})=>{
   if(!validRatingId(businessId))throw Error('نشاط غير صالح');
-  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20},{timeoutMs:4500,...(signal?{signal}:{})});
+  const rows=await api.rest('rpc/business_rating_public_comments',{p_business_id:businessId,p_limit:20},{public:true,timeoutMs:4500,...(signal?{signal}:{})});
   return Array.isArray(rows)?rows:[];
  };
 }
