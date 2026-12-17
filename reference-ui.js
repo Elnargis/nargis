@@ -407,20 +407,25 @@ window.nargisAdminTasksV51=async function(user){
 };
 
 // Smart Ads V1: only placement IDs are sent to the server; search context stays in memory.
-window.nargisSmartAdList=async function(placements){
+window.nargisSmartAdList=async function(placements,{signal}={}){
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
  const ids=[...new Set(Array.isArray(placements)?placements:[])].filter(x=>/^A(?:0[1-9]|10)$/.test(x));
  if(!ids.length)return [];
  const now=new Date(Math.floor(Date.now()/10000)*10000).toISOString(),select='id,business_id,title,target_kind,target_value,placements,topics,keywords,areas,starts_at,ends_at,enabled,approval_status,payment_status,priority,quality';
  // Keep campaign visibility checks in one table query; fetch creative IDs separately
  // so PostgREST does not expand both tables' nested RLS policies into one join plan.
- const batch=await api.rest('ad_campaigns_v1',{select,placements:'ov.{'+ids.join(',')+'}',enabled:'eq.true',approval_status:'eq.approved',payment_status:'eq.confirmed',starts_at:'lte.'+now,ends_at:'gt.'+now,order:'id.asc',limit:'1000',offset:'0'});
+ const batch=await api.rest('ad_campaigns_v1',{select,placements:'ov.{'+ids.join(',')+'}',enabled:'eq.true',approval_status:'eq.approved',payment_status:'eq.confirmed',starts_at:'lte.'+now,ends_at:'gt.'+now,order:'id.asc',limit:'1000',offset:'0'},{signal});
+ ensureActive();
  if(!Array.isArray(batch))throw Error('تعذر تحميل الإعلانات');
  if(batch.length>=1000)throw Error('كتالوج الإعلانات تجاوز حد التحميل');
  if(!batch.length)return [];
  const campaignIds=batch.map(x=>x.id).filter(validId),creativeIds=new Set();
  for(let start=0;start<campaignIds.length;start+=100){
+  ensureActive();
   const chunk=campaignIds.slice(start,start+100);
-  const creatives=await api.rest('ad_creatives_v1',{select:'campaign_id',campaign_id:'in.('+chunk.join(',')+')',limit:String(chunk.length)});
+  const creatives=await api.rest('ad_creatives_v1',{select:'campaign_id',campaign_id:'in.('+chunk.join(',')+')',limit:String(chunk.length)},{signal});
+  ensureActive();
   for(const row of Array.isArray(creatives)?creatives:[])if(validId(row.campaign_id))creativeIds.add(row.campaign_id);
  }
  // RLS on ad_campaigns_v1 and the database campaign guard already exclude
@@ -430,16 +435,19 @@ window.nargisSmartAdList=async function(placements){
  const loads=new Map();
  try{
   for(let start=0;start<eligible.length;start+=100){
+   ensureActive();
    // Use the REST GET path: api.rpc sends POST and rejects guest sessions.
-   const chunk=eligible.slice(start,start+100),values=await api.rest('rpc/ad_delivery_load_v2',{p_ids:'{'+chunk.map(x=>x.id).join(',')+'}'});
+   const chunk=eligible.slice(start,start+100),values=await api.rest('rpc/ad_delivery_load_v2',{p_ids:'{'+chunk.map(x=>x.id).join(',')+'}'},{signal});
+   ensureActive();
    for(const x of Array.isArray(values)?values:[]){if(!loads.has(x.campaign_id))loads.set(x.campaign_id,{});loads.get(x.campaign_id)[x.placement_id]=Math.max(0,Number(x.load_bucket)||0);}
   }
- }catch{}
+ }catch(error){if(signal?.aborted||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')throw error;}
  return eligible.map(x=>({...x,delivery_load:loads.get(x.id)||{}}));
 };
-window.nargisSmartAdCreative=async function(id){
+window.nargisSmartAdCreative=async function(id,{signal}={}){
  if(!validId(id))return null;
- const [row]=await api.rest('ad_creatives_v1',{select:'media_type,media_b64',campaign_id:'eq.'+id,limit:'1'});
+ const [row]=await api.rest('ad_creatives_v1',{select:'media_type,media_b64',campaign_id:'eq.'+id,limit:'1'},{signal});
+ if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
  return row||null;
 };
 
