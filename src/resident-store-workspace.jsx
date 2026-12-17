@@ -5,6 +5,12 @@ import {useRatingSummaries,RatingStars,RatingPanel} from './ratings.jsx';
 import {ListingPhoto} from './listing-photo-v5.jsx';
 import {useResidentFavoriteState} from './resident-catalog-shared.jsx';
 
+const residentStoreCatalogFilters=new Map();
+function rememberResidentStoreCatalogFilter(id,kind){
+ residentStoreCatalogFilters.delete(id);
+ if(kind!=='all')residentStoreCatalogFilters.set(id,kind);
+ while(residentStoreCatalogFilters.size>60)residentStoreCatalogFilters.delete(residentStoreCatalogFilters.keys().next().value);
+}
 const publicSocialLabels={facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',website:'الموقع الإلكتروني'};
 const publicSocialHosts={facebook:['facebook.com','fb.com'],instagram:['instagram.com'],tiktok:['tiktok.com'],youtube:['youtube.com','youtu.be']};
 function visibleBusinessSocialLinks(value){
@@ -39,7 +45,8 @@ export function createResidentStore(shared) {
     const [result,setResult]=useState({state:'loading'});
     const [retry,setRetry]=useState(0);
     const [saving,setSaving]=useState(false),[notice,setNotice]=useState('');
-    const [catalogKind,setCatalogKind]=useState('all');
+    const [catalogKind,setCatalogKindState]=useState(()=>residentStoreCatalogFilters.get(id)||'all');
+    const setCatalogKind=kind=>{const next=['all','product','menu','service'].includes(kind)?kind:'all';rememberResidentStoreCatalogFilter(id,next);setCatalogKindState(next);};
     const ratings=useRatingSummaries(result.business?[result.business]:[],active&&ready&&result.state==='ready');
     const favoriteState=useResidentFavoriteState(result.business?[{id:result.business.id}]:[],active&&ready&&result.state==='ready',false);
     const saved=favoriteState.ids.has(String(id));
