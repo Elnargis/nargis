@@ -113,8 +113,9 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,noRetry=false,diagnosticScope,signal}={}){
   const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000);
   const cacheTtl=requestCacheTtl(path,method),identity=requestIdentity(),requestEpoch=requestCacheEpoch,authMode=token?'auth':'public',cacheKey=nargisRequestCacheKey(identity,path,authMode),inflightKey=nargisRequestInflightKey(identity,method,path,authMode);
+  if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
   const abortableRead=method==='GET'&&!!signal;
-  if(cacheTtl&&!skipCache&&!abortableRead){
+  if(cacheTtl&&!skipCache){
    const cached=requestCache.get(cacheKey);
    if(cached){
     if(Date.now()-cached.at>=cacheTtl&&!requestInflight.has(inflightKey))request(path,{method,token,prefer,idempotent,skipCache:true,timeoutMs,diagnosticScope}).catch(()=>{});
