@@ -6,10 +6,10 @@ export function useRatingSummaries(rows,enabled,revision=0){
  const [reload,setReload]=useState(0);
  useEffect(()=>{
   if(!enabled||!ids||typeof window.nargisRatingSummaries!=='function')return;
-  let active=true;
+  const controller=new AbortController();
   setResult(old=>({key:ids,values:old.values||{},error:false,loading:true}));
-  window.nargisRatingSummaries(ids.split(',')).then(values=>{if(active)setResult({key:ids,values,error:false,loading:false});}).catch(()=>{if(active)setResult(old=>({key:ids,values:old.values||{},error:true,loading:false}));});
-  return()=>{active=false};
+  window.nargisRatingSummaries(ids.split(','),{signal:controller.signal}).then(values=>{if(!controller.signal.aborted)setResult({key:ids,values,error:false,loading:false});}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setResult(old=>({key:ids,values:old.values||{},error:true,loading:false}));});
+  return()=>controller.abort();
  },[enabled,ids,revision,reload]);
  return {values:enabled?result.values:{},loading:enabled&&result.key===ids&&result.loading,error:enabled&&result.key===ids&&result.error,retry:()=>setReload(value=>value+1)};
 }
