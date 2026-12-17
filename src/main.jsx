@@ -99,10 +99,10 @@ function ApprovedBusinessPhoto({businessId,index=0,className='',art='store'}) {
   const [photo,setPhoto]=useState(null);
   useEffect(()=>{
     if(!businessId||typeof window.nargisApprovedBusinessPhoto!=='function')return;
-    const target=card.current;if(!target)return;let cancelled=false;
-    const load=()=>window.nargisApprovedBusinessPhoto(businessId).then(src=>{if(!cancelled&&src)setPhoto({id:businessId,src});}).catch(()=>{});
-    if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}},{rootMargin:'64px'});observer.observe(target);return()=>{cancelled=true;observer.disconnect();};}
-    load();return()=>{cancelled=true;};
+    const target=card.current;if(!target)return;const controller=new AbortController();
+    const load=()=>window.nargisApprovedBusinessPhoto(businessId,{signal:controller.signal}).then(src=>{if(!controller.signal.aborted&&src)setPhoto({id:businessId,src});}).catch(()=>{});
+    if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load();}},{rootMargin:'64px'});observer.observe(target);return()=>{controller.abort();observer.disconnect();};}
+    load();return()=>controller.abort();
   },[businessId]);
   if(photo?.id===businessId&&photo.src)return <img ref={card} className={className} src={photo.src} alt="" width="640" height="400" loading={index<3?'eager':'lazy'} fetchPriority={index<3?'high':'low'} decoding="async" onError={()=>setPhoto(null)}/>;
   return <span ref={card} className={`${className} resident-business-photo-fallback tone-${index%6+1}`}><ReferenceCategoryArt name={art}/></span>;
