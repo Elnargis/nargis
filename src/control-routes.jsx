@@ -1,5 +1,6 @@
 import React from 'react';
 import './role-experiences-v2.css';
+import './control-experiences-v2.css';
 import {useRoleHomeFeed} from './role-home-feed.jsx';
 
 export function createControlRoutes(shared) {
