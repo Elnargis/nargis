@@ -304,6 +304,7 @@ window.nargisDirectoryCachedPage=({q='',cat='',sort='auto',page=0,area='all'}={}
  const safeCat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'',safePage=Number.isInteger(page)&&page>=0?Math.min(page,100):0,scope=area==='n1'||area==='n2'?area:'all';
  const state={q:cleanSearch(q),cat:safeCat,sort:sort==='latest'?'latest':'auto',page:safePage,area:scope,demo:demoOn()},key=directoryPageCacheKey(state),entry=directoryPageCache.get(key);
  if(!entry)return null;
+ if(Date.now()-entry.at>120000){directoryPageCache.delete(key);return null;}
  directoryPageCache.delete(key);directoryPageCache.set(key,entry);
  return entry.value;
 };
