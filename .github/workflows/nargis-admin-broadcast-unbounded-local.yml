@@ -29,10 +29,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: nargis-admin-broadcast-unbounded-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
-
 jobs:
   local-supabase-integration-and-benchmark:
     name: Local Supabase migrations, policy tests and 10k/50k benchmark
