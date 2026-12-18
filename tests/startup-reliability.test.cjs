@@ -10,11 +10,15 @@ const backend=fs.readFileSync('backend.js','utf8');
 const main=fs.readFileSync('src/main.jsx','utf8');
 const vite=fs.readFileSync('vite.config.js','utf8');
 
-test('Vite injects initial build assets into the role-aware service worker shell',()=>{
- assert.match(vite,/const shellMarker = "const SHELL=/);
- assert.match(vite,/Role-aware shell marker missing/);
- assert.match(vite,/sw = sw\.replace\(shellMarker,/);
- assert.equal(vite.includes("const SHELL=['./','./index.html',"),false);
+test('Vite injects per-role initial assets into the service worker manifest',()=>{
+ assert.match(vite,/const roleInitialFiles=\{\}/);
+ assert.match(vite,/roleInitialFiles\[role\]=/);
+ assert.match(vite,/Missing role initial asset marker/);
+ assert.match(vite,/JSON\.stringify\(roleInitialFiles\)/);
+ assert.equal(vite.includes('const shellMarker'),false);
+ assert.match(sw,/const ROLE_INITIAL=\{\}/);
+ assert.match(sw,/ACTIVE_ROLE_INITIAL=ROLE_INITIAL\[runtimeRole\]\|\|\[\]/);
+ assert.match(sw,/SHELL,\.\.\.ACTIVE_ROLE_INITIAL/);
 });
 
 test('service worker precaches only the active Pages role entry and manifest',()=>{
@@ -27,6 +31,7 @@ test('service worker precaches only the active Pages role entry and manifest',()
  assert.doesNotMatch(shell[1],/\.\/(?:business|control)\.html/);
  assert.doesNotMatch(shell[1],/\.\/(?:business|control|manifest)\.webmanifest/);
  assert.match(shell[1],/ROLE_MANIFEST/);
+ assert.match(sw,/c\.addAll\(\[\.\.\.SHELL,\.\.\.ACTIVE_ROLE_INITIAL\]/);
 });
 
 test('navigation fetches current HTML before falling back to cache',()=>{
