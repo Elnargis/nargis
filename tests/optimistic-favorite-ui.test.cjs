@@ -30,6 +30,14 @@ test('favorite state is cleared and reloaded when the authenticated account chan
   assert.match(source, /setSnapshot\(\{key:'',ids:new Set\(\),status:'idle'\}\)/);
 });
 
+test('mounted favorite readers refresh after a successful or duplicate favorite save', () => {
+  const reference = fs.readFileSync('reference-ui.js', 'utf8');
+  assert.match(source, /nargis-favorites-invalidated/);
+  assert.match(reference, /nargis-favorites-invalidated/);
+  assert.ok(reference.includes(");notify();return 'saved';"));
+  assert.ok(reference.includes("if(e.status===409){notify();return 'saved';}"));
+});
+
 
 test('resident activity names wrap fully instead of being ellipsized on home and directory cards', () => {
   const styles = require('fs').readFileSync(require('path').join(__dirname, '../src/resident-home.css'), 'utf8');
