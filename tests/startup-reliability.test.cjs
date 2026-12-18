@@ -8,6 +8,14 @@ const startup=fs.readFileSync('startup.js','utf8');
 const app=fs.readFileSync('app.js','utf8');
 const backend=fs.readFileSync('backend.js','utf8');
 const main=fs.readFileSync('src/main.jsx','utf8');
+const vite=fs.readFileSync('vite.config.js','utf8');
+
+test('Vite injects initial build assets into the role-aware service worker shell',()=>{
+ assert.match(vite,/const shellMarker = "const SHELL=/);
+ assert.match(vite,/Role-aware shell marker missing/);
+ assert.match(vite,/sw = sw\.replace\(shellMarker,/);
+ assert.equal(vite.includes("const SHELL=['./','./index.html',"),false);
+});
 
 test('service worker precaches only the active Pages role entry and manifest',()=>{
  assert.match(sw,/const CACHE='nargis-shell-react-vite-v3'/);
