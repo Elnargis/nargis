@@ -445,7 +445,7 @@ window.nargisSoftDeleteBusiness=async function(id){
  const user=await api.user();if(!user)throw Error('سجّل الدخول أولًا.');
  const result=await api.rpc('merchant_soft_delete_business',{p_business_id:id});
  if(result!==true&&result?.success!==true)throw Error('تعذر إخفاء النشاط. تأكد من ملكيته وحاول مرة أخرى.');
- window.dispatchEvent(new Event('nargis-data-cache-invalidated'));return true;
+ return true;
 };
 window.nargisRestoreBusiness=async function(id){
  if(!validId(id))throw Error('معرّف النشاط غير صالح.');
