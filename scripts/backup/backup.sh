@@ -50,12 +50,13 @@ trap 'rm -f "$TMP"' EXIT
 echo "[1/5] Full custom archive (all schemas and data, including auth)..."
 pg_dump --format=custom --no-owner --no-acl --verbose \
   --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/database.dump"
+pg_restore --list "$ROOT/database.dump" >/dev/null
 
-echo "[2/5] Readable schema and data exports..."
-pg_dump --schema-only --no-owner --no-acl \
-  --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/schema.sql"
-pg_dump --data-only --no-owner --no-acl \
-  --dbname "$NARGIS_SOURCE_DB_URL" --file "$ROOT/data.sql"
+echo "[2/5] Extract readable schema and data from the same archive snapshot..."
+pg_restore --schema-only --no-owner --no-acl \
+  --file "$ROOT/schema.sql" "$ROOT/database.dump"
+pg_restore --data-only --no-owner --no-acl \
+  --file "$ROOT/data.sql" "$ROOT/database.dump"
 
 echo "[3/5] Count every non-system table (includes auth)..."
 : > "$ROOT/row-counts.tsv"
