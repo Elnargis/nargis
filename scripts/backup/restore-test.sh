@@ -89,7 +89,7 @@ END $$;
 SQL
 
 echo "[4/5] Restore complete archive (schema + data, including auth)..."
-pg_restore --exit-on-error --verbose --no-owner --no-acl \
+pg_restore --single-transaction --exit-on-error --verbose --no-owner --no-acl \
   --dbname "$NARGIS_LOCAL_TEST_DB_URL" "$BACKUP_DIR/database.dump"
 
 echo "[5/5] Compare all table counts and image SHA-256 manifest..."
