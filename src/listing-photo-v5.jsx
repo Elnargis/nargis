@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 
 const listingPhotoCache=new Map(),listingPhotoCacheTtlMs=30000,listingPhotoCacheMax=40;
-function clearListingPhotoCache(){listingPhotoCache.clear();}
+function clearListingPhotoCache(event){const endpoint=String(event?.detail?.endpoint||'').split('?')[0];if(endpoint&&endpoint!=='/rest/v1/listing_photos_v5')return;listingPhotoCache.clear();}
 if(typeof window!=='undefined'){
  window.addEventListener('nargis-data-cache-invalidated',clearListingPhotoCache);
  window.addEventListener('nargis-auth-changed',clearListingPhotoCache);
