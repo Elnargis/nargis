@@ -267,10 +267,12 @@ async function residentColdHomeBudget(browser) {
   });
   const page = await context.newPage();
   const requests = [];
+  const businessRequests = [];
   const forbiddenHosts = [];
   let authUserCalls = 0;
   await page.route('**/*', async route => {
-    const url = new URL(route.request().url());
+    const request = route.request();
+    const url = new URL(request.url());
     if (url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) return route.abort();
     if (!url.hostname.endsWith('.supabase.co')) return route.continue();
     if (url.hostname !== stagingHost) { forbiddenHosts.push(url.hostname); return route.abort(); }
@@ -289,7 +291,7 @@ async function residentColdHomeBudget(browser) {
     if (path === '/rest/v1/app_sections') return reply(route, 200, [
       { id: 'shops' }, { id: 'services' }, { id: 'education' }, { id: 'games' }, { id: 'requests' }, { id: 'offers' }
     ]);
-    if (path === '/rest/v1/businesses') observed.businessRequests.push({ url: url.pathname + url.search, method: request.method(), authorization: request.headers().authorization || null });
+    if (path === '/rest/v1/businesses') businessRequests.push({ url: url.pathname + url.search, method: request.method(), authorization: request.headers().authorization || null });
     if (path === '/rest/v1/businesses' && url.searchParams.get('limit') === '6') return reply(route, 200, [{
       id: '00000000-0000-4000-8000-000000000001',
       name: 'متجر قياس الطلبات',
@@ -336,7 +338,7 @@ async function residentColdHomeBudget(browser) {
     const photoBatchRequests = requests.filter(path => path === '/rest/v1/entity_photos').length - photoCallsBefore;
     assert.equal(photoBatchRequests, 1, 'three photo IDs in one micro-batch must issue one request and cached repeats must issue none');
     assert.deepEqual(forbiddenHosts, []);
-    process.stdout.write('COLD HOME BUDGET ' + JSON.stringify({ requests: coldHomeRequests, homeDataRequestCount: coldHomeRequests.length, authUserCalls, totalRequests: coldHomeRequests.length + authUserCalls, photoBatchRequests }) + '\n');
+    process.stdout.write('COLD HOME BUDGET ' + JSON.stringify({ requests: coldHomeRequests, businessRequests, homeDataRequestCount: coldHomeRequests.length, authUserCalls, totalRequests: coldHomeRequests.length + authUserCalls, photoBatchRequests }) + '\n');
   } finally {
     await context.close();
   }
