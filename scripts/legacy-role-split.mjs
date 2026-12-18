@@ -14,6 +14,17 @@ const groups={
  ]
 };
 const assignedGroups={
+ resident:[
+  ['window.nargisHomeFeed=async function(forceRefresh=false){','// The React discovery cards request',['nargisHomeFeed'],[],[]],
+  ["window.nargisOpenDirectory=(q='',cat='')=>videoOpenDirectory(q,cat);",'window.nargisRoleHomeFeed=async function(role){',['nargisOpenDirectory','nargisSaveFavorite'],[],[]],
+  ['window.nargisCachedVisibleSectionIds=()=>{','window.nargisDirectorySelection=()=>',['nargisCachedVisibleSectionIds','nargisVisibleSectionIds'],[],[]],
+  ['window.nargisDirectorySelection=()=>',"window.nargisOffersFeed=async function({q='',cat='',page=0}={}){",['nargisDirectorySelection','nargisDirectoryUpdate','nargisDirectoryFilters','nargisDirectorySpecialties','nargisCancelDirectoryPage','nargisDirectoryPage'],['directoryPageRequestEpoch'],[]],
+  ["window.nargisOffersFeed=async function({q='',cat='',page=0}={}){",'window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0){',['nargisOffersFeed','nargisOfferCategories'],[],[]],
+  ['window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0){','const businessSocialHosts={',['nargisResidentStoreData','nargisStoreLoyalty','nargisJoinStoreLoyalty','nargisRecordStoreInteraction'],[],[]],
+  ['window.nargisRecordSearchInterest=async function(topics,area,session){','window.nargisMerchantSearchInterest=async function(id){',['nargisRecordSearchInterest'],[],[]],
+  ['window.nargisRecordSmartAd=async function(id,placement,event,session){','window.nargisGrowthRead=async function(admin=false){',['nargisRecordSmartAd'],[],[]],
+  ['window.nargisListingData=async function(kind,id){','window.nargisAdsRead=async function(admin=false){',['nargisListingData'],[],[]]
+ ],
  control:[
   ['window.nargisAdminSectionsFeed=async function(){','window.nargisCachedVisibleSectionIds=',['nargisAdminSectionsFeed','nargisSetSectionVisibility'],[],[]],
   ['window.nargisBroadcastRead=async function(){','window.nargisSmartInbox=async function(user,unread=false){',['nargisBroadcastRead','nargisNoticeTargets','nargisBroadcast'],[],[]],
@@ -52,7 +63,7 @@ export function splitLegacy(source){
  }
  ranges.sort((a,b)=>a.i-b.i);
  for(let i=1;i<ranges.length;i++)if(ranges[i].i<ranges[i-1].j)throw Error('Overlapping legacy extraction');
- const out={control:"'use strict';\n",business:"'use strict';\n",retiredBytes:0};
+ const out={resident:"'use strict';\n",control:"'use strict';\n",business:"'use strict';\n",retiredBytes:0};
  let common=source;
  for(const r of ranges){out[r.role]+=r.code+'\n;\n';}
  for(const r of ranges.slice().reverse())common=common.slice(0,r.i)+common.slice(r.j);
