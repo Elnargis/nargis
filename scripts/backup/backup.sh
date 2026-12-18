@@ -15,6 +15,16 @@ if [[ "$NARGIS_SOURCE_DB_URL" =~ ://[^/@:]+:[^/@]+@ ]]; then
   echo "Do not put a password in the URI." >&2
   exit 1
 fi
+python3 - "$NARGIS_SOURCE_DB_URL" <<'PY'
+from urllib.parse import unquote, urlparse
+import sys
+u = urlparse(sys.argv[1])
+identity = (u.hostname or "") + " " + unquote(u.username or "")
+if "bgvexegmjzzwjnovikqx" in identity:
+    raise SystemExit("REFUSED: this is the old production project, not the approved staging source.")
+if "tvjghotcgsdzafnkeudn" not in identity:
+    raise SystemExit("REFUSED: source URI must identify approved staging project tvjghotcgsdzafnkeudn.")
+PY
 if [[ -z "${PGPASSWORD:-}" ]]; then
   read -rsp "Source database password (hidden): " PGPASSWORD
   echo
@@ -22,7 +32,12 @@ if [[ -z "${PGPASSWORD:-}" ]]; then
 fi
 
 ROOT="${1:-./nargis-backup-$(date -u +%Y%m%dT%H%M%SZ)}"
-mkdir -p "$ROOT"
+PARENT="$(dirname "$ROOT")"
+mkdir -p "$PARENT"
+if ! mkdir -m 700 "$ROOT"; then
+  echo "Refusing to overwrite an existing backup directory: $ROOT" >&2
+  exit 1
+fi
 chmod 700 "$ROOT"
 ROOT="$(cd "$ROOT" && pwd)"
 TMP="$ROOT/.image-payloads.csv"
