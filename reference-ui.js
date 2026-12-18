@@ -132,32 +132,82 @@ function rememberApprovedBusinessPhoto(id,value){
  approvedBusinessPhotoCache.delete(id);approvedBusinessPhotoCache.set(id,value);
  while(approvedBusinessPhotoCache.size>30)approvedBusinessPhotoCache.delete(approvedBusinessPhotoCache.keys().next().value);
 }
+function settleApprovedBusinessPhotoConsumer(consumer,value){
+ if(consumer.settled)return;
+ consumer.settled=true;
+ if(consumer.signal&&consumer.onAbort)consumer.signal.removeEventListener('abort',consumer.onAbort);
+ consumer.resolve(value);
+}
+function approvedBusinessPhotoBatchCanAbort(batch){return batch.entries.every(([,entry])=>entry.consumers.size===0);}
+function detachApprovedBusinessPhotoConsumer(consumer){
+ const entry=consumer.entry;if(!entry)return;
+ entry.consumers.delete(consumer);consumer.entry=null;
+ if(entry.batch){
+  if(approvedBusinessPhotoBatchCanAbort(entry.batch)){
+   const batch=entry.batch;
+   for(const [id,batchEntry] of batch.entries)if(approvedBusinessPhotoInFlight.get(id)===batchEntry)approvedBusinessPhotoInFlight.delete(id);
+   batch.controller.abort();
+  }
+ }else if(!entry.consumers.size){
+  for(const [id,queued] of approvedBusinessPhotoQueue)if(queued===entry)approvedBusinessPhotoQueue.delete(id);
+  if(!approvedBusinessPhotoQueue.size&&approvedBusinessPhotoTimer){clearTimeout(approvedBusinessPhotoTimer);approvedBusinessPhotoTimer=null;}
+ }
+}
 async function flushApprovedBusinessPhotos(){
  if(approvedBusinessPhotoTimer){clearTimeout(approvedBusinessPhotoTimer);approvedBusinessPhotoTimer=null;}
  const ids=[...approvedBusinessPhotoQueue.keys()].slice(0,8);if(!ids.length)return;
- const epoch=approvedBusinessPhotoEpoch,waiting=ids.map(id=>[id,approvedBusinessPhotoQueue.get(id)]);ids.forEach(id=>{approvedBusinessPhotoQueue.delete(id);approvedBusinessPhotoInFlight.set(id,waiting.find(x=>x[0]===id)[1]);});
+ const batch={controller:new AbortController(),epoch:approvedBusinessPhotoEpoch,entries:[]};
+ for(const id of ids){
+  const entry=approvedBusinessPhotoQueue.get(id);if(!entry?.consumers.size){approvedBusinessPhotoQueue.delete(id);continue;}
+  approvedBusinessPhotoQueue.delete(id);entry.batch=batch;batch.entries.push([id,entry]);approvedBusinessPhotoInFlight.set(id,entry);
+ }
+ if(!batch.entries.length)return;
+ const activeIds=batch.entries.map(([id])=>id);
  try{
-  const rows=await api.rest('entity_photos',{select:'business_id,image_b64',business_id:'in.('+ids.join(',')+')',status:'eq.approved'});
+  const rows=await api.rest('entity_photos',{select:'business_id,image_b64',business_id:'in.('+activeIds.join(',')+')',status:'eq.approved'},{signal:batch.controller.signal});
   const byId=new Map((Array.isArray(rows)?rows:[]).map(row=>[row.business_id,approvedBusinessPhotoData(row.image_b64)]));
-  for(const [id,resolvers] of waiting){const value=epoch===approvedBusinessPhotoEpoch?(byId.get(id)||''):'';if(epoch===approvedBusinessPhotoEpoch)rememberApprovedBusinessPhoto(id,value);if(approvedBusinessPhotoInFlight.get(id)===resolvers)approvedBusinessPhotoInFlight.delete(id);resolvers.forEach(resolve=>resolve(value));}
- }catch{for(const [id,resolvers] of waiting){if(approvedBusinessPhotoInFlight.get(id)===resolvers)approvedBusinessPhotoInFlight.delete(id);resolvers.forEach(resolve=>resolve(''));}}
+  for(const [id,entry] of batch.entries){
+   if(approvedBusinessPhotoInFlight.get(id)===entry)approvedBusinessPhotoInFlight.delete(id);
+   if(batch.epoch===approvedBusinessPhotoEpoch&&entry.consumers.size){
+    const value=byId.get(id)||'';rememberApprovedBusinessPhoto(id,value);
+    for(const consumer of [...entry.consumers])settleApprovedBusinessPhotoConsumer(consumer,value);
+   }else for(const consumer of [...entry.consumers])settleApprovedBusinessPhotoConsumer(consumer,'');
+   entry.consumers.clear();
+  }
+ }catch{
+  for(const [id,entry] of batch.entries){
+   if(approvedBusinessPhotoInFlight.get(id)===entry)approvedBusinessPhotoInFlight.delete(id);
+   for(const consumer of [...entry.consumers])settleApprovedBusinessPhotoConsumer(consumer,'');
+   entry.consumers.clear();
+  }
+ }
  if(approvedBusinessPhotoQueue.size&&!approvedBusinessPhotoTimer)approvedBusinessPhotoTimer=setTimeout(flushApprovedBusinessPhotos,30);
 }
 if(typeof window!=='undefined')window.addEventListener('nargis-auth-changed',()=>{
  approvedBusinessPhotoEpoch++;approvedBusinessPhotoCache.clear();
  if(approvedBusinessPhotoTimer)clearTimeout(approvedBusinessPhotoTimer);approvedBusinessPhotoTimer=null;
- for(const resolvers of approvedBusinessPhotoQueue.values())resolvers.forEach(resolve=>resolve(''));
- for(const resolvers of approvedBusinessPhotoInFlight.values())resolvers.forEach(resolve=>resolve(''));
- approvedBusinessPhotoQueue.clear();approvedBusinessPhotoInFlight.clear();
+ for(const entry of approvedBusinessPhotoQueue.values())for(const consumer of [...entry.consumers])settleApprovedBusinessPhotoConsumer(consumer,'');
+ approvedBusinessPhotoQueue.clear();
+ const batches=new Set([...approvedBusinessPhotoInFlight.values()].map(entry=>entry.batch));
+ for(const batch of batches)batch.controller.abort();
+ for(const entry of approvedBusinessPhotoInFlight.values())for(const consumer of [...entry.consumers])settleApprovedBusinessPhotoConsumer(consumer,'');
+ approvedBusinessPhotoInFlight.clear();
 });
-window.nargisApprovedBusinessPhoto=async function(id){
- if(demoOn()||!validId(id))return '';
+window.nargisApprovedBusinessPhoto=async function(id,{signal}={}){
+ if(demoOn()||!validId(id)||signal?.aborted)return '';
  if(approvedBusinessPhotoCache.has(id)){const value=approvedBusinessPhotoCache.get(id);approvedBusinessPhotoCache.delete(id);approvedBusinessPhotoCache.set(id,value);return value;}
  return new Promise(resolve=>{
-  if(approvedBusinessPhotoInFlight.has(id)){approvedBusinessPhotoInFlight.get(id).push(resolve);return;}
-  if(approvedBusinessPhotoQueue.has(id)){approvedBusinessPhotoQueue.get(id).push(resolve);return;}
-  approvedBusinessPhotoQueue.set(id,[resolve]);
-  if(!approvedBusinessPhotoTimer)approvedBusinessPhotoTimer=setTimeout(flushApprovedBusinessPhotos,30);
+  const consumer={resolve,signal,onAbort:null,settled:false,entry:null};
+  const existing=approvedBusinessPhotoInFlight.get(id);
+  let entry=existing&&!existing.batch.controller.signal.aborted?existing:approvedBusinessPhotoQueue.get(id);
+  if(!entry){entry={consumers:new Set(),batch:null};approvedBusinessPhotoQueue.set(id,entry);}
+  consumer.entry=entry;entry.consumers.add(consumer);
+  if(signal){
+   consumer.onAbort=()=>{detachApprovedBusinessPhotoConsumer(consumer);settleApprovedBusinessPhotoConsumer(consumer,'');};
+   signal.addEventListener('abort',consumer.onAbort,{once:true});
+   if(signal.aborted)consumer.onAbort();
+  }
+  if(!entry.batch&&!approvedBusinessPhotoTimer)approvedBusinessPhotoTimer=setTimeout(flushApprovedBusinessPhotos,30);
  });
 };
 // V5 listing photographs are fetched independently of shop photographs.
