@@ -22,7 +22,7 @@ const assignedGroups={
   ["window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){",'window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}={}){',['nargisOffersFeed','nargisOfferCategories'],[],[]],
   ['window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}={}){','const businessSocialHosts={',['nargisResidentStoreData','nargisStoreLoyalty','nargisJoinStoreLoyalty','nargisRecordStoreInteraction'],[],[]],
   ['window.nargisRecordSearchInterest=async function(topics,area,session){','window.nargisMerchantSearchInterest=async function(id){',['nargisRecordSearchInterest'],[],[]],
-  ['window.nargisRecordSmartAd=async function(id,placement,event,session){','window.nargisGrowthRead=async function(admin=false){',['nargisRecordSmartAd'],[],[]],
+  ['window.nargisRecordSmartAd=async function(id,placement,event,session){','window.nargisGrowthRead=async function(admin=false,{signal}={}){',['nargisRecordSmartAd'],[],[]],
   ['window.nargisListingData=async function(kind,id,{signal}={}){','window.nargisAdsRead=async function(admin=false,{signal}={}){',['nargisListingData'],[],[]]
  ],
  control:[
@@ -32,7 +32,7 @@ const assignedGroups={
   ['window.nargisAdminSectionsFeed=async function({signal}={}){','window.nargisCachedVisibleSectionIds=',['nargisAdminSectionsFeed','nargisSetSectionVisibility'],[],[]],
   ['window.nargisBroadcastRead=async function(){','window.nargisSmartInbox=async function(user,unread=false){',['nargisBroadcastRead','nargisNoticeTargets','nargisBroadcast'],[],[]],
   ['window.nargisAdminTasksV51=async function(user){','// Smart Ads V1:',['nargisAdminTasksV51'],[],[]],
-  ['window.nargisAdTargets=async function(kind){','window.nargisUnreadV51=async function(){',['nargisAdTargets','nargisAdSave','nargisAdDelete'],[],[]],
+  ['window.nargisAdTargets=async function(kind,{signal}={}){','window.nargisUnreadV51=async function(){',['nargisAdTargets','nargisAdSave','nargisAdDelete'],[],[]],
   ["window.nargisAdminReadCacheGet=key=>nargisAdminReadCacheV1.get(nargisAdminReadKeyV1(key))?.value||null;","window.addEventListener('nargis-auth-changed',nargisAdminReadCacheClearV1);",['nargisAdminReadCacheGet'],[],[]],
   ['window.nargisSmartAdAdminRead=async function(){','window.nargisSmartAdSave=async function(id,campaign,creative,booking){',['nargisSmartAdAdminRead'],[],[]],
   ['window.nargisSmartAdSave=async function(id,campaign,creative,booking){','window.nargisSmartAdPause=async function(id){',['nargisSmartAdSave'],[],[]],
@@ -45,7 +45,7 @@ const assignedGroups={
   ['window.nargisGrowthRequest=async function(body){','window.nargisGrowthQuote=async function(id,body){',['nargisGrowthRequest'],[],[]],
   ['window.nargisGrowthAccept=async function(id,price){','window.nargisGrowthPackage=async function(id,body){',['nargisGrowthAccept'],[],[]],
   ['const businessSocialHosts={','// Smart navigation and bounded advertising;',['nargisBusinessFormData','nargisSaveBusiness','nargisSoftDeleteBusiness','nargisRestoreBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'],['businessSocialHosts'],['normalizeBusinessSocialLinks']],
-  ['window.nargisMerchantDemand=async function(id){','window.nargisConvertAdRequest=async function(id,topics){',['nargisMerchantDemand'],[],[]],
+  ['window.nargisMerchantDemand=async function(id,{signal}={}){','window.nargisConvertAdRequest=async function(id,topics){',['nargisMerchantDemand'],[],[]],
   ['window.nargisMerchantSearchInterest=async function(id){','window.nargisNoticePermissionSet=async function(id,enabled){',['nargisMerchantSearchInterest'],[],[]]
  ]
 };

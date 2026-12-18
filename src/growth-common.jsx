@@ -11,14 +11,14 @@ export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=0){
  useEffect(()=>{if(!cacheKey)return;const invalidate=()=>setCacheRevision(x=>x+1);window.addEventListener('nargis-data-cache-invalidated',invalidate);window.addEventListener('nargis-auth-changed',invalidate);return()=>{window.removeEventListener('nargis-data-cache-invalidated',invalidate);window.removeEventListener('nargis-auth-changed',invalidate)}},[cacheKey]);
  useEffect(()=>{
   if(!ready)return;
-  let live=true,timer;
+  let live=true,timer;const controller=new AbortController();
   const cached=readCache();
   const onUpdated=e=>{if(live&&e.detail?.key===cacheKey&&e.detail?.data)set(e.detail.data)};
   if(cacheKey)window.addEventListener('nargis-admin-data-updated',onUpdated);
-  const task=Promise.resolve().then(loader);
-  const guarded=Number.isFinite(timeoutMs)&&timeoutMs>0?Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('ADMIN_READ_TIMEOUT')),timeoutMs)})]):task;
+  const task=Promise.resolve().then(()=>loader(controller.signal));
+  const guarded=Number.isFinite(timeoutMs)&&timeoutMs>0?Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('ADMIN_READ_TIMEOUT'))},timeoutMs)})]):task;
   guarded.then(r=>{if(live)set(r)}).catch(()=>{if(live&&!cached)set({state:'error'})}).finally(()=>clearTimeout(timer));
-  return()=>{live=false;clearTimeout(timer);if(cacheKey)window.removeEventListener('nargis-admin-data-updated',onUpdated)};
+  return()=>{live=false;clearTimeout(timer);controller.abort();if(cacheKey)window.removeEventListener('nargis-admin-data-updated',onUpdated)};
  },[ready,version,cacheKey,timeoutMs,cacheRevision]);
  return data;
 }

@@ -23,7 +23,7 @@ function AdPlacementPreview({row,initial,file,preview,targets}){
 function AdEditor({initial,onChange,active}){
  const [row,setRow]=useState(initial),[file,setFile]=useState(null),[preview,setPreview]=useState(null),[targets,setTargets]=useState([]),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
  const update=(k,v)=>setRow(x=>({...x,[k]:v}));
- useEffect(()=>{let live=true;setTargets([]);if(active)window.nargisAdTargets(row.target_kind).then(t=>{if(live)setTargets(t)}).catch(()=>{});return()=>{live=false}},[row.target_kind,active]);
+ useEffect(()=>{const controller=new AbortController();setTargets([]);if(active)window.nargisAdTargets(row.target_kind,{signal:controller.signal}).then(t=>{if(!controller.signal.aborted)setTargets(t)}).catch(error=>{if(error?.code!=='NARGIS_ABORTED'&&error?.name!=='AbortError'&&!controller.signal.aborted)setTargets([])});return()=>controller.abort()},[row.target_kind,active]);
  useEffect(()=>{if(!file){setPreview(null);return}const u=URL.createObjectURL(file);setPreview(u);return()=>URL.revokeObjectURL(u)},[file]);
  const href=adHref(row);
  const chooseFile=e=>{const selected=e.target.files[0]||null;setMsg('');if(selected&&(!mimeTypes.includes(selected.type)||selected.size>1500000)){e.target.value='';setFile(null);setMsg('اختار صورة أو GIF أو MP4 بحجم لا يزيد عن 1.5 ميجابايت');return}setFile(selected)};
