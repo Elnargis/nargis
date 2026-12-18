@@ -791,7 +791,7 @@ function pushBootSyncV1(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',pushBootSyncV1,{once:true});
 else Promise.resolve().then(pushBootSyncV1);
 
-window.nargisMerchantDemand=async function(id){if(!validId(id))throw Error('invalid business');return api.rpc('merchant_demand_v2',{p_business:id});};
+window.nargisMerchantDemand=async function(id,{signal}={}){if(!validId(id))throw Error('invalid business');return api.rpc('merchant_demand_v2',{p_business:id},{signal});};
 window.nargisConvertAdRequest=async function(id,topics){if(!validId(id)||await smartAdAdminAllowed()!=='ready')throw Error('غير مصرح');const result=await api.rpc('convert_ad_request_v2',{p_request:id,p_topics:topics,p_keywords:[]});if(!validId(result))throw Error('تعذر التحويل');return result;};
 
 window.nargisTrialPolicy=async function(body){if(await smartAdAdminAllowed()!=='ready')throw Error('غير مصرح');const rows=await api.rest('ad_trial_policy_v2',{singleton:'eq.true'},{method:'PATCH',body,prefer:'return=representation'});if(!Array.isArray(rows)||rows.length!==1)throw Error('تعذر الحفظ');return true;};
