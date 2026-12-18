@@ -15,7 +15,7 @@ const groups={
 };
 const assignedGroups={
  resident:[
-  ['window.nargisHomeFeed=async function(forceRefresh=false){','// The React discovery cards request',['nargisHomeFeed'],[],[]],
+  ['window.nargisHomeFeed=async function(forceRefresh=false,{signal}={}){','// The React discovery cards request',['nargisHomeFeed'],[],[]],
   ["window.nargisOpenDirectory=(q='',cat='')=>videoOpenDirectory(q,cat);",'window.nargisRoleHomeFeed=async function(role){',['nargisOpenDirectory','nargisSaveFavorite'],[],[]],
   ['window.nargisCachedVisibleSectionIds=()=>{','window.nargisDirectorySelection=()=>',['nargisCachedVisibleSectionIds','nargisVisibleSectionIds'],[],[]],
   ['window.nargisDirectorySelection=()=>',"window.nargisOffersFeed=async function({q='',cat='',page=0}={}){",['nargisDirectorySelection','nargisDirectoryUpdate','nargisDirectoryFilters','nargisDirectorySpecialties','nargisCancelDirectoryPage','nargisDirectoryPage'],['directoryPageRequestEpoch'],[]],
