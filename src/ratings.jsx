@@ -24,7 +24,7 @@ export function RatingStars({rating,reserve=false,state='ready'}){
 const publicRatingCommentsCache=new Map();
 if(typeof window!=='undefined'){
  window.addEventListener('nargis-auth-changed',()=>publicRatingCommentsCache.clear());
- window.addEventListener('nargis-data-cache-invalidated',()=>publicRatingCommentsCache.clear());
+ window.addEventListener('nargis-data-cache-invalidated',event=>{const endpoint=String(event?.detail?.endpoint||'').split('?')[0];if(!endpoint||['/rest/v1/businesses','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1'].includes(endpoint))publicRatingCommentsCache.clear();});
 }
 function PublicRatingComments({businessId}){
  const sentinel=useRef(null),[nearBusinessId,setNearBusinessId]=useState(''),[rows,setRows]=useState([]),[state,setState]=useState('idle'),[retry,setRetry]=useState(0);
