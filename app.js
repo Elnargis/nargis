@@ -33,5 +33,15 @@ if(!window.nargisDevRuntime&&'serviceWorker' in navigator && location.protocol!=
   const button=document.createElement('button');button.type='button';button.textContent='تحديث الآن';button.onclick=()=>location.reload();
   banner.append(text,button);document.body.append(banner);
  });
- workers.register('sw.js',{updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});}).catch(()=>{});
+ workers.register('sw.js',{updateViaCache:'none'}).then(reg=>{
+  const observeInstall=worker=>{
+   if(!worker)return;
+   worker.addEventListener('statechange',()=>{
+    if(worker.state==='redundant')window.nargisRecordStartupDiagnostic?.('service-worker-install-failed');
+   });
+  };
+  observeInstall(reg.installing);
+  reg.addEventListener('updatefound',()=>observeInstall(reg.installing));
+  reg.update().catch(error=>window.nargisRecordStartupDiagnostic?.('service-worker-update-failed',{message:String(error?.message||error).slice(0,180)}));
+ }).catch(error=>window.nargisRecordStartupDiagnostic?.('service-worker-registration-failed',{message:String(error?.message||error).slice(0,180)}));
 }
