@@ -79,11 +79,11 @@ export function BusinessManage({active,ready,routeHash,shared}) {
   const [deleteNotice,setDeleteNotice]=useState('');
   useEffect(()=>{
     if(!active||!ready||!mode)return;
-    let cancelled=false;setState('loading');setNotice('');
-    const load=mode==='manage'?window.nargisBusinessManageFeed?.(businessId):window.nargisBusinessItemFormData?.(type,businessId,itemId);
-    if(!load||typeof load.then!=='function'){setState('error');return;}
-    Promise.resolve(load).then(result=>{if(cancelled)return;if(result.state!=='ready'){setState(result.state||'error');return;}if(mode==='manage'){setData(result);setState('ready');}else{setData({business:result.business,items:[],offers:[]});setItem(result.item);setState('ready');}}).catch(()=>{if(!cancelled)setState('error');});
-    return()=>{cancelled=true;};
+    let cancelled=false;const controller=new AbortController();setState('loading');setNotice('');
+    const load=mode==='manage'?window.nargisBusinessManageFeed?.(businessId,{signal:controller.signal}):window.nargisBusinessItemFormData?.(type,businessId,itemId,{signal:controller.signal});
+    if(!load||typeof load.then!=='function'){setState('error');return()=>controller.abort();}
+    Promise.resolve(load).then(result=>{if(cancelled||controller.signal.aborted)return;if(result.state!=='ready'){setState(result.state||'error');return;}if(mode==='manage'){setData(result);setState('ready');}else{setData({business:result.business,items:[],offers:[]});setItem(result.item);setState('ready');}}).catch(error=>{if(!cancelled&&!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setState('error');});
+    return()=>{cancelled=true;controller.abort();};
   },[active,ready,mode,type,businessId,itemId,attempt]);
   if(!active)return null;
   const money=value=>value==null||value===''?'السعر عند التواصل':`${new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(value))} ج.م`;
