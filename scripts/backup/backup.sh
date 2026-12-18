@@ -16,11 +16,17 @@ if [[ "$NARGIS_SOURCE_DB_URL" =~ ://[^/@:]+:[^/@]+@ ]]; then
   exit 1
 fi
 python3 - "$NARGIS_SOURCE_DB_URL" <<'PY'
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 import sys
 u = urlparse(sys.argv[1])
 host = (u.hostname or "").lower()
 user = unquote(u.username or "")
+database = unquote((u.path or "").lstrip("/"))
+query = {key.lower() for key in parse_qs(u.query)}
+if query.intersection(("host", "hostaddr", "service")):
+    raise SystemExit("REFUSED: source URI cannot override its pinned host or service.")
+if database.lower() != "postgres":
+    raise SystemExit("REFUSED: source URI must target the project's postgres database.")
 project_ref = "tvjghotcgsdzafnkeudn"
 if "bgvexegmjzzwjnovikqx" in host + " " + user:
     raise SystemExit("REFUSED: this is the old production project, not the approved staging source.")
@@ -29,6 +35,12 @@ pooler = host.endswith(".pooler.supabase.com") and project_ref in user
 if not (direct or pooler):
     raise SystemExit("REFUSED: use the direct DB host or Supabase pooler identity for staging project tvjghotcgsdzafnkeudn.")
 PY
+for name in PGHOST PGHOSTADDR PGSERVICE PGSERVICEFILE; do
+  if [[ -n "${!name:-}" ]]; then
+    echo "REFUSED: unset $name before running a staging backup." >&2
+    exit 1
+  fi
+done
 if [[ -z "${PGPASSWORD:-}" ]]; then
   read -rsp "Source database password (hidden): " PGPASSWORD
   echo
