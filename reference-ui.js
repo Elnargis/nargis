@@ -749,10 +749,10 @@ window.nargisBroadcastRead=async function({signal}={}){
    if(historyResult.status==='rejected')throw historyResult.reason;
    const categories=categoryResult.value,history=historyResult.value;
    if(history.length){
-    const ids=history.map(x=>x.id),cacheEpoch=nargisAdminReadCacheEpochV1;
+    const ids=history.map(x=>x.id),cacheEpoch=nargisAdminReadCacheEpochV1.get('broadcast-admin')||0;
     api.rpc('broadcast_stats_v2',{p_ids:ids},{timeoutMs:2400,diagnosticScope:'notification-center',signal}).then(stats=>{
      ensureActive();
-     if(cacheEpoch!==nargisAdminReadCacheEpochV1)return;
+     if(cacheEpoch!==(nargisAdminReadCacheEpochV1.get('broadcast-admin')||0))return;
      nargisAdminReadCachePatchV1('broadcast-admin',{stats:Array.isArray(stats)?stats:[]},current=>JSON.stringify((current.history||[]).map(x=>x.id))===JSON.stringify(ids));
     }).catch(()=>{});
    }
