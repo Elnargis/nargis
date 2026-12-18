@@ -22,7 +22,7 @@ export function RatingStars({rating,reserve=false,state='ready'}){
 }
 
 const publicRatingCommentsCache=new Map(),publicRatingCommentsBusinessEpoch=new Map();let publicRatingCommentsEpoch=0;
-function bumpPublicRatingCommentsBusinessEpoch(id){const next=(publicRatingCommentsBusinessEpoch.get(id)||0)+1;publicRatingCommentsBusinessEpoch.delete(id);publicRatingCommentsBusinessEpoch.set(id,next);while(publicRatingCommentsBusinessEpoch.size>40)publicRatingCommentsBusinessEpoch.delete(publicRatingCommentsBusinessEpoch.keys().next().value);}
+function bumpPublicRatingCommentsBusinessEpoch(id){const next=(publicRatingCommentsBusinessEpoch.get(id)||0)+1;publicRatingCommentsBusinessEpoch.set(id,next);}
 function invalidateAllPublicRatingComments(){publicRatingCommentsEpoch++;publicRatingCommentsCache.clear();if(typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-public-rating-comments-invalidated'));}
 if(typeof window!=='undefined'){
  window.addEventListener('nargis-auth-changed',invalidateAllPublicRatingComments);
