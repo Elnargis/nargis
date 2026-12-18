@@ -24,11 +24,11 @@ export function HomeAds({ready}){
   if(!ready)return;
   let live=true,controller=null;
   const load=()=>{
-   controller?.abort();controller=new AbortController();
-   window.nargisAdsRead(false,{signal:controller.signal}).then(result=>{
-    if(!live||controller.signal.aborted)return;
+   controller?.abort();const current=new AbortController();controller=current;
+   window.nargisAdsRead(false,{signal:current.signal}).then(result=>{
+    if(!live||current.signal.aborted)return;
     const rows=(result.rows||[]).filter(adHref).slice(0,3);
-    setAds(rows);setIndex(current=>rows.length?Math.min(current,rows.length-1):0);
+    setAds(rows);setIndex(value=>rows.length?Math.min(value,rows.length-1):0);
    }).catch(()=>{});
   };
   const invalidate=event=>{
