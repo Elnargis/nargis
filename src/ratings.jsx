@@ -23,9 +23,10 @@ export function RatingStars({rating,reserve=false,state='ready'}){
 
 const publicRatingCommentsCache=new Map(),publicRatingCommentsBusinessEpoch=new Map();let publicRatingCommentsEpoch=0;
 function bumpPublicRatingCommentsBusinessEpoch(id){const next=(publicRatingCommentsBusinessEpoch.get(id)||0)+1;publicRatingCommentsBusinessEpoch.delete(id);publicRatingCommentsBusinessEpoch.set(id,next);while(publicRatingCommentsBusinessEpoch.size>40)publicRatingCommentsBusinessEpoch.delete(publicRatingCommentsBusinessEpoch.keys().next().value);}
+function invalidateAllPublicRatingComments(){publicRatingCommentsEpoch++;publicRatingCommentsCache.clear();if(typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-public-rating-comments-invalidated'));}
 if(typeof window!=='undefined'){
- window.addEventListener('nargis-auth-changed',()=>{publicRatingCommentsEpoch++;publicRatingCommentsCache.clear();});
- window.addEventListener('nargis-data-cache-invalidated',event=>{const endpoint=String(event?.detail?.endpoint||'').split('?')[0];if(!endpoint||['/rest/v1/businesses','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1'].includes(endpoint)){publicRatingCommentsEpoch++;publicRatingCommentsCache.clear();}});
+ window.addEventListener('nargis-auth-changed',invalidateAllPublicRatingComments);
+ window.addEventListener('nargis-data-cache-invalidated',event=>{const endpoint=String(event?.detail?.endpoint||'').split('?')[0];if(!endpoint||['/rest/v1/businesses','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1'].includes(endpoint))invalidateAllPublicRatingComments();});
 }
 function PublicRatingComments({businessId}){
  const sentinel=useRef(null),[nearBusinessId,setNearBusinessId]=useState(''),[rows,setRows]=useState([]),[state,setState]=useState('idle'),[retry,setRetry]=useState(0);
@@ -41,7 +42,7 @@ function PublicRatingComments({businessId}){
  },[businessId]);
  useEffect(()=>{
   const invalidate=event=>{
-   if(event?.detail?.businessId!==businessId)return;
+   if(event?.detail?.businessId&&event.detail.businessId!==businessId)return;
    bumpPublicRatingCommentsBusinessEpoch(businessId);publicRatingCommentsCache.delete(businessId);
    if(nearBusinessId!==businessId)return;
    setRows([]);setState('loading');setRetry(value=>value+1);
