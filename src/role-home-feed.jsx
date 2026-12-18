@@ -82,7 +82,7 @@ function useRoleHomeFeed(role,active,ready) {
       if((role==='control'||role==='business')&&result?.state==='ready')roleHomeCache.set(key,{at:Date.now(),value:result});
       setFeed(result);
     }).catch(error=>{
-      if(cancelled||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')return;
+      if(cancelled||epoch!==roleHomeCacheEpoch[role]||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')return;
       if(!cancelled&&!cached){
         const code=String(error?.code||error?.message||'');
         const status=Number(error?.status||0);
