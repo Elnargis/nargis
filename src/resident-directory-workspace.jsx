@@ -21,7 +21,22 @@ export function createResidentDirectory(shared) {
     const previousQuery=useRef('');
     const [refresh,setRefresh]=useState(0);
     const [areaVersion,setAreaVersion]=useState(0);
-    useEffect(()=>{const changed=()=>{setPage(0);window.nargisDirectoryUpdate?.({page:0});setRefresh(x=>x+1);};const visible=()=>{if(document.visibilityState==='visible')setRefresh(x=>x+1);};window.addEventListener('nargis-demo-change',changed);window.addEventListener('focus',changed);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('nargis-demo-change',changed);window.removeEventListener('focus',changed);document.removeEventListener('visibilitychange',visible);};},[]);
+    const lastSuccessfulLoad=useRef(0);
+    const lastResumeRefresh=useRef(0);
+    useEffect(()=>{
+      const changed=()=>{setPage(0);window.nargisDirectoryUpdate?.({page:0});setRefresh(x=>x+1);};
+      const refreshOnResume=()=>{
+        const now=Date.now(),cooldown=lastSuccessfulLoad.current?60000:15000;
+        if(now-lastSuccessfulLoad.current<cooldown||now-lastResumeRefresh.current<1000)return;
+        lastResumeRefresh.current=now;
+        setRefresh(x=>x+1);
+      };
+      const visible=()=>{if(document.visibilityState==='visible')refreshOnResume();};
+      window.addEventListener('nargis-demo-change',changed);
+      window.addEventListener('focus',refreshOnResume);
+      document.addEventListener('visibilitychange',visible);
+      return()=>{window.removeEventListener('nargis-demo-change',changed);window.removeEventListener('focus',refreshOnResume);document.removeEventListener('visibilitychange',visible);};
+    },[]);
     useEffect(()=>{
       const region=document.getElementById('region');if(!region)return;
       const changed=()=>{setPage(0);window.nargisDirectoryUpdate?.({page:0});setAreaVersion(x=>x+1);};region.addEventListener('change',changed);
@@ -44,7 +59,7 @@ export function createResidentDirectory(shared) {
         ?{...old,refreshing:true,refreshError:false}
         :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});
       const timer=window.setTimeout(()=>window.nargisDirectoryPage({q,cat,sort,page,area:document.getElementById('region')?.value||'all'})
-        .then(data=>{if(!cancelled&&data)setResult({state:'ready',...data,queryKey:q,refreshing:false,refreshError:false});})
+        .then(data=>{if(!cancelled&&data){lastSuccessfulLoad.current=Date.now();setResult({state:'ready',...data,queryKey:q,refreshing:false,refreshError:false});}})
         .catch(()=>{if(!cancelled)setResult(old=>old.state==='ready'&&old.queryKey===q
           ?{...old,refreshing:false,refreshError:true}
           :{state:'error',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});}),delay);
