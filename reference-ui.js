@@ -298,14 +298,22 @@ window.nargisVisibleSectionIds=async function(forceRefresh=false,{signal}={}){
 };
 window.nargisDirectorySelection=()=>({q:videoState.q||'',cat:videoState.cat||'',sort:videoState.sort||'auto',page:videoState.page||0});
 window.nargisDirectoryUpdate=({q=videoState.q,cat=videoState.cat,sort=videoState.sort,page=videoState.page}={})=>{videoState.q=String(q||'').trim().slice(0,80);videoState.cat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'';videoState.sort=sort==='latest'?'latest':'auto';videoState.page=Number.isInteger(page)&&page>=0?Math.min(page,100):0;};
-window.nargisDirectoryFilters=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return videoCats.filter(row=>row[0]&&(!row[2]||active.has(row[2]))).map(([id,label])=>[id,label]);};
-window.nargisDirectorySpecialties=async()=>{const rows=await api.rest('business_subcategories',{select:'id,name,category_id',enabled:'eq.true',order:'category_id.asc,name.asc,id.asc',limit:'1000'});return rows.filter(r=>validId(r.id)&&businessCategories.has(r.category_id)).map(r=>({id:'specialty:'+r.id,name:r.name,group:catName(r.category_id)}));};
+window.nargisDirectoryFilters=async function({signal}={}){
+ const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'},{signal});
+ if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
+ const active=new Set(rows.map(x=>x.id));return videoCats.filter(row=>row[0]&&(!row[2]||active.has(row[2]))).map(([id,label])=>[id,label]);
+};
+window.nargisDirectorySpecialties=async function({signal}={}){
+ const rows=await api.rest('business_subcategories',{select:'id,name,category_id',enabled:'eq.true',order:'category_id.asc,name.asc,id.asc',limit:'1000'},{signal});
+ if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
+ return rows.filter(r=>validId(r.id)&&businessCategories.has(r.category_id)).map(r=>({id:'specialty:'+r.id,name:r.name,group:catName(r.category_id)}));
+};
 const directoryPageCache=new Map(),directoryPageCacheTtlMs=30000,directoryPageCacheMax=20;
 let directoryPageRequestEpoch=0;
 const directoryPageCacheKey=state=>JSON.stringify([state.q,state.cat,state.sort,state.page,state.area,state.demo]);
 const rememberDirectoryPage=(key,value,epoch)=>{if(epoch!==directoryPageRequestEpoch)return;directoryPageCache.delete(key);directoryPageCache.set(key,{at:Date.now(),value});while(directoryPageCache.size>directoryPageCacheMax)directoryPageCache.delete(directoryPageCache.keys().next().value);};
 const directoryCacheEndpoints=['/rest/v1/businesses','/rest/v1/business_directory_sections','/rest/v1/business_subcategories','/rest/v1/app_sections','/rest/v1/catalog_items','/rest/v1/offers','/rest/v1/community_posts','/rest/v1/rpc/save_business_directory_sections','/rest/v1/rpc/admin_set_app_section_visibility','/rest/v1/rpc/change_post_lifecycle','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1'];
-const invalidateDirectoryPageCache=event=>{if(!nargisCacheEventMatches(event,directoryCacheEndpoints))return;directoryPageRequestEpoch++;directoryPageCache.clear();if(typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-directory-cache-invalidated'));};
+const invalidateDirectoryPageCache=event=>{if(!nargisCacheEventMatches(event,directoryCacheEndpoints))return;directoryPageRequestEpoch++;directoryPageCache.clear();if(typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new CustomEvent('nargis-directory-cache-invalidated',{detail:{endpoint:String(event?.detail?.endpoint||'').split('?')[0]}}));};
 window.nargisCancelDirectoryPage=()=>{directoryPageRequestEpoch++;};
 window.nargisDirectoryCachedPage=({q='',cat='',sort='auto',page=0,area='all'}={})=>{
  const safeCat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'',safePage=Number.isInteger(page)&&page>=0?Math.min(page,100):0,scope=area==='n1'||area==='n2'?area:'all';
