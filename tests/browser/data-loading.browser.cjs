@@ -154,7 +154,13 @@ async function residentRecovery(browser) {
     // Force the same authenticated notification lookup used by the UI. It must fail
     // refreshing the expired session while public catalog reads continue independently.
     const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false)).catch(() => false);
-    await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    try {
+      await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    } catch (error) {
+      const bodyText = await page.locator('body').innerText().catch(() => '');
+      process.stderr.write('GUEST RESIDENT CARD DEBUG ' + JSON.stringify({ ...observed, bodyText: bodyText.slice(0, 1200) }) + '\\n');
+      throw error;
+    }
     const residentContentMs = await page.evaluate(() => Number(performance.now().toFixed(1)));
     assert.ok(residentContentMs < 3000, 'resident primary business cards must render within 3 seconds on simulated 4G: ' + residentContentMs);
     await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { state: 'attached', timeout: 10000 });
@@ -261,10 +267,12 @@ async function residentColdHomeBudget(browser) {
   });
   const page = await context.newPage();
   const requests = [];
+  const businessRequests = [];
   const forbiddenHosts = [];
   let authUserCalls = 0;
   await page.route('**/*', async route => {
-    const url = new URL(route.request().url());
+    const request = route.request();
+    const url = new URL(request.url());
     if (url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) return route.abort();
     if (!url.hostname.endsWith('.supabase.co')) return route.continue();
     if (url.hostname !== stagingHost) { forbiddenHosts.push(url.hostname); return route.abort(); }
@@ -283,6 +291,7 @@ async function residentColdHomeBudget(browser) {
     if (path === '/rest/v1/app_sections') return reply(route, 200, [
       { id: 'shops' }, { id: 'services' }, { id: 'education' }, { id: 'games' }, { id: 'requests' }, { id: 'offers' }
     ]);
+    if (path === '/rest/v1/businesses') businessRequests.push({ url: url.pathname + url.search, method: request.method(), authorization: request.headers().authorization || null });
     if (path === '/rest/v1/businesses' && url.searchParams.get('limit') === '6') return reply(route, 200, [{
       id: '00000000-0000-4000-8000-000000000001',
       name: 'متجر قياس الطلبات',
@@ -329,7 +338,7 @@ async function residentColdHomeBudget(browser) {
     const photoBatchRequests = requests.filter(path => path === '/rest/v1/entity_photos').length - photoCallsBefore;
     assert.equal(photoBatchRequests, 1, 'three photo IDs in one micro-batch must issue one request and cached repeats must issue none');
     assert.deepEqual(forbiddenHosts, []);
-    process.stdout.write('COLD HOME BUDGET ' + JSON.stringify({ requests: coldHomeRequests, homeDataRequestCount: coldHomeRequests.length, authUserCalls, totalRequests: coldHomeRequests.length + authUserCalls, photoBatchRequests }) + '\n');
+    process.stdout.write('COLD HOME BUDGET ' + JSON.stringify({ requests: coldHomeRequests, businessRequests, homeDataRequestCount: coldHomeRequests.length, authUserCalls, totalRequests: coldHomeRequests.length + authUserCalls, photoBatchRequests }) + '\n');
   } finally {
     await context.close();
   }
@@ -338,7 +347,9 @@ async function residentColdHomeBudget(browser) {
 async function residentGuestAds(browser) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
-  const observed = { deliveryRequests: [], catalogueRequests: [], forbiddenHosts: [] };
+  const observed = { deliveryRequests: [], catalogueRequests: [], businessRequests: [], pageErrors: [], consoleErrors: [], forbiddenHosts: [] };
+  page.on('pageerror', error => observed.pageErrors.push(String(error)));
+  page.on('console', message => { if (message.type() === 'error') observed.consoleErrors.push(message.text()); });
   const campaignId = '11111111-1111-4111-8111-111111111111';
   const creative = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII=';
   await page.route('**/*', async route => {
@@ -381,7 +392,13 @@ async function residentGuestAds(browser) {
   });
   try {
     await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    try {
+      await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    } catch (error) {
+      const bodyText = await page.locator('body').innerText().catch(() => '');
+      process.stderr.write('GUEST ADS HOME DEBUG ' + JSON.stringify({ ...observed, bodyText: bodyText.slice(0, 1400) }) + '\\n');
+      throw error;
+    }
     await page.waitForSelector('.smart-ad-placement', { timeout: 15000 });
     await page.waitForFunction(() => document.querySelector('.smart-ad-placement img'), null, { timeout: 10000 });
     assert.equal(await page.locator('.smart-ad-placement').count() > 0, true, 'guest resident home must render a smart ad');
