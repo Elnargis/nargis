@@ -119,9 +119,12 @@ if(menuButton)menuButton.onclick=e=>videoMenuOpen(e.currentTarget);
 // Initial navigation is owned by the final UI layer.
 
 // React resident home consumes the same live public feed and directory navigation as the legacy app.
-window.nargisHomeFeed=async function(forceRefresh=false){
+window.nargisHomeFeed=async function(forceRefresh=false,{signal}={}){
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
  const demo=demoOn();
- const rows=demo?demoRegion(demoData).slice(0,6):await api.rest('businesses',{...queryParams('businesses',{area:region.value}),select:'id,name,area_id,category_id,public_phone',limit:'6'},{public:true,forceRefresh});
+ const rows=demo?demoRegion(demoData).slice(0,6):await api.rest('businesses',{...queryParams('businesses',{area:region.value}),select:'id,name,area_id,category_id,public_phone',limit:'6'},{public:true,forceRefresh,signal});
+ ensureActive();
  return {demo,rows:rows.map(row=>({id:String(row.id),name:String(row.name||''),area:areaName(row.area_id),category:catName(row.category_id),publicPhone:demo?'':String(row.public_phone||''),demo}))};
 };
 // The React discovery cards request one approved public cover only when visible.
@@ -265,7 +268,13 @@ window.nargisSetSectionVisibility=async function(id,enabled,revision){
  if(!Array.isArray(rows)||!rows.length)throw Error('تعذر حفظ حالة القسم.');return rows[0];
 };
 window.nargisCachedVisibleSectionIds=()=>{const rows=api.cached('/rest/v1/app_sections?select=id&is_enabled=eq.true&limit=100');return Array.isArray(rows)?rows.map(x=>x.id):null;};
-window.nargisVisibleSectionIds=async function(forceRefresh=false){const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'},{public:true,forceRefresh});return rows.map(x=>x.id);};
+window.nargisVisibleSectionIds=async function(forceRefresh=false,{signal}={}){
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
+ const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'},{public:true,forceRefresh,signal});
+ ensureActive();
+ return rows.map(x=>x.id);
+};
 window.nargisDirectorySelection=()=>({q:videoState.q||'',cat:videoState.cat||'',sort:videoState.sort||'auto',page:videoState.page||0});
 window.nargisDirectoryUpdate=({q=videoState.q,cat=videoState.cat,sort=videoState.sort,page=videoState.page}={})=>{videoState.q=String(q||'').trim().slice(0,80);videoState.cat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'';videoState.sort=sort==='latest'?'latest':'auto';videoState.page=Number.isInteger(page)&&page>=0?Math.min(page,100):0;};
 window.nargisDirectoryFilters=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return videoCats.filter(row=>row[0]&&(!row[2]||active.has(row[2]))).map(([id,label])=>[id,label]);};
