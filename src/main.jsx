@@ -308,7 +308,7 @@ function AppShell({entryRole}={}) {
     const load = async () => {
       const rolePreload=document.querySelector('link[data-legacy-role]');
       const extra=rolePreload?.getAttribute('href');
-      if(rolePreload&&(!extra||rolePreload.dataset.legacyRole!==role||!['business','control'].includes(role)))throw Error('Invalid role runtime preload');
+      if(rolePreload&&(!extra||rolePreload.dataset.legacyRole!==role||!['resident','business','control'].includes(role)))throw Error('Invalid role runtime preload');
       // Classic role declarations precede shared routing; they have no top-level side effects.
       for (const src of [...(extra?[extra]:[]),...legacyScripts]) {
         await new Promise((resolve, reject) => {
