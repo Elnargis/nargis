@@ -21,6 +21,7 @@ function readCatalogue(ids,identity,signal){
  if(signal?.aborted)return Promise.reject(smartAdAbortError());
  const key=identity+'|'+ids.join(',');
  let entry=catalogue.get(key);
+ if(entry&&entry.controller.signal.aborted&&!entry.settled){if(catalogue.get(key)===entry)catalogue.delete(key);entry=null;}
  if(entry&&entry.settled&&Date.now()-entry.time>=60000){if(catalogue.get(key)===entry)catalogue.delete(key);entry=null;}
  if(!entry){
   const controller=new AbortController();
