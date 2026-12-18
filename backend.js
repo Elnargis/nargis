@@ -341,9 +341,9 @@ if(typeof window!=='undefined'){
   const rows=await api.rpc('business_rating_quality_metrics',{p_business_id:businessId});
   return {state:'ready',rows:Array.isArray(rows)?rows:[]};
  };
- window.nargisPublicRatingComments=async (businessId,{signal}={})=>{
+ window.nargisPublicRatingComments=async businessId=>{
   if(!validRatingId(businessId))throw Error('نشاط غير صالح');
-  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20},{timeoutMs:4500,...(signal?{signal}:{})});
+  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20},{timeoutMs:4500});
   return Array.isArray(rows)?rows:[];
  };
 }
