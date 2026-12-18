@@ -20,7 +20,15 @@ export function HomeAds({ready}){const [ads,setAds]=useState([]),[index,setIndex
 export function ListingDetail({ready,hash}){
  const [,kind,id]=hash.slice(1).split('/');
  const [row,setRow]=useState(undefined),[error,setError]=useState(false),[retry,setRetry]=useState(0);
- useEffect(()=>{if(!ready)return;let live=true;setRow(undefined);setError(false);Promise.resolve().then(()=>window.nargisListingData(kind,id)).then(r=>{if(live)setRow(r)}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[ready,kind,id,retry]);
+ useEffect(()=>{
+  if(!ready)return;
+  const controller=new AbortController();
+  setRow(undefined);setError(false);
+  Promise.resolve().then(()=>window.nargisListingData(kind,id,{signal:controller.signal}))
+   .then(r=>{if(!controller.signal.aborted)setRow(r)})
+   .catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setError(true)});
+  return()=>controller.abort();
+ },[ready,kind,id,retry]);
  const detailAds=useSmartPlacements(ready&&!!row,['A08'],{page:'detail',query:row?.title||row?.name||'',businessId:row?.business_id});
  const fallback=kind==='offer'?'#offers-ui':'#directory-ui';
  const money=value=>new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(value))+' ج.م';
