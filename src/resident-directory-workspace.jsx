@@ -41,7 +41,12 @@ export function createResidentDirectory(shared) {
     },[]);
     useEffect(()=>{
       if(!active)return;
-      const invalidate=()=>setRefresh(x=>x+1);
+      const invalidate=event=>{
+        setRefresh(value=>value+1);
+        const endpoint=String(event?.detail?.endpoint||'').split('?')[0];
+        if(!endpoint||endpoint==='/rest/v1/app_sections'||endpoint==='/rest/v1/rpc/admin_set_app_section_visibility')setFiltersRetry(value=>value+1);
+        if(!endpoint||endpoint==='/rest/v1/business_subcategories')setTaxonomyRetry(value=>value+1);
+      };
       window.addEventListener('nargis-directory-cache-invalidated',invalidate);
       return()=>window.removeEventListener('nargis-directory-cache-invalidated',invalidate);
     },[active]);
@@ -57,12 +62,12 @@ export function createResidentDirectory(shared) {
     },[active,ready]);
     useEffect(()=>{
       if(!active||!ready)return;
-      let cancelled=false;
+      const controller=new AbortController();
       setFiltersState('loading');
-      Promise.resolve().then(()=>window.nargisDirectoryFilters?.()||[]).then(rows=>{if(!cancelled){setFilters(Array.isArray(rows)?rows:[]);setFiltersState('ready');}}).catch(()=>{if(!cancelled){setFilters([]);setFiltersState('error');}});
-      return()=>{cancelled=true;};
+      Promise.resolve().then(()=>window.nargisDirectoryFilters?.({signal:controller.signal})||[]).then(rows=>{if(!controller.signal.aborted){setFilters(Array.isArray(rows)?rows:[]);setFiltersState('ready');}}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED'){setFilters([]);setFiltersState('error');}});
+      return()=>controller.abort();
     },[active,ready,filtersRetry]);
-    useEffect(()=>{if(!active||!ready)return;let cancelled=false;setTaxonomyState('loading');Promise.resolve().then(()=>window.nargisDirectorySpecialties()).then(rows=>{if(!cancelled){setSpecialties(rows);setTaxonomyState('ready');}}).catch(()=>{if(!cancelled)setTaxonomyState('error');});return()=>{cancelled=true;};},[active,ready,taxonomyRetry]);
+    useEffect(()=>{if(!active||!ready)return;const controller=new AbortController();setTaxonomyState('loading');Promise.resolve().then(()=>window.nargisDirectorySpecialties({signal:controller.signal})).then(rows=>{if(!controller.signal.aborted){setSpecialties(rows);setTaxonomyState('ready');}}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setTaxonomyState('error');});return()=>controller.abort();},[active,ready,taxonomyRetry]);
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisDirectoryPage!=='function')return;
       let cancelled=false;
