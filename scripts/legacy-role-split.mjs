@@ -26,6 +26,9 @@ const assignedGroups={
   ['window.nargisListingData=async function(kind,id){','window.nargisAdsRead=async function(admin=false){',['nargisListingData'],[],[]]
  ],
  control:[
+  ['window.nargisGrowthQuote=async function(id,body){','window.nargisGrowthAccept=async function(id,price){',['nargisGrowthQuote'],[],[]],
+  ['window.nargisGrowthPackage=async function(id,body){','window.nargisGrowthCreative=async function(id){',['nargisGrowthPackage'],[],[]],
+  ['window.nargisGrowthCreative=async function(id){','window.nargisBroadcastRead=async function(){',['nargisGrowthCreative'],[],[]],
   ['window.nargisAdminSectionsFeed=async function(){','window.nargisCachedVisibleSectionIds=',['nargisAdminSectionsFeed','nargisSetSectionVisibility'],[],[]],
   ['window.nargisBroadcastRead=async function(){','window.nargisSmartInbox=async function(user,unread=false){',['nargisBroadcastRead','nargisNoticeTargets','nargisBroadcast'],[],[]],
   ['window.nargisAdminTasksV51=async function(user){','// Smart Ads V1:',['nargisAdminTasksV51'],[],[]],
@@ -36,6 +39,8 @@ const assignedGroups={
   ['window.nargisNoticePermissionSet=async function(id,enabled){','window.nargisNoticeImageUrl=path=>api.noticeImageUrl(path);',['nargisNoticePermissionSet','nargisNoticeUpload'],[],[]]
  ],
  business:[
+  ['window.nargisGrowthRequest=async function(body){','window.nargisGrowthQuote=async function(id,body){',['nargisGrowthRequest'],[],[]],
+  ['window.nargisGrowthAccept=async function(id,price){','window.nargisGrowthPackage=async function(id,body){',['nargisGrowthAccept'],[],[]],
   ['const businessSocialHosts={','// Smart navigation and bounded advertising;',['nargisBusinessFormData','nargisSaveBusiness','nargisSoftDeleteBusiness','nargisRestoreBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'],['businessSocialHosts'],['normalizeBusinessSocialLinks']],
   ['window.nargisMerchantDemand=async function(id){','window.nargisConvertAdRequest=async function(id,topics){',['nargisMerchantDemand'],[],[]],
   ['window.nargisMerchantSearchInterest=async function(id){','window.nargisNoticePermissionSet=async function(id,enabled){',['nargisMerchantSearchInterest'],[],[]]
