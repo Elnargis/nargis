@@ -83,12 +83,12 @@ test('session user is reused only after verification or a trusted auth response'
 
 test('resident photo loader batches approved IDs and keeps an identity-cleared 30 item LRU',()=>{
  const ui=fs.readFileSync('reference-ui.js','utf8');
- assert.match(ui,/business_id:'in\.\('\+ids\.join\(','\)\+'/);
+ assert.match(ui,/business_id:'in\.\('\+activeIds\.join\(','\)\+'/);
  assert.match(ui,/status:'eq\.approved'/);
  assert.match(ui,/setTimeout\(flushApprovedBusinessPhotos,30\)/);
  assert.match(ui,/approvedBusinessPhotoCache\.size>30/);
  assert.match(ui,/approvedBusinessPhotoInFlight\.clear\(\)/);
- assert.match(ui,/approvedBusinessPhotoInFlight\.get\(id\)===resolvers/);
+ assert.match(ui,/approvedBusinessPhotoInFlight\.get\(id\)===entry/);\n assert.match(ui,/entry\.consumers\.size/);\n assert.match(ui,/batch\.controller\.abort\(\)/);
  assert.match(ui,/addEventListener\('nargis-auth-changed'/);
  const photo=ui.slice(ui.indexOf('window.nargisApprovedBusinessPhoto=async'),ui.indexOf('// V5 listing photographs'));
  assert.doesNotMatch(photo,/business_id:'eq\.'\+id,status:'eq\.approved',limit:'1'/);
@@ -101,7 +101,7 @@ test('resident home starts from cached section IDs, preserves skeletons and thro
  assert.match(home,/now-lastSuccessfulLoad\.current>=60000/);
  assert.equal((home.match(/onClick=\{retryHome\}/g)||[]).length,2);
  assert.match(home,/الاتصال بطيء، ما زلنا نحمّل/);
- assert.match(home,/<HomeAds ready=\{false\}/);assert.doesNotMatch(home,/<HomeAds ready=\{ready\}/);
+ assert.doesNotMatch(home,/HomeAds/);\n assert.match(home,/homeAds\.ads\.A01&&<SmartPlacement placement="A01"/);
  const ref=fs.readFileSync('reference-ui.js','utf8');
  assert.match(ref,/nargisCachedVisibleSectionIds=\(\)=>/);
  assert.match(ref,/nargisVisibleSectionIds=async function/);
@@ -121,7 +121,7 @@ test('home ads fetch one bounded full candidate set and keep ranking client-side
  const deliveryRead=fn.indexOf("api.rest('rpc/ad_delivery_load_v2'");
  assert.ok(catalogueRead>=0&&catalogueRead<overflowGuard&&overflowGuard<deliveryRead,'overflow guard must follow catalogue read and precede delivery-load read');
  const smart=fs.readFileSync('src/smart-ads-ui.jsx','utf8');
- assert.match(smart,/Date\.now\(\)-cached\.time<60000/);
+ assert.match(smart,/entry\.settled&&Date\.now\(\)-entry\.time>=60000/);
  assert.match(smart,/identity\+'\|'\+ids\.join\(','\)/);
  assert.doesNotMatch(smart,/const visibility=.*refresh\(\)/);
 });
@@ -173,7 +173,7 @@ test('successful writes invalidate UI-gating RPC memo without retrying or cachin
  assert.match(source,/if\(method!=='GET'&&!idempotent&&nargisShouldInvalidateRequestCaches\(path\)\)\{nargisClearRequestMaps\(requestCache,requestInflight,rpcInflight,rpcMemo\);requestCacheEpoch\+\+;rpcMemoEpoch\+\+;nargisDispatchDataCacheInvalidatedV1\(path\);\}/);
  assert.match(source,/memoEpoch===rpcMemoEpoch/);
  assert.match(source,/memoTtl=nargisRpcMemoTtl\(name\)/);
- assert.match(source,/if\(!nargisIsReadOnlyRpc\(name\)\)return execute\(\)/);
+ assert.match(source,/if\(!nargisIsReadOnlyRpc\(name\)\|\|abortableRead\)return execute\(\)/);
  assert.equal(helpers.nargisShouldRetryRequest({method:'POST',path:'/rest/v1/rpc/submit_business_rating',idempotent:false,status:503}),false);
 });
 
