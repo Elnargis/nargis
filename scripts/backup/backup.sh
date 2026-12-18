@@ -7,6 +7,7 @@ umask 077
 # Prompt once; PGPASSWORD is held only in this process environment, never written to disk.
 
 command -v pg_dump >/dev/null || { echo "pg_dump is required" >&2; exit 1; }
+command -v pg_restore >/dev/null || { echo "pg_restore is required" >&2; exit 1; }
 command -v psql >/dev/null || { echo "psql is required" >&2; exit 1; }
 command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
 : "${NARGIS_SOURCE_DB_URL:?Set NARGIS_SOURCE_DB_URL to the source database URI (omit password)}"
