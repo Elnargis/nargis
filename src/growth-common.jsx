@@ -8,7 +8,7 @@ export const day=x=>new Date(x).toLocaleString('ar-EG');
 export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=0){
  const readCache=()=>cacheKey&&typeof window!=='undefined'?window.nargisAdminReadCacheGet?.(cacheKey)||null:null;
  const [data,set]=useState(()=>readCache()||{state:'loading'}),[cacheRevision,setCacheRevision]=useState(0);
- useEffect(()=>{if(!cacheKey)return;const invalidate=()=>setCacheRevision(x=>x+1);window.addEventListener('nargis-data-cache-invalidated',invalidate);window.addEventListener('nargis-auth-changed',invalidate);return()=>{window.removeEventListener('nargis-data-cache-invalidated',invalidate);window.removeEventListener('nargis-auth-changed',invalidate)}},[cacheKey]);
+ useEffect(()=>{if(!cacheKey)return;const invalidate=e=>{if(e.detail?.key===cacheKey)setCacheRevision(x=>x+1)};window.addEventListener('nargis-admin-cache-invalidated',invalidate);return()=>window.removeEventListener('nargis-admin-cache-invalidated',invalidate)},[cacheKey]);
  useEffect(()=>{
   if(!ready)return;
   let live=true,timer;const controller=new AbortController();
