@@ -121,9 +121,11 @@ function legacyShell() {
       const lazyFiles=buildFiles.filter(x=>x.endsWith('.js')&&!entryChunks.has('build/'+x));
       const initialFiles=buildFiles.filter(x=>!lazyFiles.includes(x));
       const entryPages=[['resident','index.html'],['business','business.html'],['control','control.html']];
+      const roleInitialFiles={};
       for(const [role,page] of entryPages){
         const html=readFileSync(path.join(out,page),'utf8');
         const initialNames=[...html.matchAll(/(?:src|href)="\.\/build\/([^"]+\.(?:js|css))"/g)].map(match=>match[1]);
+        roleInitialFiles[role]=[...new Set(initialNames)].map(name=>'./build/'+name);
         const initial=[...new Set(initialNames)].map(name=>({name,bytes:statSync(path.join(buildDir,name)).size}));
         const js=initial.filter(x=>x.name.endsWith('.js')),css=initial.filter(x=>x.name.endsWith('.css'));
         const sum=items=>items.reduce((total,item)=>total+item.bytes,0);
@@ -141,9 +143,8 @@ function legacyShell() {
       const version = digest.digest('hex').slice(0, 10);
       let sw = readFileSync(path.join(out, 'sw.js'), 'utf8');
       sw = sw.replace(/const CACHE='[^']+';/, `const CACHE='nargis-shell-react-v2-${version}';`);
-      const shellMarker = "const SHELL=[\n './',ROLE_HTML,";
-      if(!sw.includes(shellMarker))throw Error('Role-aware shell marker missing');
-      sw = sw.replace(shellMarker, `const SHELL=[\n './',ROLE_HTML,${initialFiles.map(x => `'./build/${x}'`).join(',')},`);
+      if(!sw.includes('const ROLE_INITIAL={};'))throw Error('Missing role initial asset marker');
+      sw=sw.replace('const ROLE_INITIAL={};','const ROLE_INITIAL='+JSON.stringify(roleInitialFiles)+';');
       if(!sw.includes("'./legacy-runtime.js'"))throw Error('Runtime cache marker missing');
       sw=sw.replace("'./legacy-runtime.js'","'"+runtimeURL+"'");
       if(!sw.includes('const LAZY_CHUNKS=[];'))throw Error('Missing lazy cache marker');
