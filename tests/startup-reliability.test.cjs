@@ -10,9 +10,11 @@ const main=fs.readFileSync('src/main.jsx','utf8');
 
 test('service worker precaches only the active Pages role entry and manifest',()=>{
  assert.match(sw,/const CACHE='nargis-shell-react-vite-v3'/);
+ assert.match(sw,/const ROLE_HTML=runtimeRole==='business'\?'\.\/business\.html':runtimeRole==='control'\?'\.\/control\.html':'\.\/index\.html'/);
  assert.match(sw,/const ROLE_MANIFEST=runtimeRole==='business'\?'\.\/business\.webmanifest':runtimeRole==='control'\?'\.\/control\.webmanifest':'\.\/manifest\.webmanifest'/);
  const shell=sw.match(/const SHELL=\[([\s\S]*?)\];/);
  assert.ok(shell,'role-aware shell list must exist');
+ assert.match(shell[1],/ROLE_HTML/);
  assert.doesNotMatch(shell[1],/\.\/(?:business|control)\.html/);
  assert.doesNotMatch(shell[1],/\.\/(?:business|control|manifest)\.webmanifest/);
  assert.match(shell[1],/ROLE_MANIFEST/);
