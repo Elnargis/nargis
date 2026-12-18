@@ -428,8 +428,8 @@ window.nargisBusinessFormData=async function(id='',{signal}={}){
  if(!id&&!businessTypes.some(row=>row[0]===business.category_id)){business.category_id=businessTypes[0]?.[0]||'';business.directory_section_ids=business.category_id?[business.category_id]:[];}
  if(id&&business.category_id&&!businessTypes.some(row=>row[0]===business.category_id))businessTypes.push([business.category_id,catName(business.category_id)]);
  if(activeIds.has(business.category_id)&&!business.directory_section_ids.includes(business.category_id))business.directory_section_ids.push(business.category_id);
- const specialties=await api.rest('business_subcategories',{select:'id,name,category_id,enabled',order:'name.asc,id.asc',limit:'1000'},{signal});if(signal?.aborted)throw Object.assign(new Error('Request cancelled'),{name:'AbortError',code:'NARGIS_ABORTED'});
- return {state:'ready',categories:businessTypes,directorySections,modes,specialties:specialties.filter(row=>row.enabled||row.id===business.subcategory_id),business};
+ const [specialties,directorySectionMappings]=await Promise.all([api.rest('business_subcategories',{select:'id,name,category_id,enabled',order:'name.asc,id.asc',limit:'1000'},{signal}),api.rest('business_subcategory_directory_sections',{select:'subcategory_id,section_id',limit:'1000'},{signal})]);if(signal?.aborted)throw Object.assign(new Error('Request cancelled'),{name:'AbortError',code:'NARGIS_ABORTED'});
+ return {state:'ready',categories:businessTypes,directorySections,directorySectionMappings,modes,specialties:specialties.filter(row=>row.enabled||row.id===business.subcategory_id),business};
 };
 window.nargisSaveBusiness=async function(id,form){
  const user=await api.user();if(!user)throw Error('سجّل الدخول قبل إرسال النشاط.');const profile=await api.rest('profiles',{select:'display_name,contact_phone,area_id,building_number',id:'eq.'+user.id,limit:'1'});if(!profileComplete02(profile[0],'business'))throw Error('كمّل بيانات حسابك أولًا.');
@@ -446,9 +446,12 @@ window.nargisSaveBusiness=async function(id,form){
  if(!enabledCategories.length||!activeIds.has(payload.category_id))throw Error('التصنيف الأساسي غير متاح حاليًا. اختار تصنيفًا ظاهرًا في الدليل.');
  const matches=await api.rest('business_subcategories',{select:'id',id:'eq.'+payload.subcategory_id,category_id:'eq.'+payload.category_id,enabled:'eq.true',limit:'1'});
  if(!matches.length)throw Error('التخصص غير متاح لهذا التصنيف. اختر تخصصًا آخر.');
+ const [allowedMappings]=await Promise.all([api.rest('business_subcategory_directory_sections',{select:'section_id',subcategory_id:'eq.'+payload.subcategory_id,limit:'100'})]);
+ const allowedExtraIds=new Set(allowedMappings.map(row=>row.section_id));
  const selected=[...new Set([...(Array.isArray(form.directory_section_ids)?form.directory_section_ids:[]),payload.category_id])];
  if(selected.length>3)throw Error('اختار التصنيف الأساسي ودليلين إضافيين بحد أقصى.');
  if(selected.some(sectionId=>!activeIds.has(sectionId)))throw Error('أحد الأدلة المختارة لم يعد متاحًا. حدّث الاختيارات وحاول مرة أخرى.');
+ if(selected.some(sectionId=>sectionId!==payload.category_id&&!allowedExtraIds.has(sectionId)))throw Error('أحد الأدلة الإضافية غير مناسب للتخصص المختار. راجع اختيارات الأدلة.');
  const rows=await api.rest('businesses',editing?{id:'eq.'+id,owner_id:'eq.'+user.id}:{},{method:editing?'PATCH':'POST',body:editing?{...payload,status:'pending'}:payload,prefer:'return=representation'});if(!rows?.length)throw Error('تعذر إرسال النشاط. تأكد من صلاحية الحساب والبيانات.');
  const savedBusiness=rows[0];
  // Clear the create draft as soon as the business row is confirmed saved; a later directory error must not invite duplicate creation.
