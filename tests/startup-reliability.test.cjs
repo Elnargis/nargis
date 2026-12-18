@@ -44,10 +44,10 @@ test('startup failure is bounded, visible, recoverable and recorded locally',()=
 });
 
 test('startup diagnostic text redacts contact details, identifiers and credentials before local storage',()=>{
- const line=startup.split('\\n').find(value=>value.includes('const safeDiagnosticText='));
+ const line=startup.split('\n').find(value=>value.includes('const safeDiagnosticText='));
  assert.ok(line,'local diagnostic sanitizer must exist');
  const context={};
- vm.runInNewContext(line+'\\nglobalThis.sanitize=safeDiagnosticText;',context);
+ vm.runInNewContext(line+'\nglobalThis.sanitize=safeDiagnosticText;',context);
  const value=context.sanitize('user@example.com 01012345678 123e4567-e89b-12d3-a456-426614174000 Bearer secret-token');
  for(const secret of ['user@example.com','01012345678','123e4567-e89b-12d3-a456-426614174000','secret-token'])assert.equal(value.includes(secret),false,secret+' must be redacted');
  for(const marker of ['[email]','[phone]','[id]','[credential]'])assert.ok(value.includes(marker),marker+' marker must remain');
