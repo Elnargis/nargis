@@ -36,6 +36,8 @@ test('startup failure is bounded, visible, recoverable and recorded locally',()=
  assert.match(startup,/unhandledrejection/);
  assert.match(startup,/resource-load-failed/);
  assert.match(startup,/manual-retry/);
+ assert.match(startup,/safeDiagnosticText/);
+ assert.doesNotMatch(startup,/page:location\.pathname,\.\.\.detail/);
  assert.match(startup,/serviceWorker\.getRegistrations/);
  assert.match(startup,/caches\.delete/);
 });
@@ -68,6 +70,9 @@ test('central diagnostics endpoint restricts origins, rate and payload and redac
  const fn=fs.readFileSync('supabase/functions/nargis-startup-diagnostics-v1/index.ts','utf8');
  assert.match(fn,/allowedOrigins/);
  assert.match(fn,/rate\.get\(ip\)/);
+ assert.match(fn,/async function readLimitedBody/);
+ assert.match(fn,/size > maxBytes/);
+ assert.match(fn,/readLimitedBody\(request, 32_768\)/);
  assert.match(fn,/events\.length > 15/);
  assert.match(fn,/\[email\]/);
  assert.match(fn,/\[phone\]/);
