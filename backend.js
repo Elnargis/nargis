@@ -139,7 +139,17 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
    while(true){
     let r,raw,data=null,timeoutController=null,timeoutId=null,externalAbortHandler=null,timedOut=false;
     const requestStarted=Date.now();
-    const requestSignal=typeof AbortController!=='undefined'?(timeoutController=new AbortController(),timeoutId=setTimeout(()=>{timedOut=true;timeoutController.abort();},requestTimeout),signal?(externalAbortHandler=()=>timeoutController.abort(),signal.addEventListener('abort',externalAbortHandler,{once:true}),signal.aborted&&timeoutController.abort()),timeoutController.signal):typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(requestTimeout):undefined;
+    let requestSignal;
+    if(typeof AbortController!=='undefined'){
+     timeoutController=new AbortController();
+     timeoutId=setTimeout(()=>{timedOut=true;timeoutController.abort();},requestTimeout);
+     if(signal){
+      externalAbortHandler=()=>timeoutController.abort();
+      signal.addEventListener('abort',externalAbortHandler,{once:true});
+      if(signal.aborted)timeoutController.abort();
+     }
+     requestSignal=timeoutController.signal;
+    }else if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)requestSignal=AbortSignal.timeout(requestTimeout);
     if(signal?.aborted){if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
     try{
      r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});
