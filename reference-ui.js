@@ -228,7 +228,6 @@ window.nargisListingPhotoV5=async function(kind,id,owner=false,{signal}={}){
  if(!owner)params.status='eq.approved';
  const [row]=await api.rest('listing_photos_v5',params,{signal});
  if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
- if(requestEpoch!==listingDetailCacheEpoch){const error=new Error('Data changed during request');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
   if(!row)return null;
  const src=photoDataURL(row.image_b64);
  return src?{id:row.id,src,status:row.status,revision:row.review_revision}:null;
