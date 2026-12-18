@@ -5,17 +5,17 @@ export function ListingPhoto({kind,id,className='',fallback=null,alt=''}) {
  const key=kind+':'+id;
  useEffect(()=>{
   if(!id||!ref.current||typeof window.nargisListingPhotoV5!=='function')return;
-  let active=true;
-  const load=()=>window.nargisListingPhotoV5(kind,id).then(row=>{if(active)setPhoto(row?.src?{key,src:row.src}:null)}).catch(()=>{if(active)setPhoto(null)});
-  if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();load()}},{rootMargin:'120px'});observer.observe(ref.current);return()=>{active=false;observer.disconnect()}}
-  load();return()=>{active=false};
+  const controller=new AbortController();
+  const load=()=>window.nargisListingPhotoV5(kind,id,false,{signal:controller.signal}).then(row=>{if(!controller.signal.aborted)setPhoto(row?.src?{key,src:row.src}:null)}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setPhoto(null)});
+  if('IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();load()}},{rootMargin:'120px'});observer.observe(ref.current);return()=>{controller.abort();observer.disconnect()}}
+  load();return()=>controller.abort();
  },[kind,id,key]);
  return <span ref={ref} className={className+' listing-photo-v5'}>{photo?.key===key?<img src={photo.src} alt={alt} loading="lazy" decoding="async"/>:<>{fallback}<small className="listing-photo-label">صورة توضيحية</small></>}</span>;
 }
 export function ListingPhotoEditor({kind,id}) {
  const [state,setState]=useState('loading'),[photo,setPhoto]=useState(null),[draft,setDraft]=useState(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  const generation=useRef(0),fileRef=useRef(null);
- useEffect(()=>{let live=true;generation.current++;setBusy(false);setState('loading');setDraft(null);setPhoto(null);setMessage('');window.nargisListingPhotoV5(kind,id,true).then(row=>{if(live){setPhoto(row);setState('ready')}}).catch(()=>{if(live)setState('error')});return()=>{live=false;generation.current++}},[kind,id]);
+ useEffect(()=>{const controller=new AbortController();generation.current++;setBusy(false);setState('loading');setDraft(null);setPhoto(null);setMessage('');window.nargisListingPhotoV5(kind,id,true,{signal:controller.signal}).then(row=>{if(!controller.signal.aborted){setPhoto(row);setState('ready')}}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setState('error')});return()=>{controller.abort();generation.current++}},[kind,id]);
  const choose=async e=>{const file=e.target.files?.[0],token=++generation.current;setDraft(null);setMessage('');if(!file){setBusy(false);return;}setBusy(true);try{const src=await window.nargisPrepareListingPhotoV5(file);if(token===generation.current){if(!src)throw Error('تعذر تجهيز الصورة.');setDraft(src);setMessage('الصورة جاهزة للحفظ.')}}catch(error){if(token===generation.current)setMessage(error.message||'تعذر تجهيز الصورة.')}finally{if(token===generation.current)setBusy(false)}};
  const save=async()=>{if(!draft||busy)return;const token=++generation.current;setBusy(true);setMessage('');try{await window.nargisSaveListingPhotoV5(kind,id,draft);if(token===generation.current){window.nargisSuccessV51?.('تم حفظ الصورة');setPhoto({src:draft,status:'approved'});setDraft(null);if(fileRef.current)fileRef.current.value='';setMessage('تم حفظ الصورة.')}}catch(error){if(token===generation.current)setMessage(error.message||'تعذر حفظ الصورة.')}finally{if(token===generation.current)setBusy(false)}};
  return <section className="panel listing-photo-editor-v5"><h2>{kind==='offer'?'صورة العرض':'صورة المنتج أو الخدمة'}</h2><p>استخدم صورة حقيقية تملك حق نشرها. يقبل التطبيق الصور المدعومة حتى 8 ميجابايت، ويحولها إلى WebP مضغوط أقل من 128 كيلوبايت.</p>
