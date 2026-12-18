@@ -9,6 +9,8 @@ const readme = fs.readFileSync('scripts/backup/README.md', 'utf8');
 
 test('backup source is pinned to the approved staging project and never overwrites a prior backup', () => {
   assert.match(backup, /tvjghotcgsdzafnkeudn/);
+  assert.match(backup, /db\.\{project_ref\}\.supabase\.co/);
+  assert.match(backup, /pooler\.supabase\.com/);
   assert.match(backup, /bgvexegmjzzwjnovikqx/);
   assert.match(backup, /Refusing to overwrite an existing backup directory/);
   assert.match(backup, /mkdir -m 700/);
