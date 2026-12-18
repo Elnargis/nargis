@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const backend = fs.readFileSync('backend.js', 'utf8');
-const allowlist = backend.match(/function nargisIsReadOnlyRpc\\(name\\)\\{return \\[([^\\]]+)\\]/)?.[1] || '';
+const allowlist = backend.match(/function nargisIsReadOnlyRpc\(name\)\{return \[([^\]]+)\]/)?.[1] || '';
 
 test('verified read-only RPCs are classified as idempotent reads', () => {
   for (const rpc of [
