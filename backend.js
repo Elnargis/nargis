@@ -302,6 +302,7 @@ if(typeof window!=='undefined'){
   const key=list.join(','),cached=ratingSummaryCache.get(key);
   if(cached&&Date.now()-cached.at<ratingSummaryTtlMs)return cached.value;
   let entry=ratingSummaryInflight.get(key);
+  if(entry&&entry.controller.signal.aborted&&!entry.settled){if(ratingSummaryInflight.get(key)===entry)ratingSummaryInflight.delete(key);entry=null;}
   if(!entry){
    const controller=new AbortController(),epoch=ratingSummaryEpoch;
    entry={controller,consumers:new Set(),settled:false,promise:null};
