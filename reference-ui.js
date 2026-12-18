@@ -347,9 +347,9 @@ window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){
  return {demo,hasMore:rows.length>24,offers:rows.slice(0,24).map(row=>demo?{id:String(row.id),title:String(row.item||''),description:String(row.description||''),business:String(row.name||''),area:areaName(row.area_id),price:row.price,oldPrice:null,url:'#demo-store/'+encodeURIComponent(row.id),report:null}:{id:String(row.id),businessId:String(row.business_id||''),title:String(row.title||''),description:String(row.description||''),business:String(row.businesses?.name||'نشاط محلي'),area:areaName(row.businesses?.area_id),price:row.price,oldPrice:row.old_price,endsAt:row.ends_at,url:'#listing/offer/'+encodeURIComponent(row.id),report:'#report/offer_id/'+encodeURIComponent(row.id)})};
 };
 window.nargisOfferCategories=async({signal}={})=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'},{signal});if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}const active=new Set(rows.map(x=>x.id));return categories.filter(row=>businessCategories.has(row[0])&&active.has(row[0])).map(([id,label])=>({id,label}));};
-const residentStoreDataCache=new Map(),residentStoreDataCacheTtlMs=15000,residentStoreDataCacheMax=20;
+const residentStoreDataCache=new Map(),residentStoreDataCacheTtlMs=15000,residentStoreDataCacheMax=20;let residentStoreDataCacheEpoch=0;
 const residentStoreCacheEndpoints=['/rest/v1/businesses','/rest/v1/catalog_items','/rest/v1/offers','/rest/v1/entity_photos','/rest/v1/business_availability','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1'];
-function clearResidentStoreDataCache(event){if(!nargisCacheEventMatches(event,residentStoreCacheEndpoints))return;residentStoreDataCache.clear();}
+function clearResidentStoreDataCache(event){if(!nargisCacheEventMatches(event,residentStoreCacheEndpoints))return;residentStoreDataCacheEpoch++;residentStoreDataCache.clear();}
 if(typeof window!=='undefined'){
  window.addEventListener('nargis-data-cache-invalidated',clearResidentStoreDataCache);
  window.addEventListener('nargis-auth-changed',clearResidentStoreDataCache);
@@ -359,7 +359,7 @@ window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}
  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
  ensureActive();if(!validId(id))return {state:'unavailable'};
  const page=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=10000?Number(value):0;
- const ip=page(itemPage),op=page(offerPage),area=region?.value||'all',demo=demoOn(),cacheKey=[id,ip,op,area,demo?'demo':'live'].join('|'),cached=residentStoreDataCache.get(cacheKey);
+ const ip=page(itemPage),op=page(offerPage),area=region?.value||'all',demo=demoOn(),cacheKey=[id,ip,op,area,demo?'demo':'live'].join('|'),requestEpoch=residentStoreDataCacheEpoch,cached=residentStoreDataCache.get(cacheKey);
  if(cached&&Date.now()-cached.at<residentStoreDataCacheTtlMs){residentStoreDataCache.delete(cacheKey);residentStoreDataCache.set(cacheKey,cached);return cached.value;}
  if(cached)residentStoreDataCache.delete(cacheKey);
  const businesses=await api.rest('businesses',{select:businessFields,id:'eq.'+id,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:'1'},{signal});ensureActive();
@@ -495,9 +495,9 @@ window.nargisSaveBusinessItem=async function(type,businessId,itemId,form){
 };
 
 // Smart navigation and bounded advertising; all writes remain subject to database RLS.
-const listingDetailCache=new Map(),listingDetailCacheTtlMs=10000,listingDetailCacheMax=30;
+const listingDetailCache=new Map(),listingDetailCacheTtlMs=10000,listingDetailCacheMax=30;let listingDetailCacheEpoch=0;
 const listingDetailCacheEndpoints=['/rest/v1/businesses','/rest/v1/catalog_items','/rest/v1/offers','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1'];
-function clearListingDetailCache(event){if(!nargisCacheEventMatches(event,listingDetailCacheEndpoints))return;listingDetailCache.clear();}
+function clearListingDetailCache(event){if(!nargisCacheEventMatches(event,listingDetailCacheEndpoints))return;listingDetailCacheEpoch++;listingDetailCache.clear();}
 if(typeof window!=='undefined'){
  window.addEventListener('nargis-data-cache-invalidated',clearListingDetailCache);
  window.addEventListener('nargis-auth-changed',clearListingDetailCache);
