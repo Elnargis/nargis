@@ -11,6 +11,7 @@ const controlQueueEndpoints = new Set([
   '/rest/v1/community_posts',
   '/rest/v1/request_replies',
   '/rest/v1/business_verifications',
+  '/rest/v1/rpc/submit_verification',
   '/rest/v1/reports',
   '/rest/v1/loyalty_programs',
   '/rest/v1/group_campaigns',
