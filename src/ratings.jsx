@@ -21,10 +21,11 @@ export function RatingStars({rating,reserve=false,state='ready'}){
  return <span className="rating-summary" aria-label={count?average+' من 5، '+count+' تقييم':'لا توجد تقييمات بعد'}><span className="rating-stars" aria-hidden="true">{[1,2,3,4,5].map(n=><span key={n} className={n<=Math.round(average)?'filled':''}>★</span>)}</span><b>{count?average.toFixed(1):'جديد'}</b>{count>0&&<small>({count} تقييم)</small>}</span>;
 }
 
-const publicRatingCommentsCache=new Map();
+const publicRatingCommentsCache=new Map(),publicRatingCommentsBusinessEpoch=new Map();let publicRatingCommentsEpoch=0;
+function bumpPublicRatingCommentsBusinessEpoch(id){const next=(publicRatingCommentsBusinessEpoch.get(id)||0)+1;publicRatingCommentsBusinessEpoch.delete(id);publicRatingCommentsBusinessEpoch.set(id,next);while(publicRatingCommentsBusinessEpoch.size>40)publicRatingCommentsBusinessEpoch.delete(publicRatingCommentsBusinessEpoch.keys().next().value);}
 if(typeof window!=='undefined'){
- window.addEventListener('nargis-auth-changed',()=>publicRatingCommentsCache.clear());
- window.addEventListener('nargis-data-cache-invalidated',event=>{const endpoint=String(event?.detail?.endpoint||'').split('?')[0];if(!endpoint||['/rest/v1/businesses','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1'].includes(endpoint))publicRatingCommentsCache.clear();});
+ window.addEventListener('nargis-auth-changed',()=>{publicRatingCommentsEpoch++;publicRatingCommentsCache.clear();});
+ window.addEventListener('nargis-data-cache-invalidated',event=>{const endpoint=String(event?.detail?.endpoint||'').split('?')[0];if(!endpoint||['/rest/v1/businesses','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1'].includes(endpoint)){publicRatingCommentsEpoch++;publicRatingCommentsCache.clear();}});
 }
 function PublicRatingComments({businessId}){
  const sentinel=useRef(null),[nearBusinessId,setNearBusinessId]=useState(''),[rows,setRows]=useState([]),[state,setState]=useState('idle'),[retry,setRetry]=useState(0);
@@ -41,7 +42,7 @@ function PublicRatingComments({businessId}){
  useEffect(()=>{
   const invalidate=event=>{
    if(event?.detail?.businessId!==businessId)return;
-   publicRatingCommentsCache.delete(businessId);
+   bumpPublicRatingCommentsBusinessEpoch(businessId);publicRatingCommentsCache.delete(businessId);
    if(nearBusinessId!==businessId)return;
    setRows([]);setState('loading');setRetry(value=>value+1);
   };
@@ -50,11 +51,11 @@ function PublicRatingComments({businessId}){
  },[businessId,nearBusinessId]);
  useEffect(()=>{
   if(nearBusinessId!==businessId)return;
-  const controller=new AbortController();setState('loading');
+  const controller=new AbortController(),globalEpoch=publicRatingCommentsEpoch,businessEpoch=publicRatingCommentsBusinessEpoch.get(businessId)||0;setState('loading');
   if(typeof window.nargisPublicRatingComments!=='function'){setState('error');return()=>controller.abort();}
   window.nargisPublicRatingComments(businessId,{signal:controller.signal}).then(data=>{
    const value=Array.isArray(data)?data:[];
-   if(controller.signal.aborted)return;
+   if(controller.signal.aborted||globalEpoch!==publicRatingCommentsEpoch||businessEpoch!==(publicRatingCommentsBusinessEpoch.get(businessId)||0))return;
    publicRatingCommentsCache.set(businessId,{at:Date.now(),rows:value});
    while(publicRatingCommentsCache.size>20)publicRatingCommentsCache.delete(publicRatingCommentsCache.keys().next().value);
    setRows(value);setState('ready');
