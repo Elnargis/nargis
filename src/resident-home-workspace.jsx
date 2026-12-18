@@ -29,10 +29,13 @@ export function createResidentHome(shared) {
       return()=>region.removeEventListener('change',changed);
     },[]);
     useEffect(()=>{
-      const endpoints=new Set(['/rest/v1/businesses','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1']);
+      const businessEndpoints=new Set(['/rest/v1/businesses','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1']);
+      const sectionEndpoints=new Set(['/rest/v1/app_sections','/rest/v1/rpc/admin_set_app_section_visibility']);
       const invalidate=event=>{
         const endpoint=String(event?.detail?.endpoint||'').split('?')[0];
-        if(!endpoint||endpoints.has(endpoint))setHomeReload(value=>value+1);
+        if(!endpoint){setHomeReload(value=>value+1);setSectionsReload(value=>value+1);return;}
+        if(businessEndpoints.has(endpoint))setHomeReload(value=>value+1);
+        if(sectionEndpoints.has(endpoint))setSectionsReload(value=>value+1);
       };
       window.addEventListener('nargis-data-cache-invalidated',invalidate);
       return()=>window.removeEventListener('nargis-data-cache-invalidated',invalidate);
