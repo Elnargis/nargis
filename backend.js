@@ -119,9 +119,11 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   return 0;
  }
  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('nargis-auth-changed',clearRequestCaches);
- async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,noRetry=false,diagnosticScope}={}){
+ async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,noRetry=false,diagnosticScope,signal}={}){
   const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000);
   const cacheTtl=requestCacheTtl(path,method),identity=requestIdentity(),requestEpoch=requestCacheEpoch,authMode=token?'auth':'public',cacheKey=nargisRequestCacheKey(identity,path,authMode),inflightKey=nargisRequestInflightKey(identity,method,path,authMode);
+  if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
+  const abortableRead=method==='GET'&&!!signal;
   if(cacheTtl&&!skipCache){
    const cached=requestCache.get(cacheKey);
    if(cached){
@@ -130,14 +132,15 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      return cached.value;
    }
   }
-  if(method==='GET'&&requestInflight.has(inflightKey))return requestInflight.get(inflightKey);
+  if(method==='GET'&&!abortableRead&&requestInflight.has(inflightKey))return requestInflight.get(inflightKey);
   const headers={apikey:key,Accept:'application/json'};if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';if(prefer)headers.Prefer=prefer;
   const execute=async()=>{
    let attempt=0;
    while(true){
-    let r,raw,data=null,timeoutController=null,timeoutId=null;
+    let r,raw,data=null,timeoutController=null,timeoutId=null,externalAbortHandler=null,timedOut=false;
     const requestStarted=Date.now();
-    const requestSignal=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(requestTimeout):typeof AbortController!=='undefined'?(timeoutController=new AbortController(),timeoutId=setTimeout(()=>timeoutController.abort(),requestTimeout),timeoutController.signal):undefined;
+    const requestSignal=typeof AbortController!=='undefined'?(timeoutController=new AbortController(),timeoutId=setTimeout(()=>{timedOut=true;timeoutController.abort();},requestTimeout),signal?(externalAbortHandler=()=>timeoutController.abort(),signal.addEventListener('abort',externalAbortHandler,{once:true}),signal.aborted&&timeoutController.abort()),timeoutController.signal):typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(requestTimeout):undefined;
+    if(signal?.aborted){if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
     try{
      r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});
      raw=await r.text();
@@ -145,12 +148,14 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1,scope:diagnosticScope||null,...(!r.ok?{errorCode:data?.error_code||data?.code||null,errorMessage:data?.message||data?.error_description||data?.error||(raw?raw.slice(0,240):'HTTP '+r.status)}:{})});
     }catch(error){
      if(timeoutId)clearTimeout(timeoutId);
+     if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);
+     if(signal?.aborted&&!timedOut){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:0,attempt:attempt+1,scope:diagnosticScope||null,errorCode:error?.name||'network',errorMessage:error?.message||String(error||'network error')});
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
      if(!noRetry&&retry){attempt++;await nargisRetryDelay();continue;}
      const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
      e.code=error?.name==='TimeoutError'||error?.name==='AbortError'?'NARGIS_TIMEOUT':'NARGIS_NETWORK';throw e;
-    }finally{if(timeoutId)clearTimeout(timeoutId);}
+    }finally{if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);}
     try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}
     if(!r.ok){
      if(!noRetry&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status})){attempt++;await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*301)));continue;}
@@ -161,7 +166,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
     return data;
    }
   };
-  if(method==='GET'){const task=nargisInFlightRequest(requestInflight,inflightKey,execute);try{return await task}finally{if(requestInflight.get(inflightKey)===task)requestInflight.delete(inflightKey);}}
+  if(method==='GET'&&!abortableRead){const task=nargisInFlightRequest(requestInflight,inflightKey,execute);try{return await task}finally{if(requestInflight.get(inflightKey)===task)requestInflight.delete(inflightKey);}}
   return execute();
  }
  function accept(s){if(!s?.access_token||!s?.refresh_token)return false;save({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+(s.expires_in||3600),user:s.user});sessionUserVerified=false;return true}
