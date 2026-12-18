@@ -154,7 +154,13 @@ async function residentRecovery(browser) {
     // Force the same authenticated notification lookup used by the UI. It must fail
     // refreshing the expired session while public catalog reads continue independently.
     const refreshAttempt = page.evaluate(() => window.nargisUnreadV51().catch(() => false)).catch(() => false);
-    await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    try {
+      await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    } catch (error) {
+      const bodyText = await page.locator('body').innerText().catch(() => '');
+      process.stderr.write('GUEST RESIDENT CARD DEBUG ' + JSON.stringify({ ...observed, bodyText: bodyText.slice(0, 1200) }) + '\\n');
+      throw error;
+    }
     const residentContentMs = await page.evaluate(() => Number(performance.now().toFixed(1)));
     assert.ok(residentContentMs < 3000, 'resident primary business cards must render within 3 seconds on simulated 4G: ' + residentContentMs);
     await page.waitForSelector('.resident-business-card .rating-summary-placeholder', { state: 'attached', timeout: 10000 });
@@ -283,6 +289,7 @@ async function residentColdHomeBudget(browser) {
     if (path === '/rest/v1/app_sections') return reply(route, 200, [
       { id: 'shops' }, { id: 'services' }, { id: 'education' }, { id: 'games' }, { id: 'requests' }, { id: 'offers' }
     ]);
+    if (path === '/rest/v1/businesses') observed.businessRequests.push({ url: url.pathname + url.search, method: request.method(), authorization: request.headers().authorization || null });
     if (path === '/rest/v1/businesses' && url.searchParams.get('limit') === '6') return reply(route, 200, [{
       id: '00000000-0000-4000-8000-000000000001',
       name: 'متجر قياس الطلبات',
@@ -338,7 +345,9 @@ async function residentColdHomeBudget(browser) {
 async function residentGuestAds(browser) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
-  const observed = { deliveryRequests: [], catalogueRequests: [], forbiddenHosts: [] };
+  const observed = { deliveryRequests: [], catalogueRequests: [], businessRequests: [], pageErrors: [], consoleErrors: [], forbiddenHosts: [] };
+  page.on('pageerror', error => observed.pageErrors.push(String(error)));
+  page.on('console', message => { if (message.type() === 'error') observed.consoleErrors.push(message.text()); });
   const campaignId = '11111111-1111-4111-8111-111111111111';
   const creative = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII=';
   await page.route('**/*', async route => {
