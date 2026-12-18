@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const read=file=>fs.readFileSync(file,'utf8');
 
 test('admin moderation categories render as independent RTL grid cards with real queue counts',()=>{
- const home=read('src/control-home-workspace.jsx'),routes=read('src/control-routes.jsx'),css=read('src/role-experiences-v2.css');
+ const home=read('src/control-home-workspace.jsx'),routes=read('src/control-routes.jsx'),css=read('src/role-experiences-v2.css'),controlCss=read('src/control-experiences-v2.css');
  assert.match(home,/className="control-queue-grid"/);
  assert.match(home,/className="control-queue-icon"/);
  assert.doesNotMatch(routes,/\['#[^']+',[^\]]+,\[\]\]/);
@@ -13,14 +13,14 @@ test('admin moderation categories render as independent RTL grid cards with real
  assert.match(home,/لا توجد عناصر معلّقة/);
  assert.match(home,/فتح القائمة/);
  assert.match(home,/control-queue-state/);
- assert.match(css,/grid-template-rows:auto auto auto auto/);
+ assert.match(controlCss,/grid-template-rows:auto auto auto auto/);
  assert.match(home,/فتح القائمة/);
  assert.match(home,/new Intl\.NumberFormat\('ar-EG'\)\.format\(count\)/);
  assert.doesNotMatch(home,/\?'—'/);
- assert.match(css,/\.control-queue-grid\{display:grid/);
- assert.match(css,/\.control-queue\{position:relative;display:grid/);
- assert.match(css,/\.control-queue\{[^}]*direction:rtl/);
- assert.match(css,/\.control-queue>\.control-queue-open\{[^}]*white-space:nowrap/);
+ assert.match(controlCss,/\.control-queue-grid\{display:grid/);
+ assert.match(controlCss,/\.control-queue\{position:relative;display:grid/);
+ assert.match(controlCss,/\.control-queue\{[^}]*direction:rtl/);
+ assert.match(controlCss,/\.control-queue>\.control-queue-open\{[^}]*white-space:nowrap/);
 });
 
 test('business activity card and actions use real grid layout at narrow widths',()=>{
@@ -77,7 +77,9 @@ test('critical business and admin feeds avoid auth and membership waterfalls and
 test('business and admin role styles are imported and included in Vite CSS build graph',()=>{
  const business=read('src/business-routes.jsx'),control=read('src/control-routes.jsx'),vite=read('vite.config.js');
  assert.match(business,/import '\.\/role-experiences-v2\.css'/);
+ assert.match(business,/import '\.\/business-experiences-v2\.css'/);
  assert.match(control,/import '\.\/role-experiences-v2\.css'/);
+ assert.match(control,/import '\.\/control-experiences-v2\.css'/);
  assert.match(vite,/initial_css_bytes=/);
  assert.match(vite,/deferred_css_bytes=/);
 });

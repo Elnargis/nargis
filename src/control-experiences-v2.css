@@ -1,0 +1,72 @@
+/* Control-only styles. Loaded with the lazy control route module. */
+body[data-app-role=control] .role-home-hero{background:linear-gradient(118deg,#005cd9 0%,#007fea 56%,#00cfff 100%);color:#fff;box-shadow:0 12px 27px #005cd926}
+body[data-app-role=control] .role-home-hero:after{border-color:#ffffff65}
+body[data-app-role=control] .role-home-kicker{color:#dff8ff}
+body[data-app-role=control] .role-home-hero h1{color:#fff}
+body[data-app-role=control] .role-home-hero p{color:#effaff}
+.control-live-total{position:relative;overflow:hidden;min-height:76px;margin:0 0 20px;padding:15px 18px;border:0;border-radius:19px;background:linear-gradient(110deg,#e3f6ff,#f4fbff);box-shadow:inset 4px 0 #00cfff}
+.control-live-total>b{color:#005cd9;font-size:34px}
+.control-live-total>span{color:#33485b}
+.control-queue-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;direction:rtl}
+.control-queue{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto auto;align-content:start;align-items:center;gap:8px 10px;min-width:0;min-height:132px;padding:13px;direction:rtl;text-align:right;border:1px solid #e8eaf1;border-radius:19px;box-shadow:0 5px 16px #1713210b;transition:transform .18s ease,box-shadow .18s ease}
+.control-queue:hover{transform:translateY(-2px);box-shadow:0 9px 20px #17132114}
+.control-queue>.control-queue-icon{display:grid;grid-column:1;grid-row:1;place-items:center;width:42px;height:42px;border-radius:15px;background:#e5efff;color:#005cd9}
+.control-queue.tone-2>.control-queue-icon{background:#f2e5ff;color:#7900d5}
+.control-queue.tone-3>.control-queue-icon{background:#fff0f8;color:#e40078}
+.control-queue.tone-4>.control-queue-icon{background:#e5faff;color:#008cad}
+.control-queue.tone-5>.control-queue-icon{background:#fff2df;color:#d85a00}
+.control-queue.tone-6>.control-queue-icon{background:#f2ffd7;color:#587400}
+.control-queue>b{grid-column:1/-1;grid-row:2;min-width:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.control-queue>strong{grid-column:1;grid-row:3;font-size:18px;font-variant-numeric:tabular-nums}
+.control-queue>small.control-queue-state{grid-column:1;grid-row:4;min-width:0;color:#6c6675;font-size:10px;line-height:1.4;text-align:right;overflow-wrap:anywhere}.control-queue>.control-queue-open{grid-column:2;grid-row:4;min-width:0;color:#005cd9;font-size:10px;font-weight:800;line-height:1.4;text-align:left;white-space:nowrap}
+body[data-app-role=control] #nav a[aria-current=page]{background:#e5f7ff;color:#005cd9}
+body[data-app-role=control] #nav a[aria-current=page] svg{color:#005cd9}
+body[data-app-role=control] #main .btn:not(.secondary),body[data-app-role=control] .role-home .btn:not(.secondary){background:#005cd9;border-color:#005cd9;color:#fff}
+body[data-app-role=control] #main .btn.secondary,body[data-app-role=control] .role-home .btn.secondary{background:#eaf7ff;border-color:#ccecff;color:#0052c2}
+/* Central section visibility and multi-directory membership */
+.admin-section-list{display:grid;gap:12px;margin:18px 0}
+.admin-section-card{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.admin-section-copy{min-width:0;flex:1}
+.admin-section-copy h2{font-size:1.05rem;margin:8px 0 4px}
+.admin-section-copy p{margin:0;color:var(--muted,#64748b);font-size:.9rem}
+.admin-section-card>.btn{flex:0 0 auto;min-width:128px}
+.admin-section-audit{margin-top:22px}
+.admin-section-audit-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line,#e2e8f0)}
+.admin-section-audit-row small{grid-column:1/-1;color:var(--muted,#64748b)}
+.admin-sections-page{padding-bottom:28px}
+/* Central section manager: keep the page heading stacked inside the shared global header rules. */
+.admin-sections-page>.business-form-heading{display:block;align-items:initial;justify-content:initial;margin:0 0 20px;padding:22px;border:1px solid #d7e8f7;border-radius:20px;background:linear-gradient(115deg,#eff8ff,#fff);box-shadow:none}
+.admin-sections-page>.business-form-heading small{display:block;color:#0052c2;font-size:13px;font-weight:800}
+.admin-sections-page>.business-form-heading h1{margin:8px 0;font-size:clamp(24px,4vw,32px);line-height:1.25;color:#171321}
+.admin-sections-page>.business-form-heading p{max-width:760px;margin:0;color:#46566a;font-size:14px;line-height:1.75}
+@media(max-width:560px){.admin-sections-page>.business-form-heading{padding:17px 15px}.admin-sections-page>.business-form-heading h1{font-size:25px}.admin-sections-page>.business-form-heading p{font-size:13px}}
+/* Admin shortcut icon system: consistent geometry, alignment and restrained role colors. */
+.control-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.control-shortcut-icon{display:grid;flex:0 0 40px;width:40px;height:40px;place-items:center;border-radius:13px;background:#e5efff;color:#005cd9}
+.control-shortcut.tone-2 .control-shortcut-icon{background:#f2e5ff;color:#7900d5}
+.control-shortcut.tone-3 .control-shortcut-icon{background:#fff0f8;color:#e40078}
+.control-shortcut.tone-4 .control-shortcut-icon{background:#e5faff;color:#008cad}
+.control-shortcut.tone-5 .control-shortcut-icon{background:#fff2df;color:#d85a00}
+.control-shortcut.tone-6 .control-shortcut-icon{background:#f2ffd7;color:#587400}
+.role-home-shortcuts>a.control-shortcut{display:flex;align-items:center;gap:12px;min-width:0;min-height:64px;padding:10px 13px;border:1px solid #e8eaf1;border-radius:17px;background:#fff;color:#171321;text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 5px 14px #1713210a;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.role-home-shortcuts>a.control-shortcut:hover{transform:translateY(-1px);border-color:#cbdaf0;box-shadow:0 8px 18px #17132112}
+.control-shortcut-icon{display:grid;flex:0 0 40px;width:40px;height:40px;place-items:center;border-radius:13px;background:#e5efff;color:#005cd9}
+.control-shortcut.tone-2 .control-shortcut-icon{background:#f2e5ff;color:#7900d5}
+.control-shortcut.tone-3 .control-shortcut-icon{background:#fff0f8;color:#e40078}
+.control-shortcut.tone-4 .control-shortcut-icon{background:#e5faff;color:#008cad}
+.control-shortcut.tone-5 .control-shortcut-icon{background:#fff2df;color:#d85a00}
+.control-shortcut.tone-6 .control-shortcut-icon{background:#f2ffd7;color:#587400}
+.control-shortcut-label{min-width:0;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:520px){.control-shortcuts{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.role-home-shortcuts>a.control-shortcut{transition:none}}
+
+.control-ad-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.control-ad-review-actions>a{display:grid;gap:5px;min-width:0;padding:14px;border:1px solid var(--border,#E5E7EB);border-radius:12px;background:#fff;color:inherit;text-decoration:none}
+.control-ad-review-actions>a b{font-size:13px}
+.control-ad-review-actions>a small{font-size:11px;line-height:1.6;color:var(--muted,#737373)}
+@media(max-width:560px){.control-ad-review-actions{grid-template-columns:1fr}}
+
+@media(max-width:760px){.control-queue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.control-live-total{min-height:65px;padding:12px 14px}.control-live-total>b{font-size:28px}.control-live-total>span{font-size:11px}.control-queue-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.control-queue{min-height:115px;padding:10px;border-radius:17px}.control-queue>b{font-size:12px}.control-queue>strong{font-size:17px}}
+@media(max-width:560px){.admin-section-card{align-items:stretch;flex-direction:column}.admin-section-card>.btn{width:100%}}
+@media(prefers-reduced-motion:reduce){.control-queue{transition:none}}

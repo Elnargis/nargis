@@ -24,7 +24,7 @@ test('all control queue and shortcut actions resolve to semantic, defined icons'
 });
 
 test('control shortcut icons share a restrained, consistent visual system', () => {
-  const css = read('src/role-experiences-v2.css');
+  const css = read('src/control-experiences-v2.css');
   for (const token of ['.control-shortcuts{', '.control-shortcut-icon{', '.control-shortcut.tone-2', '.control-shortcut.tone-6']) {
     assert.ok(css.includes(token), 'missing admin icon style: ' + token);
   }
