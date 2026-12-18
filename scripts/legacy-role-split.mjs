@@ -72,12 +72,13 @@ export function splitLegacy(source){
  }
  ranges.sort((a,b)=>a.i-b.i);
  for(let i=1;i<ranges.length;i++)if(ranges[i].i<ranges[i-1].j)throw Error('Overlapping legacy extraction');
- const out={resident:"'use strict';\n",control:"'use strict';\n",business:"'use strict';\n",retiredBytes:0};
+ const out={resident:"'use strict';\n",control:"'use strict';\n",business:"'use strict';\n",roleSplitBytes:0};
  let common=source;
  for(const r of ranges){out[r.role]+=r.code+'\n;\n';}
  for(const r of ranges.slice().reverse())common=common.slice(0,r.i)+common.slice(r.j);
  // React-owned renderers were removed from source; reject accidental reintroduction.
  for(const name of ["videoHome","videoDirectory","videoOfferData","videoOfferPhoto","videoOfferPrices","videoOffers","videoReturnScroll","videoMoveNotice","videoEditorial","videoCardDecor","videoEmpty","videoFilterOpen","videoChipList","videoMaintenance","videoIntro"])if(new RegExp('(?:async )?function '+name+'\\(').test(common))throw Error('Retired renderer restored '+name);
+ out.roleSplitBytes=ranges.reduce((total,range)=>total+Buffer.byteLength(range.code),0);
  out.common=common;
  return out;
 }
