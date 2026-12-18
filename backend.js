@@ -57,8 +57,17 @@ function nargisRecordRequestDiagnosticV1(entry){
   const list=window.__NARGIS_REQUEST_DIAGNOSTICS__||(window.__NARGIS_REQUEST_DIAGNOSTICS__=[]);
   list.push(row);if(list.length>200)list.splice(0,list.length-200);
  }
- const logger=row.status===0||row.status>=400?console.warn:console.info;
+ const failed=row.status===0||row.status>=400;
+ const logger=failed?console.warn:console.info;
  logger?.call(console,'[NARGIS_REQUEST]',row);
+ if(failed&&typeof window!=='undefined')window.nargisRecordStartupDiagnostic?.('api-request-failed',{
+  endpoint:String(row.endpoint||'').split('?')[0].slice(0,120),
+  method:String(row.method||'GET').slice(0,8),
+  status:Number(row.status)||0,
+  durationMs:Number(row.durationMs)||0,
+  attempt:Number(row.attempt)||0,
+  scope:row.scope?String(row.scope).slice(0,48):null
+ });
 }
 function nargisDispatchDataCacheInvalidatedV1(endpoint){
  if(typeof window==='undefined'||typeof window.dispatchEvent!=='function'||typeof CustomEvent!=='function')return;
@@ -274,11 +283,65 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  async function searchInterest(body){const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token);return scopedResponse('/rest/v1/rpc/record_search_interest_v2',{method:'POST',body,token});}
  function noticeImageUrl(path){return typeof path==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(path)?url+'/storage/v1/object/public/nargis-notice-images-v2/'+path:'';}
  async function uploadNoticeImage(path,file){if(!noticeImageUrl(path)||!file||file.size>204800||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('invalid image');const epoch=identityEpoch,hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,true);const r=await fetch(url+'/storage/v1/object/nargis-notice-images-v2/'+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':file.type,'Cache-Control':'max-age=86400','x-upsert':'false'},body:file,signal:AbortSignal.timeout(20000)});if(!r.ok||epoch!==identityEpoch)throw Error('تعذر رفع الصورة');return true;}
- return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session};
+ async function sendStartupDiagnostics(events){
+  if(!Array.isArray(events)||!events.length)return false;
+  const normalized=events.slice(0,15).map(row=>({
+   id:typeof row?.id==='string'?row.id.slice(0,64):undefined,
+   at:row?.at,
+   type:String(row?.type||'client-error').slice(0,64),
+   role:String(row?.role||'unknown').slice(0,16),
+   page:String(row?.page||'/').slice(0,120),
+   ...(row?.message?{message:String(row.message).slice(0,240)}:{}),
+   ...(row?.resource?{resource:String(row.resource).slice(0,160)}:{}),
+   ...(row?.endpoint?{endpoint:String(row.endpoint).split('?')[0].slice(0,120)}:{}),
+   ...(Number.isFinite(Number(row?.status))?{status:Number(row.status)}:{}),
+   ...(Number.isFinite(Number(row?.elapsedMs??row?.durationMs))?{elapsedMs:Number(row.elapsedMs??row.durationMs)}:{})
+  }));
+  const signal=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(3500):undefined;
+  const response=await fetch(url+'/functions/v1/nargis-startup-diagnostics-v1',{
+   method:'POST',headers:{apikey:key,'Content-Type':'application/json'},
+   body:JSON.stringify({events:normalized}),...(signal?{signal}:{})
+  });
+  if(!response.ok)throw Error('central diagnostics unavailable');
+  return true;
+ }
+ return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session,sendStartupDiagnostics};
 })();
 
 
 if(typeof window!=='undefined'){
+ const sentKey='nargis-startup-diagnostics-sent-v1';
+ let pendingStartupEvents=[],startupFlushTimer=null,startupFlushPromise=null,startupRetryDelay=1500;
+ async function flushStartupDiagnostics(){
+  if(startupFlushPromise)return startupFlushPromise;
+  const savedSent=(()=>{try{return JSON.parse(localStorage.getItem(sentKey)||'[]')}catch{return []}})();
+  const sent=new Set(Array.isArray(savedSent)?savedSent:[]);
+  const rows=pendingStartupEvents.splice(0,15).filter(row=>row&&typeof row==='object'&&!sent.has(String(row.id||'')));
+  if(!rows.length)return;
+  startupFlushPromise=api.sendStartupDiagnostics(rows).then(()=>{
+   for(const row of rows)if(row.id)sent.add(String(row.id));
+   try{localStorage.setItem(sentKey,JSON.stringify([...sent].slice(-90)))}catch{}
+   startupRetryDelay=1500;
+  }).catch(()=>{
+   pendingStartupEvents.unshift(...rows);
+   startupRetryDelay=Math.min(startupRetryDelay*2,60000);
+  }).finally(()=>{
+   startupFlushPromise=null;
+   if(pendingStartupEvents.length)startupFlushTimer=setTimeout(flushStartupDiagnostics,startupRetryDelay);
+  });
+  return startupFlushPromise;
+ }
+ function queueStartupDiagnostics(rows){
+  if(!Array.isArray(rows))rows=[rows];
+  if(!rows.length)return;
+  pendingStartupEvents.push(...rows.slice(0,30));
+  if(pendingStartupEvents.length>60)pendingStartupEvents.splice(0,pendingStartupEvents.length-60);
+  if(startupFlushTimer)clearTimeout(startupFlushTimer);
+  startupFlushTimer=setTimeout(flushStartupDiagnostics,startupRetryDelay>1500?startupRetryDelay:500);
+ }
+ window.nargisSendStartupDiagnostics=queueStartupDiagnostics;
+ if(typeof window.addEventListener==='function')window.addEventListener('nargis-startup-diagnostic',event=>queueStartupDiagnostics(event.detail));
+ try{queueStartupDiagnostics((window.nargisGetStartupDiagnostics?.()||[]).slice(-15))}catch{}
  window.nargisIdentityKey=()=>api.identityKey();
  // Auth-only session check; an expired token may use the existing Auth refresh flow.
  window.nargisMerchantSessionCheck=async()=>Boolean(await api.sessionUser({timeoutMs:10000,diagnosticScope:'merchant-shell-auth'}));
