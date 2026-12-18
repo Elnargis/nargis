@@ -245,13 +245,13 @@ window.nargisOffersFeed=async function({q='',cat='',page=0}={}){
  return {demo,hasMore:rows.length>24,offers:rows.slice(0,24).map(row=>demo?{id:String(row.id),title:String(row.item||''),description:String(row.description||''),business:String(row.name||''),area:areaName(row.area_id),price:row.price,oldPrice:null,url:'#demo-store/'+encodeURIComponent(row.id),report:null}:{id:String(row.id),businessId:String(row.business_id||''),title:String(row.title||''),description:String(row.description||''),business:String(row.businesses?.name||'نشاط محلي'),area:areaName(row.businesses?.area_id),price:row.price,oldPrice:row.old_price,endsAt:row.ends_at,url:'#listing/offer/'+encodeURIComponent(row.id),report:'#report/offer_id/'+encodeURIComponent(row.id)})};
 };
 window.nargisOfferCategories=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return categories.filter(row=>businessCategories.has(row[0])&&active.has(row[0])).map(([id,label])=>({id,label}));};
-window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0){
+window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}={}){
  if(!validId(id))return {state:'unavailable'};
  const page=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=10000?Number(value):0;
- const ip=page(itemPage),op=page(offerPage),businesses=await api.rest('businesses',{select:businessFields,id:'eq.'+id,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:'1'});
+ const ip=page(itemPage),op=page(offerPage),businesses=await api.rest('businesses',{select:businessFields,id:'eq.'+id,status:'eq.approved',paused:'eq.false',deleted_at:'is.null',limit:'1'},{signal});
  if(!businesses.length)return {state:'unavailable'};
  const params=(type,offset)=>({...queryParams(type,{area:region?.value||'all'}),business_id:'eq.'+id,limit:'25',offset:String(offset*24)});
- const [items,offers,photos,availability]=await Promise.all([api.rest('catalog_items',params('catalog_items',ip)),api.rest('offers',params('offers',op)),api.rest('entity_photos',{select:'image_b64,business_id',business_id:'eq.'+id,status:'eq.approved',limit:'1'}).catch(()=>[]),api.rest('business_availability',{select:'state,expires_at',business_id:'eq.'+id,limit:'1'}).catch(()=>[])]);
+ const [items,offers,photos,availability]=await Promise.all([api.rest('catalog_items',params('catalog_items',ip),{signal}),api.rest('offers',params('offers',op),{signal}),api.rest('entity_photos',{select:'image_b64,business_id',business_id:'eq.'+id,status:'eq.approved',limit:'1'},{signal}).catch(error=>{if(signal?.aborted)throw error;return []}),api.rest('business_availability',{select:'state,expires_at',business_id:'eq.'+id,limit:'1'},{signal}).catch(error=>{if(signal?.aborted)throw error;return []})]);
  return {state:'ready',business:businesses[0],items:items.slice(0,24),offers:offers.slice(0,24),hasMoreItems:items.length>24,hasMoreOffers:offers.length>24,itemPage:ip,offerPage:op,photo:photos[0]?.image_b64||null,availabilityText:availability?.[0]&&Date.parse(availability[0].expires_at)>Date.now()?availabilityText12(availability[0]):''};
 };
 // Restore the approved loyalty workflow on the React-owned store.
