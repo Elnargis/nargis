@@ -29,6 +29,11 @@ test('auth changes clear both cached values and pending in-flight GETs',()=>{
  assert.equal(rpcInflight.size,0);
 });
 
+test('request-level cancellation is limited to GETs and verified idempotent read-only RPCs',()=>{
+ assert.match(source,/const cancellableRead=method==='GET'\|\|\(method==='POST'&&idempotent===true&&path\.startsWith\('\/rest\/v1\/rpc\/'\)\)/);
+ assert.match(source,/if\(signal&&!cancellableRead\)throw Error\('Cancellation is supported only for read-only requests\.'\)/);
+});
+
 test('GET retry policy retries once for network and transient server failures only',()=>{
  const retry=helpers.nargisShouldRetryRequest;
  assert.equal(retry({method:'GET',path:'/rest/v1/businesses',network:true}),true);
