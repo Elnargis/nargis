@@ -1,6 +1,5 @@
 import {homeCategories,homeCategorySections,CommerceCategoryArt,ResidentApprovedBusinessCard} from './resident-catalog-shared.jsx';
 import React, { useEffect, useRef, useState } from 'react';
-import {HomeAds} from './smart-navigation.jsx';
 import {SmartPlacement,useSmartPlacements,installSmartCommunityAds} from './smart-ads-ui.jsx';
 import {useRatingSummaries,RatingStars} from './ratings.jsx';
 
@@ -55,7 +54,7 @@ export function createResidentHome(shared) {
         <button type="submit" aria-label="بحث"><Icon name="search" size={20}/></button>
       </form>
       <div className="resident-install-slot" ref={installSlotRef}/>
-      {homeAds.ads.A01?<SmartPlacement placement="A01" match={homeAds.ads.A01}/>:<HomeAds ready={false}/>}
+      {homeAds.ads.A01&&<SmartPlacement placement="A01" match={homeAds.ads.A01}/>}
       {visibleSections?.has('offers')?<a className="resident-offer-link" href="#offers-ui">
         <img src="assets/hd/commerce-v4-market.svg" alt="" width="224" height="149" fetchPriority="high" decoding="async"/>
         <span className="resident-offer-copy"><b>كل احتياجاتك<br/><strong>أقرب مما تتخيل</strong></b><small>محلات ومطاعم وخدمات وعروض في منطقتك</small></span>
