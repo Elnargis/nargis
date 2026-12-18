@@ -28,8 +28,8 @@ u = urlparse(sys.argv[1])
 host = u.hostname
 database = unquote((u.path or "").lstrip("/"))
 query = {key.lower() for key in parse_qs(u.query)}
-if query.intersection(("host", "hostaddr", "service")):
-    raise SystemExit("REFUSED: connection URI cannot override the local target through host/hostaddr/service parameters.")
+if query.intersection(("host", "hostaddr", "service", "password")):
+    raise SystemExit("REFUSED: connection URI cannot override the local target or embed a password.")
 if host not in ("localhost", "127.0.0.1", "::1"):
     raise SystemExit("REFUSED: restore target must be localhost/127.0.0.1/::1")
 if not database or database.lower() in ("postgres", "template0", "template1"):
