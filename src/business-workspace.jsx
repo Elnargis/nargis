@@ -16,10 +16,10 @@ export function BusinessForm({active,ready,routeHash,shared}) {
   const moveStep=n=>{setStep(n);setNotice('');requestAnimationFrame(()=>{formRef.current?.scrollIntoView({block:'start',behavior:'instant'});formRef.current?.querySelector('[data-step="'+n+'"] input')?.focus({preventScroll:true})});};
   useEffect(()=>{
     if(!active||!ready||typeof window.nargisBusinessFormData!=='function')return;
-    let cancelled=false;setState('loading');setNotice('');
-    window.nargisBusinessFormData(editId).then(data=>{if(cancelled)return;if(data.state!=='ready'){setState(data.state||'error');return;}setConfig({categories:data.categories,specialties:data.specialties,directorySections:data.directorySections||[],modes:data.modes});setForm(data.business);setState('ready');})
-      .catch(()=>{if(!cancelled)setState('error');});
-    return()=>{cancelled=true;};
+    let cancelled=false;const controller=new AbortController();setState('loading');setNotice('');
+    window.nargisBusinessFormData(editId,{signal:controller.signal}).then(data=>{if(cancelled||controller.signal.aborted)return;if(data.state!=='ready'){setState(data.state||'error');return;}setConfig({categories:data.categories,specialties:data.specialties,directorySections:data.directorySections||[],modes:data.modes});setForm(data.business);setState('ready');})
+      .catch(error=>{if(!cancelled&&!controller.signal.aborted&&error?.code!=='NARGIS_ABORTED'&&error?.name!=='AbortError')setState('error');});
+    return()=>{cancelled=true;controller.abort();};
   },[active,ready,editId,attempt]);
   if(!active)return null;
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
