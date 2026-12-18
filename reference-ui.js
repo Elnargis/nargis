@@ -515,6 +515,7 @@ window.nargisListingData=async function(kind,id,{signal}={}){
  p.id='eq.'+id;p.limit='1';
  const [row]=await api.rest(table,p,{signal});
  ensureActive();
+ if(requestEpoch!==listingDetailCacheEpoch){const error=new Error('Data changed during request');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
  if(!row)return null;
  listingDetailCache.delete(key);listingDetailCache.set(key,{at:Date.now(),value:row});
  while(listingDetailCache.size>listingDetailCacheMax)listingDetailCache.delete(listingDetailCache.keys().next().value);
