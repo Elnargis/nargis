@@ -17,7 +17,7 @@ export function useLoad(ready,loader,version,cacheKey=null,timeoutMs=0){
   if(cacheKey)window.addEventListener('nargis-admin-data-updated',onUpdated);
   const task=Promise.resolve().then(()=>loader(controller.signal));
   const guarded=Number.isFinite(timeoutMs)&&timeoutMs>0?Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('ADMIN_READ_TIMEOUT'))},timeoutMs)})]):task;
-  guarded.then(r=>{if(live)set(r)}).catch(()=>{if(live&&!cached)set({state:'error'})}).finally(()=>clearTimeout(timer));
+  guarded.then(r=>{if(live)set(r)}).catch(error=>{if(live&&!cached&&error?.code!=='NARGIS_STALE_READ'&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')set({state:'error'})}).finally(()=>clearTimeout(timer));
   return()=>{live=false;clearTimeout(timer);controller.abort();if(cacheKey)window.removeEventListener('nargis-admin-data-updated',onUpdated)};
  },[ready,version,cacheKey,timeoutMs,cacheRevision]);
  return data;
