@@ -3,9 +3,12 @@
  const splash=document.getElementById('boot-splash'),resume=document.getElementById('boot-resume');
  if(!splash||!resume)return;
  const DIAGNOSTICS_KEY='nargis-startup-diagnostics-v1';
- const safeResource=value=>{try{const u=new URL(value,location.href);return u.origin===location.origin?u.pathname:u.origin;}catch{return '';}};
+ const safeDiagnosticText=value=>String(value??'').replace(/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/g,'[email]').replace(/(?:\\+?20|0)?1[0125]\\d{8}/g,'[phone]').replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi,'[id]').replace(/(?:bearer\\s+|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/gi,'[credential]').replace(/[?#].*$/,'').slice(0,240);
+ const safeResource=value=>{try{const u=new URL(value,location.href);return safeDiagnosticText(u.origin===location.origin?u.pathname:u.origin).slice(0,160);}catch{return '';}};
  function record(type,detail={}){
-  const row={id:typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),at:new Date().toISOString(),type,role:document.body?.dataset.appRole||'unknown',page:location.pathname,...detail};
+  const row={id:typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),at:new Date().toISOString(),type:safeDiagnosticText(type).slice(0,64),role:document.body?.dataset.appRole||'unknown',page:safeDiagnosticText(location.pathname).slice(0,120)};
+  for(const key of ['message','resource','endpoint','method','scope'])if(detail[key]!=null)row[key]=safeDiagnosticText(detail[key]).slice(0,key==='message'?240:key==='resource'?160:120);
+  for(const key of ['line','column','status','durationMs','attempt','elapsedMs'])if(detail[key]!=null&&Number.isFinite(Number(detail[key])))row[key]=Number(detail[key]);
   try{const rows=JSON.parse(localStorage.getItem(DIAGNOSTICS_KEY)||'[]');rows.push(row);localStorage.setItem(DIAGNOSTICS_KEY,JSON.stringify(rows.slice(-30)));}catch{}
   try{console.error('[NARGIS startup]',row);}catch{}
   try{window.dispatchEvent(new CustomEvent('nargis-startup-diagnostic',{detail:row}));}catch{}
