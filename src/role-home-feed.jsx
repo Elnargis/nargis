@@ -35,13 +35,14 @@ function useRoleHomeFeed(role,active,ready) {
     const key=roleHomeKey(role),cached=roleHomeCache.get(key);
     if(typeof window.nargisRoleHomeFeed!=='function'){setFeed({state:'error'});return;}
     if(cached)setFeed(cached.value);else setFeed({state:'loading'});
-    let cancelled=false,timer;const epoch=roleHomeCacheEpoch;
+    let cancelled=false,timer;const epoch=roleHomeCacheEpoch,controller=new AbortController();
     const timeoutMs=isAdminReview?ADMIN_REVIEW_TIMEOUT_MS:ROLE_HOME_TIMEOUT_MS;
-    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('FEED_TIMEOUT')),timeoutMs);});
-    Promise.race([Promise.resolve().then(()=>window.nargisRoleHomeFeed(role)),timeout]).then(result=>{
+    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('FEED_TIMEOUT'));},timeoutMs);});
+    Promise.race([Promise.resolve().then(()=>window.nargisRoleHomeFeed(role,{signal:controller.signal})),timeout]).then(result=>{
       if((role==='control'||role==='business')&&epoch===roleHomeCacheEpoch&&result?.state==='ready')roleHomeCache.set(key,{at:Date.now(),value:result});
       if(!cancelled)setFeed(result);
     }).catch(error=>{
+      if(cancelled||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')return;
       if(!cancelled&&!cached){
         const code=String(error?.code||error?.message||'');
         const status=Number(error?.status||0);
@@ -57,7 +58,7 @@ function useRoleHomeFeed(role,active,ready) {
         setFeed({state:'error',message});
       }
     }).finally(()=>clearTimeout(timer));
-    return()=>{cancelled=true;clearTimeout(timer);};
+    return()=>{cancelled=true;clearTimeout(timer);controller.abort();};
   },[role,active,ready,reload,isAdminReview]);
   return {feed,retry:()=>{if(role==='control'||role==='business')clearRoleHomeCache();setReload(x=>x+1);}};
 }
