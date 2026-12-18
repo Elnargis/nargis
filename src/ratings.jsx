@@ -20,9 +20,11 @@ export function RatingStars({rating,reserve=false}){
 }
 
 const publicRatingCommentsCache=new Map();
+let publicRatingCommentsCacheEpoch=0;
 if(typeof window!=='undefined'){
- window.addEventListener('nargis-auth-changed',()=>publicRatingCommentsCache.clear());
- window.addEventListener('nargis-data-cache-invalidated',()=>publicRatingCommentsCache.clear());
+ const clearPublicRatingCommentsCache=()=>{publicRatingCommentsCacheEpoch++;publicRatingCommentsCache.clear();};
+ window.addEventListener('nargis-auth-changed',clearPublicRatingCommentsCache);
+ window.addEventListener('nargis-data-cache-invalidated',clearPublicRatingCommentsCache);
 }
 function PublicRatingComments({businessId}){
  const sentinel=useRef(null),[nearBusinessId,setNearBusinessId]=useState(''),[rows,setRows]=useState([]),[state,setState]=useState('idle'),[retry,setRetry]=useState(0);
@@ -38,15 +40,17 @@ function PublicRatingComments({businessId}){
  },[businessId]);
  useEffect(()=>{
   if(nearBusinessId!==businessId)return;
-  let active=true;setState('loading');
-  if(typeof window.nargisPublicRatingComments!=='function'){setState('error');return()=>{active=false};}
+  const controller=new AbortController(),cacheEpoch=publicRatingCommentsCacheEpoch;setState('loading');
+  if(typeof window.nargisPublicRatingComments!=='function'){setState('error');return()=>controller.abort();}
   window.nargisPublicRatingComments(businessId).then(data=>{
    const value=Array.isArray(data)?data:[];
+   if(controller.signal.aborted)return;
+   if(cacheEpoch!==publicRatingCommentsCacheEpoch){setRetry(value=>value+1);return;}
    publicRatingCommentsCache.set(businessId,{at:Date.now(),rows:value});
    while(publicRatingCommentsCache.size>20)publicRatingCommentsCache.delete(publicRatingCommentsCache.keys().next().value);
-   if(active){setRows(value);setState('ready');}
-  }).catch(()=>{if(active)setState('error');});
-  return()=>{active=false};
+   setRows(value);setState('ready');
+  }).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setState('error');});
+  return()=>controller.abort();
  },[businessId,nearBusinessId,retry]);
  const sentinelNode=<div ref={sentinel} className="public-rating-comments-sentinel" aria-hidden="true"/>;
  if(state==='idle')return sentinelNode;
