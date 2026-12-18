@@ -2,9 +2,10 @@ const CACHE='nargis-shell-react-vite-v3';
 const ROOT=new URL('./',self.location.href);
 const runtimeHost=ROOT.hostname;
 const runtimeRole=runtimeHost==='nargis-business.pages.dev'||runtimeHost.endsWith('.nargis-business.pages.dev')?'business':runtimeHost==='nargis-admin.pages.dev'||runtimeHost.endsWith('.nargis-admin.pages.dev')?'control':'resident';
+const ROLE_HTML=runtimeRole==='business'?'./business.html':runtimeRole==='control'?'./control.html':'./index.html';
 const ROLE_MANIFEST=runtimeRole==='business'?'./business.webmanifest':runtimeRole==='control'?'./control.webmanifest':'./manifest.webmanifest';
 const SHELL=[
- './','./index.html',
+ './',ROLE_HTML,
  './assets/brand/resident-install-v2-192.png','./assets/brand/resident-install-v2-512.png',
  './assets/brand/business-install-v2-192.png','./assets/brand/business-install-v2-512.png',
  './assets/brand/control-install-v2-192.png','./assets/brand/control-install-v2-512.png',
