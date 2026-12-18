@@ -228,7 +228,8 @@ window.nargisListingPhotoV5=async function(kind,id,owner=false,{signal}={}){
  if(!owner)params.status='eq.approved';
  const [row]=await api.rest('listing_photos_v5',params,{signal});
  if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
- if(!row)return null;
+ if(requestEpoch!==listingDetailCacheEpoch){const error=new Error('Data changed during request');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
+  if(!row)return null;
  const src=photoDataURL(row.image_b64);
  return src?{id:row.id,src,status:row.status,revision:row.review_revision}:null;
 };
@@ -366,7 +367,7 @@ window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}
  if(!businesses.length)return {state:'unavailable'};
  const params=(type,offset)=>({...queryParams(type,{area}),business_id:'eq.'+id,limit:'25',offset:String(offset*24)});
  const [items,offers,photos,availability]=await Promise.all([api.rest('catalog_items',params('catalog_items',ip),{signal}),api.rest('offers',params('offers',op),{signal}),api.rest('entity_photos',{select:'image_b64,business_id',business_id:'eq.'+id,status:'eq.approved',limit:'1'},{signal}).catch(error=>{if(signal?.aborted)throw error;return []}),api.rest('business_availability',{select:'state,expires_at',business_id:'eq.'+id,limit:'1'},{signal}).catch(error=>{if(signal?.aborted)throw error;return []})]);
- ensureActive();const value={state:'ready',business:businesses[0],items:items.slice(0,24),offers:offers.slice(0,24),hasMoreItems:items.length>24,hasMoreOffers:offers.length>24,itemPage:ip,offerPage:op,photo:photos[0]?.image_b64||null,availabilityText:availability?.[0]&&Date.parse(availability[0].expires_at)>Date.now()?availabilityText12(availability[0]):''};
+ ensureActive();if(requestEpoch!==residentStoreDataCacheEpoch){const error=new Error('Data changed during request');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}const value={state:'ready',business:businesses[0],items:items.slice(0,24),offers:offers.slice(0,24),hasMoreItems:items.length>24,hasMoreOffers:offers.length>24,itemPage:ip,offerPage:op,photo:photos[0]?.image_b64||null,availabilityText:availability?.[0]&&Date.parse(availability[0].expires_at)>Date.now()?availabilityText12(availability[0]):''};
  residentStoreDataCache.delete(cacheKey);residentStoreDataCache.set(cacheKey,{at:Date.now(),value});while(residentStoreDataCache.size>residentStoreDataCacheMax)residentStoreDataCache.delete(residentStoreDataCache.keys().next().value);
  return value;
 };
@@ -507,7 +508,7 @@ window.nargisListingData=async function(kind,id,{signal}={}){
  if(!validId(id)||!['product','offer'].includes(kind))return null;
  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
  ensureActive();
- const key=kind+'|'+id,cached=listingDetailCache.get(key);
+ const key=kind+'|'+id,requestEpoch=listingDetailCacheEpoch,cached=listingDetailCache.get(key);
  if(cached&&Date.now()-cached.at<listingDetailCacheTtlMs){ensureActive();listingDetailCache.delete(key);listingDetailCache.set(key,cached);return cached.value;}
  if(cached)listingDetailCache.delete(key);
  const table=kind==='offer'?'offers':'catalog_items',p=queryParams(table,{area:'all'});
