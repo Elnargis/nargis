@@ -615,17 +615,18 @@ async function smartAdAdminAllowed({signal}={}){
  const nargisBumpAdminReadEpochV1=key=>nargisAdminReadCacheEpochV1.set(key,(nargisAdminReadCacheEpochV1.get(key)||0)+1);
  const nargisAdminReadKeyV1=key=>api.identityKey()+'|'+key;
  function nargisAdminReadCacheClearV1(event){
-  const endpoint=String(event?.detail?.endpoint||'').split('?')[0];
-  if(!endpoint){const keys=new Set([...nargisAdminReadCacheV1.keys(),...nargisAdminReadInflightV1.keys()]);for(const full of keys){const key=full.slice(full.lastIndexOf('|')+1);nargisBumpAdminReadEpochV1(key);}nargisAdminReadCacheV1.clear();nargisAdminReadInflightV1.clear();return;}
-  const affected=[];
-  if(['/rest/v1/smart_broadcasts_v1','/rest/v1/categories','/rest/v1/admin_members','/rest/v1/rpc/notice_permissions_read_v2','/rest/v1/rpc/notice_permission_set_v2','/rest/v1/rpc/smart_broadcast_v2'].includes(endpoint))affected.push('broadcast-admin');
-  if(['/rest/v1/ad_campaigns_v1','/rest/v1/rpc/ad_admin_campaigns_read_v1','/rest/v1/rpc/ad_admin_summary_v1','/rest/v1/rpc/save_smart_ad_v1','/rest/v1/rpc/accept_ad_quote_v1','/rest/v1/rpc/convert_ad_request_v2'].includes(endpoint))affected.push('smart-ads-admin');
-  if(!affected.length)return;
+  const endpoint=String(event?.detail?.endpoint||'').split('?')[0],affected=[];
+  if(!endpoint)affected.push('broadcast-admin','smart-ads-admin');
+  else{
+   if(['/rest/v1/smart_broadcasts_v1','/rest/v1/categories','/rest/v1/admin_members','/rest/v1/rpc/notice_permissions_read_v2','/rest/v1/rpc/notice_permission_set_v2','/rest/v1/rpc/smart_broadcast_v2'].includes(endpoint))affected.push('broadcast-admin');
+   if(['/rest/v1/ad_campaigns_v1','/rest/v1/rpc/ad_admin_campaigns_read_v1','/rest/v1/rpc/ad_admin_summary_v1','/rest/v1/rpc/save_smart_ad_v1','/rest/v1/rpc/accept_ad_quote_v1','/rest/v1/rpc/convert_ad_request_v2'].includes(endpoint))affected.push('smart-ads-admin');
+  }
   for(const key of affected){
    const full=nargisAdminReadKeyV1(key);
    nargisBumpAdminReadEpochV1(key);
    nargisAdminReadCacheV1.delete(full);
    nargisAdminReadInflightV1.delete(full);
+   if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('nargis-admin-cache-invalidated',{detail:{key}}));
   }
  }
  function nargisAdminReadCachedV1(key,loader,ttl=15000){
