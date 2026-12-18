@@ -18,6 +18,7 @@ test('directory and offers resume refreshes use successful-load and duplicate-ev
   for (const source of [directory, offers]) {
     assert.match(source, /cooldown=lastSuccessfulLoad\.current\?60000:15000/);
     assert.match(source, /now-lastResumeRefresh\.current<1000/);
+    assert.match(source, /lastSuccessfulLoad\.current=Date\.now\(\)/);
     assert.match(source, /window\.addEventListener\('focus',refreshOnResume\)/);
     assert.match(source, /document\.addEventListener\('visibilitychange',visible\)/);
     assert.match(source, /window\.addEventListener\('nargis-demo-change',changed\)/);
