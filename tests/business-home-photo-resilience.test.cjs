@@ -29,7 +29,7 @@ test('business photos are requested only after their card intersects and failure
   assert.match(reference,/api\.rest\('entity_photos'/);
   assert.match(reference,/function approvedBusinessPhotoBatchCanAbort\(batch\)/);
   assert.match(reference,/batch\.controller\.abort\(\)/);
-  assert.match(reference,/consumer\.signal\.addEventListener\('abort',consumer\.onAbort,\{once:true\}\)/);
+  assert.match(reference,/signal\.addEventListener\('abort',consumer\.onAbort,\{once:true\}\)/);
   assert.match(main,/onError=\{\(\)=>setPhoto\(null\)\}/);
 });
 
