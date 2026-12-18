@@ -38,7 +38,7 @@ function PublicRatingComments({businessId}){
   if(!('IntersectionObserver' in window)){setNearBusinessId(businessId);return;}
   const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setNearBusinessId(businessId);observer.disconnect();}},{rootMargin:'160px'});
   observer.observe(target);return()=>observer.disconnect();
- },[businessId]);
+ },[businessId,cacheRevision]);
  useEffect(()=>{
   if(nearBusinessId!==businessId)return;
   const controller=new AbortController(),cacheEpoch=publicRatingCommentsCacheEpoch;setState('loading');
@@ -52,7 +52,7 @@ function PublicRatingComments({businessId}){
    setRows(value);setState('ready');
   }).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setState('error');});
   return()=>controller.abort();
- },[businessId,nearBusinessId,retry,cacheRevision]);
+ },[businessId,nearBusinessId,retry]);
  const sentinelNode=<div ref={sentinel} className="public-rating-comments-sentinel" aria-hidden="true"/>;
  if(state==='idle')return sentinelNode;
  if(state==='loading')return <>{sentinelNode}<p className="public-rating-status">جاري تحميل التعليقات المعتمدة…</p></>;
