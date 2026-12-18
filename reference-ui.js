@@ -162,11 +162,13 @@ window.nargisApprovedBusinessPhoto=async function(id){
 };
 // V5 listing photographs are fetched independently of shop photographs.
 function listingPhotoKeyV5(kind){return kind==='product'?'catalog_id':kind==='offer'?'offer_id':null;}
-window.nargisListingPhotoV5=async function(kind,id,owner=false){
+window.nargisListingPhotoV5=async function(kind,id,owner=false,{signal}={}){
  const key=listingPhotoKeyV5(kind);if(!key||!validId(id)||demoOn())return null;
+ if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
  const params={select:'id,image_b64,status,review_revision',[key]:'eq.'+id,limit:'1'};
  if(!owner)params.status='eq.approved';
- const [row]=await api.rest('listing_photos_v5',params);
+ const [row]=await api.rest('listing_photos_v5',params,{signal});
+ if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}
  if(!row)return null;
  const src=photoDataURL(row.image_b64);
  return src?{id:row.id,src,status:row.status,revision:row.review_revision}:null;
