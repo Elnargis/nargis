@@ -22,9 +22,13 @@ u = urlparse(sys.argv[1])
 host = (u.hostname or "").lower()
 user = unquote(u.username or "")
 database = unquote((u.path or "").lstrip("/"))
-query = {key.lower() for key in parse_qs(u.query)}
-if query.intersection(("host", "hostaddr", "service")):
-    raise SystemExit("REFUSED: source URI cannot override its pinned host or service.")
+query_values = parse_qs(u.query)
+query = {key.lower() for key in query_values}
+if query.intersection(("host", "hostaddr", "service", "password")):
+    raise SystemExit("REFUSED: source URI cannot override its pinned host/service or embed a password.")
+sslmode = (query_values.get("sslmode") or [""])[0].lower()
+if sslmode not in ("require", "verify-ca", "verify-full"):
+    raise SystemExit("REFUSED: source URI must require TLS with sslmode=require, verify-ca, or verify-full.")
 if database.lower() != "postgres":
     raise SystemExit("REFUSED: source URI must target the project's postgres database.")
 project_ref = "tvjghotcgsdzafnkeudn"
