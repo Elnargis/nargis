@@ -446,7 +446,7 @@ window.nargisSaveBusiness=async function(id,form){
  if(!enabledCategories.length||!activeIds.has(payload.category_id))throw Error('التصنيف الأساسي غير متاح حاليًا. اختار تصنيفًا ظاهرًا في الدليل.');
  const matches=await api.rest('business_subcategories',{select:'id',id:'eq.'+payload.subcategory_id,category_id:'eq.'+payload.category_id,enabled:'eq.true',limit:'1'});
  if(!matches.length)throw Error('التخصص غير متاح لهذا التصنيف. اختر تخصصًا آخر.');
- const [allowedMappings]=await Promise.all([api.rest('business_subcategory_directory_sections',{select:'section_id',subcategory_id:'eq.'+payload.subcategory_id,limit:'100'})]);
+ const allowedMappings=await api.rest('business_subcategory_directory_sections',{select:'section_id',subcategory_id:'eq.'+payload.subcategory_id,limit:'100'});
  const allowedExtraIds=new Set(allowedMappings.map(row=>row.section_id));
  const selected=[...new Set([...(Array.isArray(form.directory_section_ids)?form.directory_section_ids:[]),payload.category_id])];
  if(selected.length>3)throw Error('اختار التصنيف الأساسي ودليلين إضافيين بحد أقصى.');
