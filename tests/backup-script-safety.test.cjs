@@ -32,7 +32,7 @@ test('restore refuses databases with pre-existing user schemas and objects', () 
 });
 
 test('backup instructions distinguish database dumps from Storage object bytes', () => {
-  assert.match(readme, /Storage object files are not included|Storage object files/);
+  assert.match(readme, /ليست داخل pg_dump/);
   assert.match(readme, /tvjghotcgsdzafnkeudn/);
   assert.match(readme, /قاعدة Supabase CLI المحلية/);
   assert.match(readme, /مجلد الوجهة جديد/);
