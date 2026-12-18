@@ -3,7 +3,7 @@
  const splash=document.getElementById('boot-splash'),resume=document.getElementById('boot-resume');
  if(!splash||!resume)return;
  const DIAGNOSTICS_KEY='nargis-startup-diagnostics-v1';
- const safeDiagnosticText=value=>String(value??'').replace(/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/g,'[email]').replace(/(?:\\+?20|0)?1[0125]\\d{8}/g,'[phone]').replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi,'[id]').replace(/(?:bearer\\s+|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/gi,'[credential]').replace(/[?#].*$/,'').slice(0,240);
+ const safeDiagnosticText=value=>String(value??'').replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,'[email]').replace(/(?:\+?20|0)?1[0125]\d{8}/g,'[phone]').replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi,'[id]').replace(/(?:bearer\s+|sb_secret_|sb_publishable_)[A-Za-z0-9._-]+/gi,'[credential]').replace(/[?#].*$/,'').slice(0,240);
  const safeResource=value=>{try{const u=new URL(value,location.href);return safeDiagnosticText(u.origin===location.origin?u.pathname:u.origin).slice(0,160);}catch{return '';}};
  function record(type,detail={}){
   const row={id:typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),at:new Date().toISOString(),type:safeDiagnosticText(type).slice(0,64),role:document.body?.dataset.appRole||'unknown',page:safeDiagnosticText(location.pathname).slice(0,120)};
