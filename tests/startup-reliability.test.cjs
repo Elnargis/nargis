@@ -1,6 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const vm=require('node:vm');
 
 const sw=fs.readFileSync('sw.js','utf8');
 const startup=fs.readFileSync('startup.js','utf8');
@@ -40,6 +41,16 @@ test('startup failure is bounded, visible, recoverable and recorded locally',()=
  assert.doesNotMatch(startup,/page:location\.pathname,\.\.\.detail/);
  assert.match(startup,/serviceWorker\.getRegistrations/);
  assert.match(startup,/caches\.delete/);
+});
+
+test('startup diagnostic text redacts contact details, identifiers and credentials before local storage',()=>{
+ const line=startup.split('\\n').find(value=>value.includes('const safeDiagnosticText='));
+ assert.ok(line,'local diagnostic sanitizer must exist');
+ const context={};
+ vm.runInNewContext(line+'\\nglobalThis.sanitize=safeDiagnosticText;',context);
+ const value=context.sanitize('user@example.com 01012345678 123e4567-e89b-12d3-a456-426614174000 Bearer secret-token');
+ for(const secret of ['user@example.com','01012345678','123e4567-e89b-12d3-a456-426614174000','secret-token'])assert.equal(value.includes(secret),false,secret+' must be redacted');
+ for(const marker of ['[email]','[phone]','[id]','[credential]'])assert.ok(value.includes(marker),marker+' marker must remain');
 });
 
 test('API request failures are persisted without query-string or user data',()=>{
