@@ -392,7 +392,13 @@ async function residentGuestAds(browser) {
   });
   try {
     await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    try {
+      await page.waitForSelector('.resident-business-card', { timeout: 15000 });
+    } catch (error) {
+      const bodyText = await page.locator('body').innerText().catch(() => '');
+      process.stderr.write('GUEST ADS HOME DEBUG ' + JSON.stringify({ ...observed, bodyText: bodyText.slice(0, 1400) }) + '\\n');
+      throw error;
+    }
     await page.waitForSelector('.smart-ad-placement', { timeout: 15000 });
     await page.waitForFunction(() => document.querySelector('.smart-ad-placement img'), null, { timeout: 10000 });
     assert.equal(await page.locator('.smart-ad-placement').count() > 0, true, 'guest resident home must render a smart ad');
