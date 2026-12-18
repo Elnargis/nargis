@@ -19,6 +19,7 @@ test('backup source is pinned to the approved staging project and never overwrit
   assert.match(backup, /database\.lower\(\) != "postgres"/);
   assert.match(backup, /bgvexegmjzzwjnovikqx/);
   assert.match(backup, /Refusing to overwrite an existing backup directory/);
+  assert.match(backup, /command -v pg_restore/);
   assert.match(backup, /mkdir -m 700/);
 });
 
