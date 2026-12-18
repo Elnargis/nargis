@@ -524,9 +524,12 @@ window.nargisSmartAdCreative=async function(id,{signal}={}){
  return row||null;
 };
 
-async function smartAdAdminAllowed(){
-  const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'admin-operations'});if(!user)return 'signed-out';
-  const rows=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400,diagnosticScope:'admin-operations'});
+async function smartAdAdminAllowed({signal}={}){
+  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+  ensureActive();
+  const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'admin-operations'});ensureActive();if(!user)return 'signed-out';
+  const rows=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+user.id,limit:'1'},{timeoutMs:2400,diagnosticScope:'admin-operations',signal});
+  ensureActive();
   return rows.length?'ready':'unauthorized';
  }
  const nargisAdminReadCacheV1=new Map(),nargisAdminReadInflightV1=new Map();let nargisAdminReadCacheEpochV1=0;
@@ -656,13 +659,16 @@ window.nargisBroadcastRead=async function(){
    return {state:'ready',categories,history,permissions,stats:null};
   },15000);
  };
- window.nargisNoticeTargets=async function(kind,query='',page=0){
- if(await smartAdAdminAllowed()!=='ready')throw Error('غير مصرح');
+ window.nargisNoticeTargets=async function(kind,query='',page=0,{signal}={}){
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
+ if(await smartAdAdminAllowed({signal})!=='ready')throw Error('غير مصرح');
+ ensureActive();
  if(!['business','product','offer','post'].includes(kind)||!Number.isSafeInteger(page)||page<0||page>200)return {rows:[],hasMore:false};
  const table={business:'businesses',product:'catalog_items',offer:'offers',post:'community_posts'}[kind],term=cleanSearch(String(query||'').slice(0,80));
  const p=kind==='post'?{select:'id,title',status:'eq.approved',closed:'eq.false',expires_at:'gt.'+new Date().toISOString(),order:'created_at.desc,id.asc',...(term?smartSearchV51(term,['title','description']):{})}:queryParams(table,{q:term,area:'all'});
  p.limit='26';p.offset=String(page*25);
- const rows=await api.rest(table,p,{timeoutMs:2400,diagnosticScope:'notification-center'});if(!Array.isArray(rows))throw Error('تعذر تحميل العناصر');
+ const rows=await api.rest(table,p,{timeoutMs:2400,diagnosticScope:'notification-center',signal});ensureActive();if(!Array.isArray(rows))throw Error('تعذر تحميل العناصر');
  return {rows:rows.slice(0,25).filter(x=>validId(x.id)).map(x=>({id:x.id,label:x.title||x.name||'عنصر',business:x.businesses?.name||''})),hasMore:rows.length>25};
 };
 window.nargisBroadcast=async function(body){
