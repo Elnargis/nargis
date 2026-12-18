@@ -15,7 +15,7 @@ function backendHarness(fetch,initialUser='user-a'){
  const session={access_token:'token-'+initialUser,refresh_token:'refresh-'+initialUser,expires_at:2000000000,user:{id:initialUser}};
  const storage=new Map([['nargis-session-v2',JSON.stringify(session)]]);
  const window={addEventListener(){},dispatchEvent(){}};
- const context={window,URLSearchParams,Date,AbortSignal,setTimeout,clearTimeout,fetch,
+ const context={window,URLSearchParams,Date,AbortSignal,AbortController,setTimeout,clearTimeout,fetch,
   localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   sessionStorage:{getItem(){return null},setItem(){},removeItem(){}},console};
  vm.runInNewContext(instrumentedBackend,context);
@@ -90,7 +90,7 @@ test('approved business photo cache is cleared and an old pending batch cannot r
  let photoFetches=0;
  const window={addEventListener:(name,fn)=>listeners.set(name,fn)};
  const context={window,api:{rest:async()=>{photoFetches++;if(photoFetches===1)return new Promise(resolve=>pendingOld.push(resolve));return [{business_id:id,image_b64:base64}];}},
-  demoOn:()=>false,validId:x=>x===id,setTimeout:fn=>{const n=++timerId;timers.set(n,fn);return n;},clearTimeout:n=>timers.delete(n)};
+  demoOn:()=>false,validId:x=>x===id,AbortController,setTimeout:fn=>{const n=++timerId;timers.set(n,fn);return n;},clearTimeout:n=>timers.delete(n)};
  vm.runInNewContext(ui.slice(start,end)+';globalThis.__photoCache=approvedBusinessPhotoCache;globalThis.__flush=flushApprovedBusinessPhotos;',context);
  const oldPhoto=window.nargisApprovedBusinessPhoto(id);
  const oldFlush=context.__flush();
@@ -114,7 +114,7 @@ test('smart-ad catalogue cache is cleared on auth change and cannot satisfy anot
  assert.ok(start>=0&&end>start,'real catalogue reader exists');
  const listeners=new Map();let calls=0,resolveA,resolveB;
  const window={addEventListener:(name,fn)=>listeners.set(name,fn),nargisSmartAdList:()=>{calls++;return new Promise(resolve=>{if(calls===1)resolveA=resolve;else resolveB=resolve;});}};
- const context={window,Date};
+ const context={window,Date,AbortController};
  vm.runInNewContext('const catalogue=new Map();'+source.slice(start,end)+';globalThis.__catalogue=catalogue;globalThis.__readCatalogue=readCatalogue;',context);
  const old=context.__readCatalogue(['A01'],'user-a');
  await tick();
