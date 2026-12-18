@@ -437,7 +437,7 @@ window.nargisSmartAdList=async function(placements,{signal}={}){
   for(let start=0;start<eligible.length;start+=100){
    ensureActive();
    // Use the REST GET path: api.rpc sends POST and rejects guest sessions.
-   const chunk=eligible.slice(start,start+100),values=await api.rest('rpc/ad_delivery_load_v2',{p_ids:'{'+chunk.map(x=>x.id).join(',')+'}'});
+   const chunk=eligible.slice(start,start+100),values=await api.rest('rpc/ad_delivery_load_v2',{p_ids:'{'+chunk.map(x=>x.id).join(',')+'}'},{signal});
    ensureActive();
    for(const x of Array.isArray(values)?values:[]){if(!loads.has(x.campaign_id))loads.set(x.campaign_id,{});loads.get(x.campaign_id)[x.placement_id]=Math.max(0,Number(x.load_bucket)||0);}
   }
