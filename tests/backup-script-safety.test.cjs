@@ -30,6 +30,7 @@ test('restore refuses databases with pre-existing user schemas and objects', () 
   assert.match(restore, /pg_class/);
   assert.match(restore, /pg_proc/);
   assert.match(restore, /pg_type/);
+  assert.match(restore, /pg_restore --single-transaction --exit-on-error/);
   assert.doesNotMatch(restore, /pg_restore[^\n]*--clean/);
   assert.doesNotMatch(restore, /DROP DATABASE|DROP SCHEMA|TRUNCATE/i);
 });
