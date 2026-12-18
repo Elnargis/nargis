@@ -8,7 +8,7 @@ const roleSource = fs.readFileSync('scripts/n29-roles.js', 'utf8');
 
 test('photo DOM mutations are coalesced into one animation-frame observer pass', () => {
   assert.match(photoSource, /let photoObserveFrame=0;function scheduleObservePhotos\(\)\{if\(photoObserveFrame\)return;photoObserveFrame=requestAnimationFrame\(\(\)=>\{photoObserveFrame=0;observePhotos\(\)\}\)\}/);
-  assert.match(photoSource, /new MutationObserver\(scheduleObservePhotos\)\.observe\(main,\{childList:true,subtree:true\}\)/);
+  assert.match(photoSource, /const photoMutation=new MutationObserver\(scheduleObservePhotos\);photoMutation\.observe\(main,\{childList:true,subtree:true\}\)/);
   assert.doesNotMatch(photoSource, /new MutationObserver\(observePhotos\)/);
 });
 
