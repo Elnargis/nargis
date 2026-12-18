@@ -88,7 +88,9 @@ test('resident photo loader batches approved IDs and keeps an identity-cleared 3
  assert.match(ui,/setTimeout\(flushApprovedBusinessPhotos,30\)/);
  assert.match(ui,/approvedBusinessPhotoCache\.size>30/);
  assert.match(ui,/approvedBusinessPhotoInFlight\.clear\(\)/);
- assert.match(ui,/approvedBusinessPhotoInFlight\.get\(id\)===entry/);\n assert.match(ui,/entry\.consumers\.size/);\n assert.match(ui,/batch\.controller\.abort\(\)/);
+ assert.match(ui,/approvedBusinessPhotoInFlight\.get\(id\)===entry/);
+ assert.match(ui,/entry\.consumers\.size/);
+ assert.match(ui,/batch\.controller\.abort\(\)/);
  assert.match(ui,/addEventListener\('nargis-auth-changed'/);
  const photo=ui.slice(ui.indexOf('window.nargisApprovedBusinessPhoto=async'),ui.indexOf('// V5 listing photographs'));
  assert.doesNotMatch(photo,/business_id:'eq\.'\+id,status:'eq\.approved',limit:'1'/);
@@ -101,7 +103,8 @@ test('resident home starts from cached section IDs, preserves skeletons and thro
  assert.match(home,/now-lastSuccessfulLoad\.current>=60000/);
  assert.equal((home.match(/onClick=\{retryHome\}/g)||[]).length,2);
  assert.match(home,/الاتصال بطيء، ما زلنا نحمّل/);
- assert.doesNotMatch(home,/HomeAds/);\n assert.match(home,/homeAds\.ads\.A01&&<SmartPlacement placement="A01"/);
+ assert.doesNotMatch(home,/HomeAds/);
+ assert.match(home,/homeAds\.ads\.A01&&<SmartPlacement placement="A01"/);
  const ref=fs.readFileSync('reference-ui.js','utf8');
  assert.match(ref,/nargisCachedVisibleSectionIds=\(\)=>/);
  assert.match(ref,/nargisVisibleSectionIds=async function/);
