@@ -22,12 +22,22 @@ if [[ -z "${PGPASSWORD:-}" ]]; then
 fi
 
 python3 - "$NARGIS_LOCAL_TEST_DB_URL" <<'PY'
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 import sys
-host = urlparse(sys.argv[1]).hostname
+u = urlparse(sys.argv[1])
+host = u.hostname
+query = parse_qs(u.query)
+if any(key in query for key in ("host", "hostaddr", "service")):
+    raise SystemExit("REFUSED: connection URI cannot override the local target through host/hostaddr/service parameters.")
 if host not in ("localhost", "127.0.0.1", "::1"):
     raise SystemExit("REFUSED: restore target must be localhost/127.0.0.1/::1")
 PY
+for name in PGHOST PGHOSTADDR PGSERVICE PGSERVICEFILE; do
+  if [[ -n "${!name:-}" ]]; then
+    echo "REFUSED: unset $name before running a local restore test." >&2
+    exit 1
+  fi
+done
 
 echo "[1/5] Verify backup checksums..."
 python3 - "$BACKUP_DIR" <<'PY'
@@ -47,10 +57,17 @@ PY
 
 echo "[2/5] Refuse non-empty databases..."
 EXISTING="$(psql -X -v ON_ERROR_STOP=1 -At --dbname "$NARGIS_LOCAL_TEST_DB_URL" -c "
- SELECT count(*) FROM pg_tables
- WHERE schemaname NOT IN ('pg_catalog','information_schema');")"
+ SELECT
+   (SELECT count(*) FROM pg_namespace
+     WHERE nspname NOT IN ('pg_catalog','information_schema','public','pg_toast'))
+ + (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+     WHERE n.nspname='public')
+ + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+     WHERE n.nspname='public')
+ + (SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
+     WHERE n.nspname='public' AND t.typtype IN ('c','d','e','r'));")"
 if [[ "$EXISTING" != "0" ]]; then
-  echo "REFUSED: target DB contains $EXISTING user tables; create a fresh empty database." >&2
+  echo "REFUSED: target DB contains $EXISTING non-empty user schema/object entries; use a fresh plain PostgreSQL database." >&2
   exit 1
 fi
 
