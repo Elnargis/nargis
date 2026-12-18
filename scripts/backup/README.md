@@ -13,7 +13,7 @@
 
 ## 1) تجهيز اتصال المصدر
 
-استخدم URI الخاص بمشروع **nargis-phone-staging** فقط، لكن **احذف كلمة المرور منه**. السكريبت يتحقق من أن URI يطابق Project Ref `tvjghotcgsdzafnkeudn` ويرفض مشروع الإنتاج القديم `bgvexegmjzzwjnovikqx` وأي مشروع آخر. لا تضع كلمة مرور في السكريبتات أو ملفات المشروع أو سطر الأوامر. عيّن متغير البيئة في جلسة Terminal الحالية فقط:
+استخدم URI الخاص بمشروع **nargis-phone-staging** فقط، لكن **احذف كلمة المرور منه**. السكريبت يقبل فقط المضيف المباشر `db.tvjghotcgsdzafnkeudn.supabase.co` أو مضيف Supabase Pooler مع اسم مستخدم يحتوي Project Ref `tvjghotcgsdzafnkeudn`، ويرفض مشروع الإنتاج القديم `bgvexegmjzzwjnovikqx` وأي مضيف آخر. لا تضع كلمة مرور في السكريبتات أو ملفات المشروع أو سطر الأوامر. عيّن متغير البيئة في جلسة Terminal الحالية فقط:
 
 ```bash
 export NARGIS_SOURCE_DB_URL='postgresql://USER@HOST:5432/postgres'
