@@ -91,7 +91,7 @@ function legacyShell() {
       console.log('PERF V5 runtime raw='+Buffer.byteLength(runtime)+' compact='+Buffer.byteLength(compact)+' gzip_before='+gzipSync(runtime).length+' gzip_after='+gzipSync(compact).length+' br_before='+brotliCompressSync(runtime).length+' br_after='+brotliCompressSync(compact).length+' version='+runtimeVersion);
       writeFileSync(path.join(out,'legacy-runtime.js'),compact);
       const roleURLs={};
-      for(const role of ['business','control']){
+      for(const role of ['resident','business','control']){
         const file='legacy-'+role+'.js';
         const code=(await transformWithEsbuild(roleParts[role],file,{target:'esnext',charset:'utf8',minifyWhitespace:true,minifyIdentifiers:false,minifySyntax:false,legalComments:'inline',sourcemap:false})).code;
         if(!code)throw Error('Missing role code '+role);
