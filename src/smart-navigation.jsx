@@ -12,11 +12,37 @@ import {origins,rememberRouteOrigin} from './navigation-core.jsx';
 export function BackLink({fallback='#home'}){return <a className="form-back" href={origins.get(location.hash)||fallback}>‹ رجوع</a>}
 function useReducedMotion(){const [reduced,setReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);useEffect(()=>{const media=matchMedia('(prefers-reduced-motion: reduce)');const change=()=>setReduced(media.matches);media.addEventListener('change',change);return()=>media.removeEventListener('change',change)},[]);return reduced;}
 function AdMedia({row,admin=false,playing=false}){const video=useRef(null);const [src,setSrc]=useState(null),[failed,setFailed]=useState(false);useEffect(()=>{const controller=new AbortController();setSrc(null);setFailed(false);Promise.resolve().then(()=>window.nargisAdMedia(row.slot,admin,{signal:controller.signal})).then(m=>{if(!controller.signal.aborted){const media=safeMedia(m);setSrc(media);setFailed(!media)}}).catch(()=>{if(!controller.signal.aborted)setFailed(true)});return()=>controller.abort()},[row.slot,row.media_type,admin]);useEffect(()=>{const element=video.current;if(!element)return;if(playing&&!admin)element.play().catch(()=>{});else element.pause()},[src,playing,admin]);if(!src)return <div className="ad-media-placeholder" role="status">{failed?'وسائط الإعلان غير متاحة':'جاري تحميل الإعلان…'}</div>;return row.media_type==='video/mp4'?<video ref={video} src={src} muted loop controls={admin} playsInline preload="metadata" aria-label={row.title}/>:<img src={src} alt={row.title} decoding="async"/>}
-export function AdCreative({row,sourceRow=row,src=null,mediaType,preview=false,playing=false}) {
+export function AdCreative({row,sourceRow=row,src=null,mediaType,preview=false,playing=false,revision=0}) {
  const type=mediaType||sourceRow.media_type;
- return <>{src?(type==='video/mp4'?<video src={src} muted playsInline controls preload="metadata" aria-label={row.title||'معاينة الفيديو'}/>:<img src={src} alt={row.title||'معاينة الإعلان'}/>):sourceRow.title?<AdMedia key={sourceRow.slot} row={sourceRow} admin={preview} playing={playing}/>:<div className="ad-media-placeholder ad-empty-art">ارفع صورة أو فيديو لمعاينة الإعلان هنا</div>}<span className="ad-caption">{row.title||'عنوان الإعلان'} <b>‹</b></span></>
+ return <>{src?(type==='video/mp4'?<video src={src} muted playsInline controls preload="metadata" aria-label={row.title||'معاينة الفيديو'}/>:<img src={src} alt={row.title||'معاينة الإعلان'}/>):sourceRow.title?<AdMedia key={sourceRow.slot+'|'+revision} row={sourceRow} admin={preview} playing={playing}/>:<div className="ad-media-placeholder ad-empty-art">ارفع صورة أو فيديو لمعاينة الإعلان هنا</div>}<span className="ad-caption">{row.title||'عنوان الإعلان'} <b>‹</b></span></>
 }
-export function HomeAds({ready}){const [ads,setAds]=useState([]),[index,setIndex]=useState(0),[paused,setPaused]=useState(false);const start=useRef(null),reduced=useReducedMotion();const [visible,setVisible]=useState(()=>!document.hidden);useEffect(()=>{const change=()=>setVisible(!document.hidden);document.addEventListener('visibilitychange',change);return()=>document.removeEventListener('visibilitychange',change)},[]);useEffect(()=>{if(!ready)return;const controller=new AbortController();window.nargisAdsRead(false,{signal:controller.signal}).then(r=>{if(!controller.signal.aborted)setAds((r.rows||[]).filter(adHref).slice(0,3))}).catch(()=>{});return()=>controller.abort()},[ready]);useEffect(()=>{if(ads.length<2||paused||reduced||!visible)return;const t=setInterval(()=>{if(!document.hidden)setIndex(i=>(i+1)%ads.length)},5000);return()=>clearInterval(t)},[ads.length,paused,reduced,visible]);if(!ads.length)return null;const row=ads[index%ads.length],href=adHref(row);return <section className="home-ad-section" aria-label="إعلانات النرجس"><div className="resident-section-head"><h2>إعلانات الحي</h2><small>إعلان</small></div><a className="home-ad-frame" href={href} target={row.target_kind==='external'?'_blank':undefined} rel={row.target_kind==='external'?'noopener noreferrer':undefined} onTouchStart={e=>{start.current=e.touches[0].clientX}} onTouchEnd={e=>{if(start.current!=null){const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>40){e.preventDefault();setIndex(i=>(i+(dx>0?1:ads.length-1))%ads.length)}start.current=null}}} aria-label={row.title}><AdCreative row={row} playing={!paused&&!reduced&&visible}/></a>{(ads.length>1||row.media_type==='video/mp4')&&<div className="ad-controls">{ads.map((a,i)=><button type="button" key={a.slot} aria-label={'الإعلان '+(i+1)} aria-pressed={i===index%ads.length} onClick={()=>setIndex(i)}/>)}{!reduced&&<button type="button" className="ad-pause" aria-pressed={paused} onClick={()=>setPaused(x=>!x)}>{paused?'تشغيل':'إيقاف'}</button>}</div>}</section>}
+export function HomeAds({ready}){
+ const [ads,setAds]=useState([]),[index,setIndex]=useState(0),[paused,setPaused]=useState(false),[mediaRevision,setMediaRevision]=useState(0);
+ const start=useRef(null),reduced=useReducedMotion(),[visible,setVisible]=useState(()=>!document.hidden);
+ useEffect(()=>{const change=()=>setVisible(!document.hidden);document.addEventListener('visibilitychange',change);return()=>document.removeEventListener('visibilitychange',change)},[]);
+ useEffect(()=>{
+  if(!ready)return;
+  let live=true,controller=null;
+  const load=()=>{
+   controller?.abort();controller=new AbortController();
+   window.nargisAdsRead(false,{signal:controller.signal}).then(result=>{
+    if(!live||controller.signal.aborted)return;
+    const rows=(result.rows||[]).filter(adHref).slice(0,3);
+    setAds(rows);setIndex(current=>rows.length?Math.min(current,rows.length-1):0);
+   }).catch(()=>{});
+  };
+  const invalidate=event=>{
+   const endpoint=String(event?.detail?.endpoint||'').split('?')[0];
+   if(!endpoint||endpoint==='/rest/v1/home_ad_slots'){setMediaRevision(value=>value+1);load();}
+  };
+  load();window.addEventListener('nargis-data-cache-invalidated',invalidate);
+  return()=>{live=false;controller?.abort();window.removeEventListener('nargis-data-cache-invalidated',invalidate)};
+ },[ready]);
+ useEffect(()=>{if(ads.length<2||paused||reduced||!visible)return;const timer=setInterval(()=>{if(!document.hidden)setIndex(i=>(i+1)%ads.length)},5000);return()=>clearInterval(timer)},[ads.length,paused,reduced,visible]);
+ if(!ads.length)return null;
+ const row=ads[index%ads.length],href=adHref(row);
+ return <section className="home-ad-section" aria-label="إعلانات النرجس"><div className="resident-section-head"><h2>إعلانات الحي</h2><small>إعلان</small></div><a className="home-ad-frame" href={href} target={row.target_kind==='external'?'_blank':undefined} rel={row.target_kind==='external'?'noopener noreferrer':undefined} onTouchStart={e=>{start.current=e.touches[0].clientX}} onTouchEnd={e=>{if(start.current!=null){const dx=e.changedTouches[0].clientX-start.current;if(Math.abs(dx)>40){e.preventDefault();setIndex(i=>(i+(dx>0?1:ads.length-1))%ads.length)}start.current=null}}} aria-label={row.title}><AdCreative row={row} playing={!paused&&!reduced&&visible} revision={mediaRevision}/></a>{(ads.length>1||row.media_type==='video/mp4')&&<div className="ad-controls">{ads.map((ad,i)=><button type="button" key={ad.slot} aria-label={'الإعلان '+(i+1)} aria-pressed={i===index%ads.length} onClick={()=>setIndex(i)}/>)}{!reduced&&<button type="button" className="ad-pause" aria-pressed={paused} onClick={()=>setPaused(x=>!x)}>{paused?'تشغيل':'إيقاف'}</button>}</div>}</section>
+}
 export function ListingDetail({ready,hash}){
  const [,kind,id]=hash.slice(1).split('/');
  const [row,setRow]=useState(undefined),[error,setError]=useState(false),[retry,setRetry]=useState(0);
