@@ -11,22 +11,22 @@ test('development and build share one runtime generator, development requires st
  assert.match(config,/Cache-Control','no-store'/);
  assert.match(fs.readFileSync('app.js','utf8'),/!window\.nargisDevRuntime&&'serviceWorker'/);
 });
-test('installed service worker serves matching cached HTML for all three roles and falls back to network on cache miss',async()=>{
- const handlers={},calls=[];
- const cache=new Map();
- const context={URL,Response,Request,self:{location:{href:'https://example.invalid/sw.js'},addEventListener:(event,fn)=>handlers[event]=fn},caches:{open:async()=>({match:async key=>cache.get(key)})},fetch:async request=>{calls.push(request.url);return {ok:true,version:'network'}}};
+test('installed service worker refreshes the active role HTML and falls back to that cache offline',async()=>{
+ const handlers={},calls=[],writes=[],cache=new Map();
+ const cacheStore={match:async key=>cache.get(String(key)),put:async(key,value)=>{writes.push(String(key));cache.set(String(key),value);}};
+ const context={URL,Response,Request,self:{location:{href:'https://nargis-business.pages.dev/sw.js'},addEventListener:(event,fn)=>handlers[event]=fn},caches:{open:async()=>cacheStore},fetch:async(request,options)=>{calls.push({url:request.url,cache:options?.cache});return new Response('fresh-business-html',{status:200})}};
  vm.runInNewContext(fs.readFileSync('sw.js','utf8'),context);
- const navigate=async path=>{let response;handlers.fetch({request:{url:'https://example.invalid/'+path,method:'GET',mode:'navigate'},respondWith:p=>response=p});return await response};
- for(const page of ['index.html','business.html','control.html']){
-  cache.set('https://example.invalid/'+page,{version:page});
-  assert.equal((await navigate(page)).version,page);
- }
- assert.equal((await navigate('business')).version,'business.html');
- cache.set('https://example.invalid/',{version:'root'});
- assert.equal((await navigate('')).version,'root');
- assert.equal((await navigate('?utm_source=chatgpt.com')).version,'root');
- assert.equal(calls.length,0);
- cache.clear();assert.equal((await navigate('control.html')).version,'network');
+ const navigate=async path=>{let response;handlers.fetch({request:{url:'https://nargis-business.pages.dev/'+path,method:'GET',mode:'navigate'},respondWith:p=>response=p});return await response;};
+ const fresh=await navigate('index.html');
+ assert.equal(await fresh.text(),'fresh-business-html');
  assert.equal(calls.length,1);
- assert.equal(await navigate('api/private'),undefined);
+ assert.equal(calls[0].cache,'no-store');
+ assert.deepEqual(writes,['https://nargis-business.pages.dev/index.html']);
+ context.fetch=async()=>{throw new Error('offline');};
+ const offline=await navigate('index.html');
+ assert.equal(await offline.text(),'fresh-business-html');
+ assert.equal(calls.length,1);
+ const apiRequest={url:'https://nargis-business.pages.dev/api/private',method:'GET',mode:'cors'};
+ let ignored='unset';handlers.fetch({request:apiRequest,respondWith:()=>{ignored='handled';}});
+ assert.equal(ignored,'unset');
 });
