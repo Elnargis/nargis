@@ -18,6 +18,8 @@ test('Vite injects per-role initial assets into the service worker manifest',()=
  assert.equal(vite.includes('const shellMarker'),false);
  assert.match(sw,/const ROLE_INITIAL=\{\}/);
  assert.match(sw,/ACTIVE_ROLE_INITIAL=ROLE_INITIAL\[runtimeRole\]\|\|\[\]/);
+ assert.match(sw,/ACTIVE_ROLE_RUNTIME=ROLE_RUNTIME\[runtimeRole\]\|\|null/);
+ assert.match(sw,/ACTIVE_ROLE_RUNTIME\?\[ACTIVE_ROLE_RUNTIME\]/);
  assert.match(sw,/SHELL,\.\.\.ACTIVE_ROLE_INITIAL/);
 });
 
@@ -31,7 +33,7 @@ test('service worker precaches only the active Pages role entry and manifest',()
  assert.doesNotMatch(shell[1],/\.\/(?:business|control)\.html/);
  assert.doesNotMatch(shell[1],/\.\/(?:business|control|manifest)\.webmanifest/);
  assert.match(shell[1],/ROLE_MANIFEST/);
- assert.match(sw,/c\.addAll\(\[\.\.\.SHELL,\.\.\.ACTIVE_ROLE_INITIAL\]/);
+ assert.match(sw,/c\.addAll\(\[\.\.\.SHELL,\.\.\.ACTIVE_ROLE_INITIAL,\.\.\.\(ACTIVE_ROLE_RUNTIME\?\[ACTIVE_ROLE_RUNTIME\]:\[\]\)\]/);
 });
 
 test('navigation fetches current HTML before falling back to cache',()=>{
