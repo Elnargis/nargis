@@ -16,14 +16,14 @@ const groups={
 const assignedGroups={
  resident:[
   ['window.nargisHomeFeed=async function(forceRefresh=false){','// The React discovery cards request',['nargisHomeFeed'],[],[]],
-  ["window.nargisOpenDirectory=(q='',cat='')=>videoOpenDirectory(q,cat);",'window.nargisRoleHomeFeed=async function(role){',['nargisOpenDirectory','nargisSaveFavorite'],[],[]],
+  ["window.nargisOpenDirectory=(q='',cat='')=>videoOpenDirectory(q,cat);",'window.nargisRoleHomeFeed=async function(role,{signal}={}){',['nargisOpenDirectory','nargisSaveFavorite'],[],[]],
   ['window.nargisCachedVisibleSectionIds=()=>{','window.nargisDirectorySelection=()=>',['nargisCachedVisibleSectionIds','nargisVisibleSectionIds'],[],[]],
-  ['window.nargisDirectorySelection=()=>',"window.nargisOffersFeed=async function({q='',cat='',page=0}={}){",['nargisDirectorySelection','nargisDirectoryUpdate','nargisDirectoryFilters','nargisDirectorySpecialties','nargisCancelDirectoryPage','nargisDirectoryPage'],['directoryPageRequestEpoch'],[]],
-  ["window.nargisOffersFeed=async function({q='',cat='',page=0}={}){",'window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0){',['nargisOffersFeed','nargisOfferCategories'],[],[]],
-  ['window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0){','const businessSocialHosts={',['nargisResidentStoreData','nargisStoreLoyalty','nargisJoinStoreLoyalty','nargisRecordStoreInteraction'],[],[]],
+  ['window.nargisDirectorySelection=()=>',"window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){",['nargisDirectorySelection','nargisDirectoryUpdate','nargisDirectoryFilters','nargisDirectorySpecialties','nargisCancelDirectoryPage','nargisDirectoryPage'],['directoryPageRequestEpoch'],[]],
+  ["window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){",'window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}={}){',['nargisOffersFeed','nargisOfferCategories'],[],[]],
+  ['window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}={}){','const businessSocialHosts={',['nargisResidentStoreData','nargisStoreLoyalty','nargisJoinStoreLoyalty','nargisRecordStoreInteraction'],[],[]],
   ['window.nargisRecordSearchInterest=async function(topics,area,session){','window.nargisMerchantSearchInterest=async function(id){',['nargisRecordSearchInterest'],[],[]],
   ['window.nargisRecordSmartAd=async function(id,placement,event,session){','window.nargisGrowthRead=async function(admin=false){',['nargisRecordSmartAd'],[],[]],
-  ['window.nargisListingData=async function(kind,id){','window.nargisAdsRead=async function(admin=false){',['nargisListingData'],[],[]]
+  ['window.nargisListingData=async function(kind,id){','window.nargisAdsRead=async function(admin=false,{signal}={}){',['nargisListingData'],[],[]]
  ],
  control:[
   ['window.nargisGrowthQuote=async function(id,body){','window.nargisGrowthAccept=async function(id,price){',['nargisGrowthQuote'],[],[]],
