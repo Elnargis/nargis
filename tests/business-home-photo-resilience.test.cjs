@@ -27,7 +27,9 @@ test('business photos are requested only after their card intersects and failure
   assert.match(main,/new IntersectionObserver\(entries=>\{if\(entries\.some\(entry=>entry\.isIntersecting\)\)\{observer\.disconnect\(\);load\(\);\}\}/);
   assert.match(reference,/async function flushApprovedBusinessPhotos/);
   assert.match(reference,/api\.rest\('entity_photos'/);
-  assert.match(reference,/function approvedBusinessPhotoBatchCanAbort\(batch\)/);\n  assert.match(reference,/batch\.controller\.abort\(\)/);\n  assert.match(reference,/consumer\.signal\.addEventListener\('abort',consumer\.onAbort,\{once:true\}\)/);
+  assert.match(reference,/function approvedBusinessPhotoBatchCanAbort\(batch\)/);
+  assert.match(reference,/batch\.controller\.abort\(\)/);
+  assert.match(reference,/consumer\.signal\.addEventListener\('abort',consumer\.onAbort,\{once:true\}\)/);
   assert.match(main,/onError=\{\(\)=>setPhoto\(null\)\}/);
 });
 
