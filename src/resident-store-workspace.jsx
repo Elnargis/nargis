@@ -41,9 +41,9 @@ export function createResidentStore(shared) {
     const ratings=useRatingSummaries(result.business?[result.business]:[],active&&ready&&result.state==='ready');
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisResidentStoreData!=='function')return;
-      let cancelled=false;setResult({state:'loading'});
-      window.nargisResidentStoreData(id,itemPage,offerPage).then(data=>{if(!cancelled){setResult(data);if(data.state==='ready'){window.nargisRecordStoreInteraction?.(id,'view');if(data.items.length||data.offers.length)window.nargisRecordStoreInteraction?.(id,'catalog');}}}).catch(()=>{if(!cancelled)setResult({state:'error'});});
-      return()=>{cancelled=true;};
+      let cancelled=false;const controller=new AbortController();setResult({state:'loading'});
+      window.nargisResidentStoreData(id,itemPage,offerPage,{signal:controller.signal}).then(data=>{if(!cancelled){setResult(data);if(data.state==='ready'){window.nargisRecordStoreInteraction?.(id,'view');if(data.items.length||data.offers.length)window.nargisRecordStoreInteraction?.(id,'catalog');}}}).catch(error=>{if(!cancelled&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setResult({state:'error'});});
+      return()=>{cancelled=true;controller.abort();};
     },[active,ready,id,itemPage,offerPage,retry]);
     const detailAds=useSmartPlacements(active&&ready&&result.state==='ready',['A08'],{page:'detail',query:result.business?.name||'',category:result.business?.category_id||'',businessId:result.business?.id});
     if(!active)return null;
