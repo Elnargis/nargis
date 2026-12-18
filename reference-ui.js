@@ -635,7 +635,8 @@ async function smartAdAdminAllowed({signal}={}){
    if(nargisAdminReadInflightV1.has(full))return nargisAdminReadInflightV1.get(full);
    const epoch=nargisAdminReadCacheEpochV1.get(key)||0;
    const task=Promise.resolve().then(loader).then(data=>{
-    if(epoch===(nargisAdminReadCacheEpochV1.get(key)||0)&&data?.state==='ready'){
+    if(epoch!==(nargisAdminReadCacheEpochV1.get(key)||0)){const error=new Error('Admin data changed during request');error.code='NARGIS_STALE_READ';throw error;}
+    if(data?.state==='ready'){
      nargisAdminReadCacheV1.set(full,{at:Date.now(),value:data});
      if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('nargis-admin-data-updated',{detail:{key,data}}));
     }
