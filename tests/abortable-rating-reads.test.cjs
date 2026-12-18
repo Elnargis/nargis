@@ -14,9 +14,15 @@ test('rating summary hooks abort obsolete requests and ignore abort errors', () 
 
 test('public rating comments abort obsolete reads and refresh after invalidation', () => {
   assert.match(ratings, /window\.nargisPublicRatingComments\(businessId,\{signal:controller\.signal\}\)/);
-  assert.match(ratings, /\[businessId,nearBusinessId,retry,cacheRevision\]/);
+  assert.match(ratings, /\[businessId,cacheRevision\]/);
+  assert.match(ratings, /\[businessId,nearBusinessId,retry\]/);
   assert.match(ratings, /nargis-auth-changed/);
   assert.match(ratings, /nargis-data-cache-invalidated/);
+});
+
+test('public rating comment RPC receives the AbortSignal', () => {
+  assert.match(backend, /window\.nargisPublicRatingComments=async \(businessId,\{signal\}=\{\}\)/);
+  assert.match(backend, /business_rating_public_comments',[\s\S]*?\{timeoutMs:4500,signal\}/);
 });
 
 test('rating summary backend shares requests safely across independent consumers', () => {
