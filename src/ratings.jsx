@@ -20,9 +20,11 @@ export function RatingStars({rating,reserve=false}){
 }
 
 const publicRatingCommentsCache=new Map();
+let publicRatingCommentsCacheEpoch=0;
 if(typeof window!=='undefined'){
- window.addEventListener('nargis-auth-changed',()=>publicRatingCommentsCache.clear());
- window.addEventListener('nargis-data-cache-invalidated',()=>publicRatingCommentsCache.clear());
+ const clearPublicRatingCommentsCache=()=>{publicRatingCommentsCacheEpoch++;publicRatingCommentsCache.clear();};
+ window.addEventListener('nargis-auth-changed',clearPublicRatingCommentsCache);
+ window.addEventListener('nargis-data-cache-invalidated',clearPublicRatingCommentsCache);
 }
 function PublicRatingComments({businessId}){
  const sentinel=useRef(null),[nearBusinessId,setNearBusinessId]=useState(''),[rows,setRows]=useState([]),[state,setState]=useState('idle'),[retry,setRetry]=useState(0);
@@ -38,11 +40,12 @@ function PublicRatingComments({businessId}){
  },[businessId]);
  useEffect(()=>{
   if(nearBusinessId!==businessId)return;
-  const controller=new AbortController();setState('loading');
+  const controller=new AbortController(),cacheEpoch=publicRatingCommentsCacheEpoch;setState('loading');
   if(typeof window.nargisPublicRatingComments!=='function'){setState('error');return()=>controller.abort();}
   window.nargisPublicRatingComments(businessId,{signal:controller.signal}).then(data=>{
    const value=Array.isArray(data)?data:[];
    if(controller.signal.aborted)return;
+   if(cacheEpoch!==publicRatingCommentsCacheEpoch){setRetry(value=>value+1);return;}
    publicRatingCommentsCache.set(businessId,{at:Date.now(),rows:value});
    while(publicRatingCommentsCache.size>20)publicRatingCommentsCache.delete(publicRatingCommentsCache.keys().next().value);
    setRows(value);setState('ready');
