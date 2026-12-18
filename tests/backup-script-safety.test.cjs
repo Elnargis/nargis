@@ -12,7 +12,9 @@ test('backup source is pinned to the approved staging project and never overwrit
   assert.match(backup, /tvjghotcgsdzafnkeudn/);
   assert.match(backup, /db\.\{project_ref\}\.supabase\.co/);
   assert.match(backup, /pooler\.supabase\.com/);
-  assert.match(backup, /query\.intersection\(\("host", "hostaddr", "service"\)\)/);
+  assert.match(backup, /query\.intersection\(\("host", "hostaddr", "service", "password"\)\)/);
+  assert.match(backup, /sslmode = \(query_values\.get\("sslmode"\)/);
+  assert.match(backup, /sslmode=require/);
   assert.match(backup, /PGHOSTADDR/);
   assert.match(backup, /database\.lower\(\) != "postgres"/);
   assert.match(backup, /bgvexegmjzzwjnovikqx/);
@@ -25,6 +27,7 @@ test('restore target rejects remote connection overrides and inherited host rout
   assert.match(restore, /service/);
   assert.match(restore, /PGHOSTADDR/);
   assert.match(restore, /PGSERVICEFILE/);
+  assert.match(restore, /query\.intersection\(\("host", "hostaddr", "service", "password"\)\)/);
   assert.match(restore, /database\.lower\(\) in \("postgres", "template0", "template1"\)/);
   assert.match(restore, /localhost.*127\.0\.0\.1.*::1/);
 });
