@@ -26,6 +26,30 @@ function safeText(value: unknown, max = 180): string {
 function reply(origin: string, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: headersFor(origin) });
 }
+
+async function readLimitedBody(request: Request, maxBytes: number): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      try { await reader.cancel(); } catch {}
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
 Deno.serve(async (request) => {
   const origin = request.headers.get("origin") || "";
   if (!allowedOrigins.has(origin) && !previewOrigin.test(origin)) {
@@ -47,8 +71,11 @@ Deno.serve(async (request) => {
 
   const length = Number(request.headers.get("content-length") || 0);
   if (length > 32_768) return reply(origin, { error: "payload_too_large" }, 413);
+  let raw: string | null;
+  try { raw = await readLimitedBody(request, 32_768); } catch { return reply(origin, { error: "invalid_body" }, 400); }
+  if (raw === null) return reply(origin, { error: "payload_too_large" }, 413);
   let payload: unknown;
-  try { payload = await request.json(); } catch { return reply(origin, { error: "invalid_json" }, 400); }
+  try { payload = JSON.parse(raw); } catch { return reply(origin, { error: "invalid_json" }, 400); }
   const events = (payload as { events?: unknown })?.events;
   if (!Array.isArray(events) || events.length < 1 || events.length > 15) {
     return reply(origin, { error: "invalid_events" }, 400);
