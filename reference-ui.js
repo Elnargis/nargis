@@ -452,7 +452,7 @@ window.nargisRestoreBusiness=async function(id){
  const user=await api.user();if(!user)throw Error('سجّل الدخول أولًا.');
  const result=await api.rpc('merchant_restore_business',{p_business_id:id});
  if(result!==true&&result?.success!==true)throw Error('تعذر إعادة النشاط. تأكد من ملكيته وحاول مرة أخرى.');
- window.dispatchEvent(new Event('nargis-data-cache-invalidated'));return true;
+ return true;
 };
 window.nargisBusinessManageFeed=async function(id,{signal}={}){
  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
