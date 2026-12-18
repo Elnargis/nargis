@@ -123,6 +123,8 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000);
   const cacheTtl=requestCacheTtl(path,method),identity=requestIdentity(),requestEpoch=requestCacheEpoch,authMode=token?'auth':'public',cacheKey=nargisRequestCacheKey(identity,path,authMode),inflightKey=nargisRequestInflightKey(identity,method,path,authMode);
   if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
+  const cancellableRead=method==='GET'||(method==='POST'&&idempotent===true&&path.startsWith('/rest/v1/rpc/'));
+  if(signal&&!cancellableRead)throw Error('Cancellation is supported only for read-only requests.');
   const abortableRead=method==='GET'&&!!signal;
   if(cacheTtl&&!skipCache){
    const cached=requestCache.get(cacheKey);
