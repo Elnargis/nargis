@@ -26,8 +26,8 @@ from urllib.parse import parse_qs, urlparse
 import sys
 u = urlparse(sys.argv[1])
 host = u.hostname
-query = parse_qs(u.query)
-if any(key in query for key in ("host", "hostaddr", "service")):
+query = {key.lower() for key in parse_qs(u.query)}
+if query.intersection(("host", "hostaddr", "service")):
     raise SystemExit("REFUSED: connection URI cannot override the local target through host/hostaddr/service parameters.")
 if host not in ("localhost", "127.0.0.1", "::1"):
     raise SystemExit("REFUSED: restore target must be localhost/127.0.0.1/::1")
