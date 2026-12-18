@@ -618,7 +618,7 @@ async function smartAdAdminAllowed({signal}={}){
   const endpoint=String(event?.detail?.endpoint||'').split('?')[0];
   if(!endpoint){const keys=new Set([...nargisAdminReadCacheV1.keys(),...nargisAdminReadInflightV1.keys()]);for(const full of keys){const key=full.slice(full.lastIndexOf('|')+1);nargisBumpAdminReadEpochV1(key);}nargisAdminReadCacheV1.clear();nargisAdminReadInflightV1.clear();return;}
   const affected=[];
-  if(['/rest/v1/smart_broadcasts_v1','/rest/v1/categories','/rest/v1/admin_members','/rest/v1/rpc/notice_permissions_read_v2','/rest/v1/rpc/smart_broadcast_v2'].includes(endpoint))affected.push('broadcast-admin');
+  if(['/rest/v1/smart_broadcasts_v1','/rest/v1/categories','/rest/v1/admin_members','/rest/v1/rpc/notice_permissions_read_v2','/rest/v1/rpc/notice_permission_set_v2','/rest/v1/rpc/smart_broadcast_v2'].includes(endpoint))affected.push('broadcast-admin');
   if(['/rest/v1/ad_campaigns_v1','/rest/v1/rpc/ad_admin_campaigns_read_v1','/rest/v1/rpc/ad_admin_summary_v1','/rest/v1/rpc/save_smart_ad_v1','/rest/v1/rpc/accept_ad_quote_v1','/rest/v1/rpc/convert_ad_request_v2'].includes(endpoint))affected.push('smart-ads-admin');
   if(!affected.length)return;
   for(const key of affected){
