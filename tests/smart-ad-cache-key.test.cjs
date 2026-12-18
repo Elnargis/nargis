@@ -22,7 +22,7 @@ async function runAdList(timestamps){
  const local=new Map([['nargis-session-v2',JSON.stringify(session)]]);
  const window={addEventListener(){},dispatchEvent(){}};
  const context={window,Date:FixedDate,localStorage:{getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)},
-  sessionStorage:{getItem(){return null},setItem(){},removeItem(){}},URLSearchParams,fetch:async(url,options)=>{fetchCount++;return {ok:true,status:200,text:async()=>'[]'};},
+  sessionStorage:{getItem(){return null},setItem(){},removeItem(){}},URLSearchParams,AbortController,fetch:async(url,options)=>{fetchCount++;return {ok:true,status:200,text:async()=>'[]'};},
   setTimeout,clearTimeout,AbortSignal,console};
  vm.runInNewContext(instrumentedBackend,context);
  const api=context.__api;

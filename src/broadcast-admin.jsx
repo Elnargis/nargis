@@ -13,7 +13,15 @@ export function BroadcastAdmin({ready}){
   if(Object.hasOwn(targetPrefix,value)){setTargetKind(value);setAudience('resident');setCategory('');if(value!=='post')setPurpose('marketing');}
   else{setTargetKind('');setDest(value);}
  };
- useEffect(()=>{if(!ready||d.state!=='ready'||!specific)return;let live=true;setTargetData({rows:[],hasMore:false,state:'loading'});const timer=setTimeout(()=>window.nargisNoticeTargets(targetKind,targetQuery,targetPage).then(r=>{if(live)setTargetData({...r,state:'ready'})}).catch(()=>{if(live)setTargetData({rows:[],hasMore:false,state:'error'})}),250);return()=>{live=false;clearTimeout(timer)}},[ready,d.state,targetKind,targetQuery,targetPage,specific]);
+ useEffect(()=>{
+  if(!ready||d.state!=='ready'||!specific)return;
+  const controller=new AbortController();
+  setTargetData({rows:[],hasMore:false,state:'loading'});
+  const timer=setTimeout(()=>window.nargisNoticeTargets(targetKind,targetQuery,targetPage,{signal:controller.signal})
+   .then(r=>{if(!controller.signal.aborted)setTargetData({...r,state:'ready'})})
+   .catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setTargetData({rows:[],hasMore:false,state:'error'})}),250);
+  return()=>{clearTimeout(timer);controller.abort()};
+ },[ready,d.state,targetKind,targetQuery,targetPage,specific]);
 
  useEffect(()=>{setUploaded('');if(!image){setImageSrc('');return}const u=URL.createObjectURL(image);setImageSrc(u);return()=>URL.revokeObjectURL(u)},[image]);
  const payload=(preview,path=null)=>({p_audience:audience,p_area:area,p_category:canCategory&&category?category:null,p_title:title,p_body:body,p_sound:sound,p_destination:actualDest,p_send_at:schedule?new Date(schedule).toISOString():new Date().toISOString(),p_preview:preview,p_purpose:purpose,p_image_path:path});

@@ -1,6 +1,5 @@
 import {homeCategories,homeCategorySections,CommerceCategoryArt,ResidentApprovedBusinessCard} from './resident-catalog-shared.jsx';
 import React, { useEffect, useRef, useState } from 'react';
-import {HomeAds} from './smart-navigation.jsx';
 import {SmartPlacement,useSmartPlacements,installSmartCommunityAds} from './smart-ads-ui.jsx';
 import {useRatingSummaries,RatingStars} from './ratings.jsx';
 
@@ -29,14 +28,22 @@ export function createResidentHome(shared) {
     },[]);
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisHomeFeed!=='function')return;
-      let cancelled=false;
+      const controller=new AbortController();
       setFeed(old=>({...old,state:old.rows.length?'ready':'loading',error:false}));
       const force=forceRefreshRef.current;
-      window.nargisHomeFeed(force).then(result=>{if(!cancelled){lastSuccessfulLoad.current=Date.now();setFeed({state:'ready',rows:result.rows,demo:result.demo,error:false});}})
-        .catch(()=>{if(!cancelled)setFeed(old=>({...old,state:old.rows.length?'ready':'error',error:true}));});
-      return()=>{cancelled=true;};
+      window.nargisHomeFeed(force,{signal:controller.signal}).then(result=>{if(!controller.signal.aborted){lastSuccessfulLoad.current=Date.now();setFeed({state:'ready',rows:result.rows,demo:result.demo,error:false});}})
+        .catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setFeed(old=>({...old,state:old.rows.length?'ready':'error',error:true}));});
+      return()=>controller.abort();
     },[active,ready,reload,areaVersion]);
-    useEffect(()=>{if(!active||!ready||typeof window.nargisVisibleSectionIds!=='function')return;let cancelled=false;const force=forceRefreshRef.current;const pending=window.nargisVisibleSectionIds(force);forceRefreshRef.current=false;pending.then(ids=>{if(!cancelled){lastSuccessfulLoad.current=Date.now();setVisibleSections(new Set(ids));setSectionsError(false);setSectionsSlow(false);}}).catch(()=>{if(!cancelled)setSectionsError(true);});return()=>{cancelled=true;};},[active,ready,reload]);
+    useEffect(()=>{
+      if(!active||!ready||typeof window.nargisVisibleSectionIds!=='function')return;
+      const controller=new AbortController(),force=forceRefreshRef.current;
+      const pending=window.nargisVisibleSectionIds(force,{signal:controller.signal});
+      forceRefreshRef.current=false;
+      pending.then(ids=>{if(!controller.signal.aborted){lastSuccessfulLoad.current=Date.now();setVisibleSections(new Set(ids));setSectionsError(false);setSectionsSlow(false);}})
+       .catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setSectionsError(true);});
+      return()=>controller.abort();
+    },[active,ready,reload]);
     useEffect(()=>{const refresh=()=>{const now=Date.now();if(now-lastSuccessfulLoad.current>=60000&&now-lastResumeRefresh.current>=1000){lastResumeRefresh.current=now;setReload(value=>value+1);}};const visible=()=>{if(document.visibilityState==='visible')refresh();};window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',visible);return()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',visible);};},[]);
     useEffect(()=>{if(!active||!ready||visibleSections)return;const timer=setTimeout(()=>setSectionsSlow(true),4000);return()=>clearTimeout(timer);},[active,ready,visibleSections,reload]);
     const retryHome=()=>{forceRefreshRef.current=true;setReload(x=>x+1);};
@@ -55,7 +62,7 @@ export function createResidentHome(shared) {
         <button type="submit" aria-label="بحث"><Icon name="search" size={20}/></button>
       </form>
       <div className="resident-install-slot" ref={installSlotRef}/>
-      {homeAds.ads.A01?<SmartPlacement placement="A01" match={homeAds.ads.A01}/>:<HomeAds ready={false}/>}
+      {homeAds.ads.A01&&<SmartPlacement placement="A01" match={homeAds.ads.A01}/>}
       {visibleSections?.has('offers')?<a className="resident-offer-link" href="#offers-ui">
         <img src="assets/hd/commerce-v4-market.svg" alt="" width="224" height="149" fetchPriority="high" decoding="async"/>
         <span className="resident-offer-copy"><b>كل احتياجاتك<br/><strong>أقرب مما تتخيل</strong></b><small>محلات ومطاعم وخدمات وعروض في منطقتك</small></span>

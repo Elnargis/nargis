@@ -54,16 +54,17 @@ export function createResidentDirectory(shared) {
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisDirectoryPage!=='function')return;
       let cancelled=false;
+      const controller=new AbortController();
       const delay=q.trim()&&q!==previousQuery.current?400:0;previousQuery.current=q;
       setResult(old=>old.state==='ready'&&old.queryKey===q
         ?{...old,refreshing:true,refreshError:false}
         :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});
-      const timer=window.setTimeout(()=>window.nargisDirectoryPage({q,cat,sort,page,area:document.getElementById('region')?.value||'all'})
+      const timer=window.setTimeout(()=>window.nargisDirectoryPage({q,cat,sort,page,area:document.getElementById('region')?.value||'all',signal:controller.signal})
         .then(data=>{if(!cancelled&&data){lastSuccessfulLoad.current=Date.now();setResult({state:'ready',...data,queryKey:q,refreshing:false,refreshError:false});}})
-        .catch(()=>{if(!cancelled)setResult(old=>old.state==='ready'&&old.queryKey===q
+        .catch(error=>{if(cancelled||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')return;setResult(old=>old.state==='ready'&&old.queryKey===q
           ?{...old,refreshing:false,refreshError:true}
           :{state:'error',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});}),delay);
-      return()=>{cancelled=true;window.clearTimeout(timer);window.nargisCancelDirectoryPage?.();};
+      return()=>{cancelled=true;window.clearTimeout(timer);controller.abort();window.nargisCancelDirectoryPage?.();};
     },[active,ready,q,cat,sort,page,refresh,areaVersion]);
     useEffect(()=>{if(!active||!ready||!q.trim()||page!==0||result.state!=='ready'||result.demo||result.queryKey!==q)return;const timer=setTimeout(()=>recordSearchInterest(q),850);return()=>clearTimeout(timer);},[active,ready,q,page,result,areaVersion]);
     const ratings=useRatingSummaries(result.items,active&&ready&&result.state==='ready'&&!result.demo);

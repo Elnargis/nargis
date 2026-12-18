@@ -10,7 +10,7 @@ const main=read('src/main.jsx');
 const reference=read('reference-ui.js');
 
 test('merchant home feed is metadata-only and never waits for image queries',()=>{
-  const start=reference.indexOf('window.nargisRoleHomeFeed=async function(role)');
+  const start=reference.indexOf('window.nargisRoleHomeFeed=async function(role,{signal}={})');
   assert.notEqual(start,-1,'legacy role feed source must exist');
   const end=reference.indexOf('window.nargisAdminSectionsFeed=',start);
   const source=reference.slice(start,end);
@@ -27,7 +27,9 @@ test('business photos are requested only after their card intersects and failure
   assert.match(main,/new IntersectionObserver\(entries=>\{if\(entries\.some\(entry=>entry\.isIntersecting\)\)\{observer\.disconnect\(\);load\(\);\}\}/);
   assert.match(reference,/async function flushApprovedBusinessPhotos/);
   assert.match(reference,/api\.rest\('entity_photos'/);
-  assert.match(reference,/\}catch\{for\(const \[id,resolvers\] of waiting\)/);
+  assert.match(reference,/function approvedBusinessPhotoBatchCanAbort\(batch\)/);
+  assert.match(reference,/batch\.controller\.abort\(\)/);
+  assert.match(reference,/signal\.addEventListener\('abort',consumer\.onAbort,\{once:true\}\)/);
   assert.match(main,/onError=\{\(\)=>setPhoto\(null\)\}/);
 });
 

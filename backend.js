@@ -119,9 +119,13 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   return 0;
  }
  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('nargis-auth-changed',clearRequestCaches);
- async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,noRetry=false,diagnosticScope}={}){
+ async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,noRetry=false,diagnosticScope,signal}={}){
   const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000);
   const cacheTtl=requestCacheTtl(path,method),identity=requestIdentity(),requestEpoch=requestCacheEpoch,authMode=token?'auth':'public',cacheKey=nargisRequestCacheKey(identity,path,authMode),inflightKey=nargisRequestInflightKey(identity,method,path,authMode);
+  if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
+  const cancellableRead=method==='GET'||(method==='POST'&&idempotent===true&&path.startsWith('/rest/v1/rpc/'));
+  if(signal&&!cancellableRead)throw Error('Cancellation is supported only for read-only requests.');
+  const abortableRead=method==='GET'&&!!signal;
   if(cacheTtl&&!skipCache){
    const cached=requestCache.get(cacheKey);
    if(cached){
@@ -130,14 +134,25 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      return cached.value;
    }
   }
-  if(method==='GET'&&requestInflight.has(inflightKey))return requestInflight.get(inflightKey);
+  if(method==='GET'&&!abortableRead&&requestInflight.has(inflightKey))return requestInflight.get(inflightKey);
   const headers={apikey:key,Accept:'application/json'};if(token)headers.Authorization='Bearer '+token;if(body!==undefined)headers['Content-Type']='application/json';if(prefer)headers.Prefer=prefer;
   const execute=async()=>{
    let attempt=0;
    while(true){
-    let r,raw,data=null,timeoutController=null,timeoutId=null;
+    let r,raw,data=null,timeoutController=null,timeoutId=null,externalAbortHandler=null,timedOut=false;
     const requestStarted=Date.now();
-    const requestSignal=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(requestTimeout):typeof AbortController!=='undefined'?(timeoutController=new AbortController(),timeoutId=setTimeout(()=>timeoutController.abort(),requestTimeout),timeoutController.signal):undefined;
+    let requestSignal;
+    if(typeof AbortController!=='undefined'){
+     timeoutController=new AbortController();
+     timeoutId=setTimeout(()=>{timedOut=true;timeoutController.abort();},requestTimeout);
+     if(signal){
+      externalAbortHandler=()=>timeoutController.abort();
+      signal.addEventListener('abort',externalAbortHandler,{once:true});
+      if(signal.aborted)timeoutController.abort();
+     }
+     requestSignal=timeoutController.signal;
+    }else if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)requestSignal=AbortSignal.timeout(requestTimeout);
+    if(signal?.aborted){if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
     try{
      r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});
      raw=await r.text();
@@ -145,12 +160,14 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1,scope:diagnosticScope||null,...(!r.ok?{errorCode:data?.error_code||data?.code||null,errorMessage:data?.message||data?.error_description||data?.error||(raw?raw.slice(0,240):'HTTP '+r.status)}:{})});
     }catch(error){
      if(timeoutId)clearTimeout(timeoutId);
+     if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);
+     if(signal?.aborted&&!timedOut){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:0,attempt:attempt+1,scope:diagnosticScope||null,errorCode:error?.name||'network',errorMessage:error?.message||String(error||'network error')});
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
      if(!noRetry&&retry){attempt++;await nargisRetryDelay();continue;}
      const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
      e.code=error?.name==='TimeoutError'||error?.name==='AbortError'?'NARGIS_TIMEOUT':'NARGIS_NETWORK';throw e;
-    }finally{if(timeoutId)clearTimeout(timeoutId);}
+    }finally{if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);}
     try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}
     if(!r.ok){
      if(!noRetry&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status})){attempt++;await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*301)));continue;}
@@ -161,7 +178,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
     return data;
    }
   };
-  if(method==='GET'){const task=nargisInFlightRequest(requestInflight,inflightKey,execute);try{return await task}finally{if(requestInflight.get(inflightKey)===task)requestInflight.delete(inflightKey);}}
+  if(method==='GET'&&!abortableRead){const task=nargisInFlightRequest(requestInflight,inflightKey,execute);try{return await task}finally{if(requestInflight.get(inflightKey)===task)requestInflight.delete(inflightKey);}}
   return execute();
  }
  function accept(s){if(!s?.access_token||!s?.refresh_token)return false;save({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at||Math.floor(Date.now()/1000)+(s.expires_in||3600),user:s.user});sessionUserVerified=false;return true}
@@ -266,16 +283,20 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  async function rest(table,params={},options={}){if(!/^(?:rpc\/)?[a-z_][a-z0-9_]*$/.test(table))throw Error('مسار بيانات غير صالح.');const method=options.method||'GET';if(['POST','PATCH','PUT'].includes(method))nargisValidatePublicWrite(table,options.body);const q=new URLSearchParams(params),path='/rest/v1/'+table+'?'+q;if(options.public===true){if(method!=='GET'||!publicReadTables.has(table))throw Error('القراءة العامة غير مسموحة لهذا المسار.');const {public:publicMode,forceRefresh,...requestOptions}=options;return request(path,{...requestOptions,method,skipCache:forceRefresh===true});}const {forceRefresh,...requestOptions}=options;const hadSession=!!session,token=await access({timeoutMs:options.timeoutMs,diagnosticScope:options.diagnosticScope});assertCurrentToken(hadSession,token,method!=='GET');return scopedResponse(path,{...requestOptions,method,token,skipCache:forceRefresh===true});}
  async function rpc(name,body,options={}){
   if(!/^[a-z_][a-z0-9_]*$/.test(name))throw Error('invalid rpc');
+  const abortableRead=nargisIsReadOnlyRpc(name)&&!!options.signal;
+  if(options.signal&&!nargisIsReadOnlyRpc(name))throw Error('Cancellation is supported only for read-only RPC requests.');
+  if(options.signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
   const hadSession=!!session,token=await access({timeoutMs:options.timeoutMs,diagnosticScope:options.diagnosticScope});assertCurrentToken(hadSession,token,true);
+  if(options.signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
   const identity=requestIdentity(),memoTtl=nargisRpcMemoTtl(name),memoKey=identity+'|'+name+'|'+JSON.stringify(body??{}),memoEpoch=rpcMemoEpoch;
   if(memoTtl){const cached=rpcMemo.get(memoKey);if(cached&&Date.now()-cached.at<memoTtl){nargisRecordRequestDiagnosticV1({endpoint:'/rest/v1/rpc/'+name,method:'POST',durationMs:0,status:200,attempt:0,scope:options.diagnosticScope||null,cache:true});return cached.value;}}
   const path='/rest/v1/rpc/'+name,key=nargisRpcInflightKey(identity,name,body);
   const execute=async()=>{
-   const result=await scopedResponse(path,{method:'POST',body,token,idempotent:nargisIsReadOnlyRpc(name),...(options.timeoutMs?{timeoutMs:options.timeoutMs}:{}),...(options.noRetry===true?{noRetry:true}:{}),...(options.diagnosticScope?{diagnosticScope:options.diagnosticScope}:{})});
+   const result=await scopedResponse(path,{method:'POST',body,token,idempotent:nargisIsReadOnlyRpc(name),...(options.timeoutMs?{timeoutMs:options.timeoutMs}:{}),...(options.noRetry===true?{noRetry:true}:{}),...(options.diagnosticScope?{diagnosticScope:options.diagnosticScope}:{}),...(options.signal?{signal:options.signal}:{})});
    if(memoTtl&&hadSession&&requestIdentity()===identity&&memoEpoch===rpcMemoEpoch)rpcMemo.set(memoKey,{at:Date.now(),value:result});
    return result;
   };
-  if(!nargisIsReadOnlyRpc(name))return execute();
+  if(!nargisIsReadOnlyRpc(name)||abortableRead)return execute();
   const task=nargisInFlightRequest(rpcInflight,key,execute);
   try{return await task;}finally{if(rpcInflight.get(key)===task)rpcInflight.delete(key);}
  }
@@ -348,21 +369,36 @@ if(typeof window!=='undefined'){
  window.nargisRequestDiagnostics=()=>[...(window.__NARGIS_REQUEST_DIAGNOSTICS__||[])];
  const validRatingId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
  const ratingSummaryCache=new Map(),ratingSummaryInflight=new Map(),ratingSummaryTtlMs=60000;let ratingSummaryEpoch=0;
- window.nargisRatingSummaries=async ids=>{
+ const ratingSummaryAbortError=()=>{const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';return error;};
+ window.nargisRatingSummaries=async (ids,{signal}={})=>{
+  if(signal?.aborted)throw ratingSummaryAbortError();
   const list=[...new Set(ids.filter(validRatingId))].sort().slice(0,30);
   if(!list.length)return {};
   const key=list.join(','),cached=ratingSummaryCache.get(key);
   if(cached&&Date.now()-cached.at<ratingSummaryTtlMs)return cached.value;
-  if(ratingSummaryInflight.has(key))return ratingSummaryInflight.get(key);
-  const epoch=ratingSummaryEpoch;
-  const task=(async()=>{
-   const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:4500});
-   const value=Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
-   if(epoch===ratingSummaryEpoch){ratingSummaryCache.set(key,{at:Date.now(),value});while(ratingSummaryCache.size>30)ratingSummaryCache.delete(ratingSummaryCache.keys().next().value);}
-   return value;
-  })();
-  ratingSummaryInflight.set(key,task);
-  try{return await task;}finally{if(ratingSummaryInflight.get(key)===task)ratingSummaryInflight.delete(key);}
+  let entry=ratingSummaryInflight.get(key);
+  if(entry&&entry.controller.signal.aborted&&!entry.settled){if(ratingSummaryInflight.get(key)===entry)ratingSummaryInflight.delete(key);entry=null;}
+  if(!entry){
+   const controller=new AbortController(),epoch=ratingSummaryEpoch;
+   entry={controller,consumers:new Set(),settled:false,promise:null};
+   entry.promise=(async()=>{
+    const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:4500,signal:controller.signal});
+    if(controller.signal.aborted)throw ratingSummaryAbortError();
+    const value=Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
+    if(epoch===ratingSummaryEpoch&&!controller.signal.aborted){ratingSummaryCache.set(key,{at:Date.now(),value});while(ratingSummaryCache.size>30)ratingSummaryCache.delete(ratingSummaryCache.keys().next().value);}
+    return value;
+   })().finally(()=>{entry.settled=true;if(ratingSummaryInflight.get(key)===entry)ratingSummaryInflight.delete(key);});
+   ratingSummaryInflight.set(key,entry);
+  }
+  const token={};entry.consumers.add(token);
+  return new Promise((resolve,reject)=>{
+   let finished=false;
+   const finish=()=>{if(finished)return;finished=true;entry.consumers.delete(token);signal?.removeEventListener('abort',onAbort);};
+   const onAbort=()=>{finish();reject(ratingSummaryAbortError());if(!entry.settled&&entry.consumers.size===0)entry.controller.abort();};
+   signal?.addEventListener('abort',onAbort,{once:true});
+   if(signal?.aborted){onAbort();return;}
+   entry.promise.then(value=>{if(finished)return;finish();resolve(value);},error=>{if(finished)return;finish();reject(error);});
+  });
  };
  window.nargisSubmitRating=async (id,stars,reason)=>{
   if(!validRatingId(id)||!Number.isInteger(stars)||stars<1||stars>5||typeof reason!=='string'||reason.trim().length>500)throw Error('أكمل التقييم وسبب التقييم.');
@@ -395,9 +431,9 @@ if(typeof window!=='undefined'){
   const rows=await api.rpc('business_rating_quality_metrics',{p_business_id:businessId});
   return {state:'ready',rows:Array.isArray(rows)?rows:[]};
  };
- window.nargisPublicRatingComments=async businessId=>{
+ window.nargisPublicRatingComments=async (businessId,{signal}={})=>{
   if(!validRatingId(businessId))throw Error('نشاط غير صالح');
-  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20},{timeoutMs:4500});
+  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20},{timeoutMs:4500,signal});
   return Array.isArray(rows)?rows:[];
  };
 }

@@ -27,13 +27,13 @@ export function createResidentOffers(shared) {
       return()=>{window.removeEventListener('nargis-demo-change',changed);window.removeEventListener('focus',refreshOnResume);document.removeEventListener('visibilitychange',visible);};
     },[]);
     useEffect(()=>{const region=document.getElementById('region');if(!region)return;const changed=()=>{setPage(0);setAreaVersion(x=>x+1);};region.addEventListener('change',changed);return()=>region.removeEventListener('change',changed);},[]);
-    useEffect(()=>{if(!active||!ready)return;let cancelled=false;Promise.resolve().then(()=>window.nargisOfferCategories?.()||[]).then(rows=>{if(!cancelled)setOfferCategories(Array.isArray(rows)?rows:[]);}).catch(()=>{if(!cancelled)setOfferCategories([]);});return()=>{cancelled=true;};},[active,ready,refresh]);
+    useEffect(()=>{if(!active||!ready)return;const controller=new AbortController();Promise.resolve().then(()=>window.nargisOfferCategories?.({signal:controller.signal})||[]).then(rows=>{if(!controller.signal.aborted)setOfferCategories(Array.isArray(rows)?rows:[]);}).catch(error=>{if(!controller.signal.aborted)setOfferCategories([]);});return()=>controller.abort();},[active,ready,refresh]);
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisOffersFeed!=='function')return;
-      let cancelled=false;setFeed(old=>({...old,state:'loading'}));
-      const timer=setTimeout(()=>window.nargisOffersFeed({q:query,cat,page}).then(data=>{if(!cancelled){lastSuccessfulLoad.current=Date.now();setFeed({state:'ready',...data});}})
-        .catch(()=>{if(!cancelled)setFeed({state:'error',offers:[],demo:false});}),180);
-      return()=>{cancelled=true;clearTimeout(timer);};
+      const controller=new AbortController();setFeed(old=>({...old,state:'loading'}));
+      const timer=setTimeout(()=>window.nargisOffersFeed({q:query,cat,page,signal:controller.signal}).then(data=>{if(!controller.signal.aborted){lastSuccessfulLoad.current=Date.now();setFeed({state:'ready',...data});}})
+        .catch(()=>{if(!controller.signal.aborted)setFeed({state:'error',offers:[],demo:false});}),180);
+      return()=>{clearTimeout(timer);controller.abort();};
     },[active,ready,refresh,areaVersion,query,cat,page]);
     const offerAds=useSmartPlacements(active&&ready,['A06'],{page:'offers',query,category:cat});
     if(!active||feed.state==='ready'&&feed.disabled)return null;

@@ -46,7 +46,8 @@ test('resident rating summary slot is reserved before the asynchronous response'
  assert.match(css,/\.resident-rating-error\{margin:10px 0/);
  assert.match(read('backend.js'),/rpc\/business_rating_summaries/);
  assert.match(read('backend.js'),/ratingSummaryCache=new Map\(\),ratingSummaryInflight=new Map\(\),ratingSummaryTtlMs=60000/);
- assert.match(read('backend.js'),/ratingSummaryInflight\.has\(key\)/);
+ assert.match(read('backend.js'),/ratingSummaryInflight\.get\(key\)/);
+ assert.match(read('backend.js'),/entry\.consumers\.size===0/);
  assert.match(read('backend.js'),/ratingSummaryEpoch\+\+;ratingSummaryCache\.clear\(\);ratingSummaryInflight\.clear\(\)/);
  assert.match(read('backend.js'),/business_rating_summaries[\s\S]{0,180}public:true,timeoutMs:4500/);
  assert.doesNotMatch(read('backend.js'),/business_rating_summaries[\s\S]{0,180}noRetry:true/);
@@ -62,7 +63,7 @@ test('critical business and admin feeds avoid auth and membership waterfalls and
  assert.match(feed,/api\.rest\('businesses',[\s\S]*?timeoutMs:10000/);
  assert.match(hook,/ROLE_HOME_TIMEOUT_MS = 22000/);
  assert.doesNotMatch(feed,/timeoutMs:5000,noRetry:true/);
- const start=feed.indexOf('window.nargisRoleHomeFeed=async function(role)');
+ const start=feed.indexOf('window.nargisRoleHomeFeed=async function(role,{signal}={})');
  const end=feed.indexOf('window.nargisAdminSectionsFeed=',start);
  const roleFeed=feed.slice(start,end);
  assert.doesNotMatch(roleFeed,/api\.rest\('admin_members'/);

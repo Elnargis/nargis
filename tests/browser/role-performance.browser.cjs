@@ -113,8 +113,10 @@ async function inspectRole(browser, role, path) {
     let residentStoreLoadedOnRoute = null;
     if (role === 'resident') {
       await page.waitForSelector('.resident-home', { timeout: 10000 });
-      smartNavigationUiLoaded = requested.some(url => url.includes('smart-navigation') && url.endsWith('.js'));
-      assert.equal(smartNavigationUiLoaded, true, 'resident navigation UI should load for the resident home');
+      const legacyHomeAdsChunkLoaded = requested.some(url => url.includes('smart-navigation') && url.endsWith('.js'));
+      assert.equal(legacyHomeAdsChunkLoaded, false, 'legacy HomeAds code must not load on the resident home after SmartPlacement migration');
+      const smartAdsUiLoaded = requested.some(url => url.includes('smart-ads-ui') && url.endsWith('.js'));
+      assert.equal(smartAdsUiLoaded, true, 'resident SmartPlacement UI must load for the resident home');
       residentHomeChunkLoaded = requested.some(url => url.includes('resident-home-workspace') && url.endsWith('.js'));
       assert.equal(residentHomeChunkLoaded, true, 'resident home workspace must load for the resident application');
       residentStoreLoadedBeforeRoute = requested.some(url => url.includes('resident-store-workspace') && url.endsWith('.js'));

@@ -15,16 +15,16 @@ export default function AdminSections({ready}){
 
   useEffect(()=>{
     if(!ready||typeof window.nargisAdminSectionsFeed!=='function')return;
-    let cancelled=false;
+    const controller=new AbortController();
     setState('loading');
-    window.nargisAdminSectionsFeed().then(data=>{
-      if(cancelled)return;
+    window.nargisAdminSectionsFeed({signal:controller.signal}).then(data=>{
+      if(controller.signal.aborted)return;
       if(data?.state!=='ready'){setState(data?.state||'error');return;}
       setSections(Array.isArray(data.sections)?data.sections:[]);
       setAudit(Array.isArray(data.audit)?data.audit:[]);
       setState('ready');
-    }).catch(()=>{if(!cancelled)setState('error');});
-    return()=>{cancelled=true;};
+    }).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setState('error');});
+    return()=>controller.abort();
   },[ready,attempt]);
 
   const toggle=async section=>{
