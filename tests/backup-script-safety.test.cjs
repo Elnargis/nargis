@@ -1,0 +1,39 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const backup = fs.readFileSync('scripts/backup/backup.sh', 'utf8');
+const restore = fs.readFileSync('scripts/backup/restore-test.sh', 'utf8');
+const readme = fs.readFileSync('scripts/backup/README.md', 'utf8');
+
+test('backup source is pinned to the approved staging project and never overwrites a prior backup', () => {
+  assert.match(backup, /tvjghotcgsdzafnkeudn/);
+  assert.match(backup, /bgvexegmjzzwjnovikqx/);
+  assert.match(backup, /Refusing to overwrite an existing backup directory/);
+  assert.match(backup, /mkdir -m 700/);
+});
+
+test('restore target rejects remote connection overrides and inherited host routing', () => {
+  assert.match(restore, /hostaddr/);
+  assert.match(restore, /service/);
+  assert.match(restore, /PGHOSTADDR/);
+  assert.match(restore, /PGSERVICEFILE/);
+  assert.match(restore, /localhost.*127\.0\.0\.1.*::1/);
+});
+
+test('restore refuses databases with pre-existing user schemas and objects', () => {
+  assert.match(restore, /pg_namespace/);
+  assert.match(restore, /pg_class/);
+  assert.match(restore, /pg_proc/);
+  assert.match(restore, /pg_type/);
+  assert.doesNotMatch(restore, /pg_restore[^\n]*--clean/);
+  assert.doesNotMatch(restore, /DROP DATABASE|DROP SCHEMA|TRUNCATE/i);
+});
+
+test('backup instructions distinguish database dumps from Storage object bytes', () => {
+  assert.match(readme, /Storage object files are not included|Storage object files/);
+  assert.match(readme, /tvjghotcgsdzafnkeudn/);
+  assert.match(readme, /قاعدة Supabase CLI المحلية/);
+  assert.match(readme, /مجلد الوجهة جديد/);
+});
