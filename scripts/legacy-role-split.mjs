@@ -33,7 +33,6 @@ const assignedGroups={
   ['window.nargisBroadcastRead=async function(){','window.nargisSmartInbox=async function(user,unread=false){',['nargisBroadcastRead','nargisNoticeTargets','nargisBroadcast'],[],[]],
   ['window.nargisAdminTasksV51=async function(user){','// Smart Ads V1:',['nargisAdminTasksV51'],[],[]],
   ['window.nargisAdTargets=async function(kind){','window.nargisUnreadV51=async function(){',['nargisAdTargets','nargisAdSave','nargisAdDelete'],[],[]],
-  ['window.nargisSmartAdCreative=async function(id){','async function smartAdAdminAllowed(){',['nargisSmartAdCreative'],[],[]],
   ["window.nargisAdminReadCacheGet=key=>nargisAdminReadCacheV1.get(nargisAdminReadKeyV1(key))?.value||null;","window.addEventListener('nargis-auth-changed',nargisAdminReadCacheClearV1);",['nargisAdminReadCacheGet'],[],[]],
   ['window.nargisSmartAdAdminRead=async function(){','window.nargisSmartAdSave=async function(id,campaign,creative,booking){',['nargisSmartAdAdminRead'],[],[]],
   ['window.nargisSmartAdSave=async function(id,campaign,creative,booking){','window.nargisSmartAdPause=async function(id){',['nargisSmartAdSave'],[],[]],
