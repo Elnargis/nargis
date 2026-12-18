@@ -141,9 +141,9 @@ function legacyShell() {
       const version = digest.digest('hex').slice(0, 10);
       let sw = readFileSync(path.join(out, 'sw.js'), 'utf8');
       sw = sw.replace(/const CACHE='[^']+';/, `const CACHE='nargis-shell-react-v2-${version}';`);
-      const shellMarker = "const SHELL=[\\n './',ROLE_HTML,";
+      const shellMarker = "const SHELL=[\n './',ROLE_HTML,";
       if(!sw.includes(shellMarker))throw Error('Role-aware shell marker missing');
-      sw = sw.replace(shellMarker, `const SHELL=[\\n './',ROLE_HTML,${initialFiles.map(x => `'./build/${x}'`).join(',')},`);
+      sw = sw.replace(shellMarker, `const SHELL=[\n './',ROLE_HTML,${initialFiles.map(x => `'./build/${x}'`).join(',')},`);
       if(!sw.includes("'./legacy-runtime.js'"))throw Error('Runtime cache marker missing');
       sw=sw.replace("'./legacy-runtime.js'","'"+runtimeURL+"'");
       if(!sw.includes('const LAZY_CHUNKS=[];'))throw Error('Missing lazy cache marker');
