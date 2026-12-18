@@ -20,17 +20,19 @@ const SHELL=[
  './icon.svg',ROLE_MANIFEST
 ];
 // The generated legacy-runtime contains these source scripts; do not precache a second copy.
+const ROLE_INITIAL={};
 const ROLE_RUNTIME={};
-// On local multi-entry previews, role modules can be cached after actual use.
-const ROLE_ASSETS=new Set(Object.values(ROLE_RUNTIME).map(p=>new URL(p,ROOT).href));
-const ASSETS=new Set(SHELL.map(p=>new URL(p,ROOT).href));
+const ACTIVE_ROLE_RUNTIME=ROLE_RUNTIME[runtimeRole]||null;
+const ROLE_ASSETS=new Set(ACTIVE_ROLE_RUNTIME?[new URL(ACTIVE_ROLE_RUNTIME,ROOT).href]:[]);
+const ACTIVE_ROLE_INITIAL=ROLE_INITIAL[runtimeRole]||[];
+const ASSETS=new Set([...SHELL,...ACTIVE_ROLE_INITIAL,...(ACTIVE_ROLE_RUNTIME?[ACTIVE_ROLE_RUNTIME]:[])].map(p=>new URL(p,ROOT).href));
 const LAZY_CHUNKS=[];
 const LAZY_ASSETS=new Set(LAZY_CHUNKS.map(p=>new URL(p,ROOT).href));
 // Higher-density editorial photos are fetched only when selected by srcset.
 const HD_IMAGES=new Map(['hero','merchant'].map(n=>[new URL('./assets/editorial-'+n+'-960.webp',ROOT).href,new URL('./assets/editorial-'+n+'-640.webp',ROOT).href]));
 // Install the complete release before activation. An updated worker may take control of old tabs; it never forces them to navigate.
 self.addEventListener('install',e=>e.waitUntil((async()=>{
- try{const c=await caches.open(CACHE);await c.addAll(SHELL.map(p=>new Request(new URL(p,ROOT).href,{cache:'reload'})));await self.skipWaiting();}
+ try{const c=await caches.open(CACHE);await c.addAll([...SHELL,...ACTIVE_ROLE_INITIAL,...(ACTIVE_ROLE_RUNTIME?[ACTIVE_ROLE_RUNTIME]:[])].map(p=>new Request(new URL(p,ROOT).href,{cache:'reload'})));await self.skipWaiting();}
  catch(error){console.error('[NARGIS] service worker install failed',error);throw error;}
 })()));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('nargis-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
