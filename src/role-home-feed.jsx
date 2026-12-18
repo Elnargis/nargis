@@ -78,8 +78,9 @@ function useRoleHomeFeed(role,active,ready) {
     const timeoutMs=isAdminReview?ADMIN_REVIEW_TIMEOUT_MS:ROLE_HOME_TIMEOUT_MS;
     const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error('FEED_TIMEOUT'));},timeoutMs);});
     Promise.race([Promise.resolve().then(()=>window.nargisRoleHomeFeed(role,{signal:controller.signal})),timeout]).then(result=>{
-      if((role==='control'||role==='business')&&epoch===roleHomeCacheEpoch[role]&&result?.state==='ready')roleHomeCache.set(key,{at:Date.now(),value:result});
-      if(!cancelled)setFeed(result);
+      if(cancelled||epoch!==roleHomeCacheEpoch[role])return;
+      if((role==='control'||role==='business')&&result?.state==='ready')roleHomeCache.set(key,{at:Date.now(),value:result});
+      setFeed(result);
     }).catch(error=>{
       if(cancelled||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')return;
       if(!cancelled&&!cached){
