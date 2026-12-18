@@ -33,7 +33,7 @@ test('legacy role split extracts control and merchant APIs from the shared runti
     assert.doesNotMatch(parts.common, new RegExp('window\\.' + api + '='));
   }
 
-  assert.match(parts.common, /window\\.nargisHomeFeed=/);
+  assert.match(parts.common, /window\.nargisHomeFeed=/);
   assert.match(parts.control, /^'use strict';/);
   assert.match(parts.business, /^'use strict';/);
 });
