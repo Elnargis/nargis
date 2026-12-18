@@ -30,3 +30,10 @@ test('favorite state is cleared and reloaded when the authenticated account chan
   assert.match(source, /nargis-auth-changed/);
   assert.match(source, /setSnapshot\(\{key:'',ids:new Set\(\),status:'idle'\}\)/);
 });
+
+test('successful favorite saves invalidate mounted favorite readers', () => {
+  const reference = fs.readFileSync('reference-ui.js', 'utf8');
+  assert.ok(reference.includes("api.rest('favorites',{}, {method:'POST',body:{business_id:id},prefer:'return=minimal'});notify();return 'saved';"));
+  assert.ok(reference.includes("if(e.status===409){notify();return 'saved';}"));
+  assert.ok(source.includes("window.addEventListener('nargis-favorites-invalidated',invalidated)"));
+});
