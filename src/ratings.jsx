@@ -43,7 +43,7 @@ function PublicRatingComments({businessId}){
   if(nearBusinessId!==businessId)return;
   const controller=new AbortController(),cacheEpoch=publicRatingCommentsCacheEpoch;setState('loading');
   if(typeof window.nargisPublicRatingComments!=='function'){setState('error');return()=>controller.abort();}
-  window.nargisPublicRatingComments(businessId).then(data=>{
+  window.nargisPublicRatingComments(businessId,{signal:controller.signal}).then(data=>{
    const value=Array.isArray(data)?data:[];
    if(controller.signal.aborted||cacheEpoch!==publicRatingCommentsCacheEpoch)return;
    publicRatingCommentsCache.set(businessId,{at:Date.now(),rows:value});
