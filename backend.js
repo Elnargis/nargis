@@ -357,21 +357,36 @@ if(typeof window!=='undefined'){
  window.nargisRequestDiagnostics=()=>[...(window.__NARGIS_REQUEST_DIAGNOSTICS__||[])];
  const validRatingId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
  const ratingSummaryCache=new Map(),ratingSummaryInflight=new Map(),ratingSummaryTtlMs=60000;let ratingSummaryEpoch=0;
- window.nargisRatingSummaries=async ids=>{
+ const ratingSummaryAbortError=()=>{const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';return error;};
+ window.nargisRatingSummaries=async (ids,{signal}={})=>{
+  if(signal?.aborted)throw ratingSummaryAbortError();
   const list=[...new Set(ids.filter(validRatingId))].sort().slice(0,30);
   if(!list.length)return {};
   const key=list.join(','),cached=ratingSummaryCache.get(key);
   if(cached&&Date.now()-cached.at<ratingSummaryTtlMs)return cached.value;
-  if(ratingSummaryInflight.has(key))return ratingSummaryInflight.get(key);
-  const epoch=ratingSummaryEpoch;
-  const task=(async()=>{
-   const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:4500});
-   const value=Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
-   if(epoch===ratingSummaryEpoch){ratingSummaryCache.set(key,{at:Date.now(),value});while(ratingSummaryCache.size>30)ratingSummaryCache.delete(ratingSummaryCache.keys().next().value);}
-   return value;
-  })();
-  ratingSummaryInflight.set(key,task);
-  try{return await task;}finally{if(ratingSummaryInflight.get(key)===task)ratingSummaryInflight.delete(key);}
+  let entry=ratingSummaryInflight.get(key);
+  if(entry&&entry.controller.signal.aborted&&!entry.settled){if(ratingSummaryInflight.get(key)===entry)ratingSummaryInflight.delete(key);entry=null;}
+  if(!entry){
+   const controller=new AbortController(),epoch=ratingSummaryEpoch;
+   entry={controller,consumers:new Set(),settled:false,promise:null};
+   entry.promise=(async()=>{
+    const rows=await api.rest('rpc/business_rating_summaries',{p_business_ids:'{'+list.join(',')+'}'},{public:true,timeoutMs:4500,signal:controller.signal});
+    if(controller.signal.aborted)throw ratingSummaryAbortError();
+    const value=Object.fromEntries((Array.isArray(rows)?rows:[]).filter(x=>list.includes(x.business_id)).map(x=>[x.business_id,{average:Number(x.average_stars)||0,count:Number(x.rating_count)||0}]));
+    if(epoch===ratingSummaryEpoch&&!controller.signal.aborted){ratingSummaryCache.set(key,{at:Date.now(),value});while(ratingSummaryCache.size>30)ratingSummaryCache.delete(ratingSummaryCache.keys().next().value);}
+    return value;
+   })().finally(()=>{entry.settled=true;if(ratingSummaryInflight.get(key)===entry)ratingSummaryInflight.delete(key);});
+   ratingSummaryInflight.set(key,entry);
+  }
+  const token={};entry.consumers.add(token);
+  return new Promise((resolve,reject)=>{
+   let finished=false;
+   const finish=()=>{if(finished)return;finished=true;entry.consumers.delete(token);signal?.removeEventListener('abort',onAbort);};
+   const onAbort=()=>{finish();reject(ratingSummaryAbortError());if(!entry.settled&&entry.consumers.size===0)entry.controller.abort();};
+   signal?.addEventListener('abort',onAbort,{once:true});
+   if(signal?.aborted){onAbort();return;}
+   entry.promise.then(value=>{if(finished)return;finish();resolve(value);},error=>{if(finished)return;finish();reject(error);});
+  });
  };
  window.nargisSubmitRating=async (id,stars,reason)=>{
   if(!validRatingId(id)||!Number.isInteger(stars)||stars<1||stars>5||typeof reason!=='string'||reason.trim().length>500)throw Error('أكمل التقييم وسبب التقييم.');
