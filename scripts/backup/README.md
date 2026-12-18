@@ -16,7 +16,7 @@
 استخدم URI الخاص بمشروع **nargis-phone-staging** فقط، لكن **احذف كلمة المرور منه**. السكريبت يقبل فقط المضيف المباشر `db.tvjghotcgsdzafnkeudn.supabase.co` أو مضيف Supabase Pooler مع اسم مستخدم يحتوي Project Ref `tvjghotcgsdzafnkeudn`، ويرفض مشروع الإنتاج القديم `bgvexegmjzzwjnovikqx` وأي مضيف آخر. لا تضع كلمة مرور في السكريبتات أو ملفات المشروع أو سطر الأوامر. عيّن متغير البيئة في جلسة Terminal الحالية فقط:
 
 ```bash
-export NARGIS_SOURCE_DB_URL='postgresql://USER@HOST:5432/postgres'
+export NARGIS_SOURCE_DB_URL='postgresql://USER@HOST:5432/postgres?sslmode=require'
 ```
 
 سيطلب السكريبت كلمة المرور مرة واحدة في مطالبة مخفية داخل Terminal، ويحتفظ بها مؤقتًا في بيئة العملية فقط؛ لا يكتبها في ملف. لا ترسل كلمة المرور أو URI يحتوي عليها في المحادثة.
