@@ -29,6 +29,15 @@ export function createResidentHome(shared) {
       return()=>region.removeEventListener('change',changed);
     },[]);
     useEffect(()=>{
+      const endpoints=new Set(['/rest/v1/businesses','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1']);
+      const invalidate=event=>{
+        const endpoint=String(event?.detail?.endpoint||'').split('?')[0];
+        if(!endpoint||endpoints.has(endpoint))setHomeReload(value=>value+1);
+      };
+      window.addEventListener('nargis-data-cache-invalidated',invalidate);
+      return()=>window.removeEventListener('nargis-data-cache-invalidated',invalidate);
+    },[]);
+    useEffect(()=>{
       if(!active||!ready||typeof window.nargisHomeFeed!=='function')return;
       const controller=new AbortController();
       setFeed(old=>({...old,state:old.rows.length?'ready':'loading',error:false}));
