@@ -28,7 +28,7 @@ test('merchant business form reads propagate AbortSignal through REST and verifi
  assert.match(reference,/nargisBusinessFormData=async function\(id='',\{signal\}=\{\}\)/);
  assert.match(reference,/get_business_directory_sections[\s\S]*?\{signal\}/);
  assert.match(business,/nargisBusinessFormData\(editId,\{signal:controller\.signal\}\)/);
- assert.match(business,/return\(\)=>\{cancelled=true;controller\.abort\(\)\}/);
+ assert.match(business,/return\(\)=>\{cancelled=true;controller\.abort\(\);\}/);
 });
 
 test('admin ad-target reads and merchant growth loaders abort on route changes',()=>{
