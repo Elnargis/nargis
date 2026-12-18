@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
 
 const backup = fs.readFileSync('scripts/backup/backup.sh', 'utf8');
 const restore = fs.readFileSync('scripts/backup/restore-test.sh', 'utf8');
@@ -31,6 +32,17 @@ test('restore refuses databases with pre-existing user schemas and objects', () 
   assert.match(restore, /pg_type/);
   assert.doesNotMatch(restore, /pg_restore[^\n]*--clean/);
   assert.doesNotMatch(restore, /DROP DATABASE|DROP SCHEMA|TRUNCATE/i);
+});
+
+test('backup shell scripts pass Bash syntax validation without executing database commands', () => {
+  for (const file of ['scripts/backup/backup.sh', 'scripts/backup/restore-test.sh']) {
+    const result = spawnSync('bash', ['-n', file], { encoding: 'utf8' });
+    assert.equal(result.status, 0, file + ': ' + (result.stderr || result.stdout));
+  }
+});
+
+test('local restore rejects case-insensitive libpq host override parameters', () => {
+  assert.match(restore, /key\.lower\(\)/);
 });
 
 test('backup instructions distinguish database dumps from Storage object bytes', () => {
