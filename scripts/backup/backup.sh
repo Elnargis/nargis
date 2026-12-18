@@ -19,11 +19,15 @@ python3 - "$NARGIS_SOURCE_DB_URL" <<'PY'
 from urllib.parse import unquote, urlparse
 import sys
 u = urlparse(sys.argv[1])
-identity = (u.hostname or "") + " " + unquote(u.username or "")
-if "bgvexegmjzzwjnovikqx" in identity:
+host = (u.hostname or "").lower()
+user = unquote(u.username or "")
+project_ref = "tvjghotcgsdzafnkeudn"
+if "bgvexegmjzzwjnovikqx" in host + " " + user:
     raise SystemExit("REFUSED: this is the old production project, not the approved staging source.")
-if "tvjghotcgsdzafnkeudn" not in identity:
-    raise SystemExit("REFUSED: source URI must identify approved staging project tvjghotcgsdzafnkeudn.")
+direct = host == f"db.{project_ref}.supabase.co"
+pooler = host.endswith(".pooler.supabase.com") and project_ref in user
+if not (direct or pooler):
+    raise SystemExit("REFUSED: use the direct DB host or Supabase pooler identity for staging project tvjghotcgsdzafnkeudn.")
 PY
 if [[ -z "${PGPASSWORD:-}" ]]; then
   read -rsp "Source database password (hidden): " PGPASSWORD
