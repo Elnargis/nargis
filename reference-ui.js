@@ -657,14 +657,18 @@ async function smartAdAdminAllowed({signal}={}){
  window.nargisAdminReadCacheGet=key=>nargisAdminReadCacheV1.get(nargisAdminReadKeyV1(key))?.value||null;
  window.addEventListener('nargis-auth-changed',nargisAdminReadCacheClearV1);
  window.addEventListener('nargis-data-cache-invalidated',nargisAdminReadCacheClearV1);
- window.nargisSmartAdAdminRead=async function(){
+ window.nargisSmartAdAdminRead=async function({signal}={}){
+  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+  ensureActive();
   return nargisAdminReadCachedV1('smart-ads-admin',async()=>{
-   const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'smart-ads-center'});if(!user)return {state:'signed-out',rows:[],stats:null};
+   ensureActive();
+   const user=await api.sessionUser({timeoutMs:2400,diagnosticScope:'smart-ads-center'});ensureActive();if(!user)return {state:'signed-out',rows:[],stats:null};
    try{
     const [rows,stats]=await Promise.all([
-     api.rpc('ad_admin_campaigns_read_v1',{p_limit:2001,p_offset:0},{timeoutMs:2400,diagnosticScope:'smart-ads-center'}),
-     api.rpc('ad_admin_summary_v1',{p_days:30},{timeoutMs:2400,diagnosticScope:'smart-ads-center'}).catch(()=>null)
+     api.rpc('ad_admin_campaigns_read_v1',{p_limit:2001,p_offset:0},{timeoutMs:2400,diagnosticScope:'smart-ads-center',signal}),
+     api.rpc('ad_admin_summary_v1',{p_days:30},{timeoutMs:2400,diagnosticScope:'smart-ads-center',signal}).catch(error=>{if(signal?.aborted||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')throw error;return null;})
     ]);
+    ensureActive();
     if(!Array.isArray(rows))throw Error('تعذر تحميل الحملات');
     if(rows.length>2000)throw Error('تجاوز عدد الحملات حد التحميل');
     return {state:'ready',rows,stats:Array.isArray(stats)?stats:null};
