@@ -237,14 +237,14 @@ window.nargisDirectoryPage=async function({q='',cat='',sort='auto',page=0,area='
  for(const x of listings){const shop=x.businesses,existing=found.get(shop.id)||shopResult(shop);existing.matches=[...new Set([...(existing.matches||[]),x.title])].slice(0,5);found.set(shop.id,existing);}
  return {demo:false,hasMore:[shops,products,offers,posts].some(x=>x.length>24),items:[...found.values()],listings:listings.map(x=>({id:x.id,type:x.type,title:x.title,description:x.description,price:x.price,businessId:x.business_id,business:x.businesses.name})),posts:posts.slice(0,24).map(x=>({id:x.id,title:x.title,kind:communityKinds[x.kind]||'منشور',area:areaName(x.area_id)}))};
 };
-window.nargisOffersFeed=async function({q='',cat='',page=0}={}){
- const [offerSection]=await api.rest('app_sections',{select:'id,is_enabled',id:'eq.offers',limit:'1'});if(!offerSection?.is_enabled)return {disabled:true,demo:false,hasMore:false,offers:[]};
+window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){
+ const [offerSection]=await api.rest('app_sections',{select:'id,is_enabled',id:'eq.offers',limit:'1'},{signal});if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}if(!offerSection?.is_enabled)return {disabled:true,demo:false,hasMore:false,offers:[]};
  const demo=demoOn(),safeCat=businessCategories.has(cat)?cat:'',safePage=Number.isSafeInteger(page)&&page>=0?Math.min(page,100):0;let rows;
  if(demo)rows=demoSearch(String(q).slice(0,80),safeCat).filter(row=>row.price!=null).slice(safePage*24,safePage*24+25);
- else{const params=queryParams('offers',{area:region.value,q:String(q).slice(0,80),cat:safeCat,offset:safePage*24});params.limit='25';rows=await api.rest('offers',params);}
+ else{const params=queryParams('offers',{area:region.value,q:String(q).slice(0,80),cat:safeCat,offset:safePage*24});params.limit='25';rows=await api.rest('offers',params,{signal});}
  return {demo,hasMore:rows.length>24,offers:rows.slice(0,24).map(row=>demo?{id:String(row.id),title:String(row.item||''),description:String(row.description||''),business:String(row.name||''),area:areaName(row.area_id),price:row.price,oldPrice:null,url:'#demo-store/'+encodeURIComponent(row.id),report:null}:{id:String(row.id),businessId:String(row.business_id||''),title:String(row.title||''),description:String(row.description||''),business:String(row.businesses?.name||'نشاط محلي'),area:areaName(row.businesses?.area_id),price:row.price,oldPrice:row.old_price,endsAt:row.ends_at,url:'#listing/offer/'+encodeURIComponent(row.id),report:'#report/offer_id/'+encodeURIComponent(row.id)})};
 };
-window.nargisOfferCategories=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return categories.filter(row=>businessCategories.has(row[0])&&active.has(row[0])).map(([id,label])=>({id,label}));};
+window.nargisOfferCategories=async({signal}={})=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'},{signal});if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}const active=new Set(rows.map(x=>x.id));return categories.filter(row=>businessCategories.has(row[0])&&active.has(row[0])).map(([id,label])=>({id,label}));};
 window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}={}){
  if(!validId(id))return {state:'unavailable'};
  const page=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0&&Number(value)<=10000?Number(value):0;
