@@ -6,10 +6,10 @@ export function useRatingSummaries(rows,enabled,revision=0){
  const [reload,setReload]=useState(0);
  useEffect(()=>{
   if(!enabled||!ids||typeof window.nargisRatingSummaries!=='function')return;
-  let active=true;
+  const controller=new AbortController();
   setResult(old=>({key:ids,values:old.values||{},error:false,loading:true}));
-  window.nargisRatingSummaries(ids.split(',')).then(values=>{if(active)setResult({key:ids,values,error:false,loading:false});}).catch(()=>{if(active)setResult(old=>({key:ids,values:old.values||{},error:true,loading:false}));});
-  return()=>{active=false};
+  window.nargisRatingSummaries(ids.split(','),{signal:controller.signal}).then(values=>{if(!controller.signal.aborted)setResult({key:ids,values,error:false,loading:false});}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setResult(old=>({key:ids,values:old.values||{},error:true,loading:false}));});
+  return()=>controller.abort();
  },[enabled,ids,revision,reload]);
  return {values:enabled?result.values:{},loading:enabled&&result.key===ids&&result.loading,error:enabled&&result.key===ids&&result.error,retry:()=>setReload(value=>value+1)};
 }
@@ -27,7 +27,8 @@ if(typeof window!=='undefined'){
  window.addEventListener('nargis-data-cache-invalidated',clearPublicRatingCommentsCache);
 }
 function PublicRatingComments({businessId}){
- const sentinel=useRef(null),[nearBusinessId,setNearBusinessId]=useState(''),[rows,setRows]=useState([]),[state,setState]=useState('idle'),[retry,setRetry]=useState(0);
+ useEffect(()=>{const invalidate=()=>setCacheRevision(value=>value+1);window.addEventListener('nargis-auth-changed',invalidate);window.addEventListener('nargis-data-cache-invalidated',invalidate);return()=>{window.removeEventListener('nargis-auth-changed',invalidate);window.removeEventListener('nargis-data-cache-invalidated',invalidate)};},[]);
+ const sentinel=useRef(null),[nearBusinessId,setNearBusinessId]=useState(''),[rows,setRows]=useState([]),[state,setState]=useState('idle'),[retry,setRetry]=useState(0),[cacheRevision,setCacheRevision]=useState(0);
  useEffect(()=>{
   setNearBusinessId('');
   const cached=publicRatingCommentsCache.get(businessId);
@@ -44,14 +45,13 @@ function PublicRatingComments({businessId}){
   if(typeof window.nargisPublicRatingComments!=='function'){setState('error');return()=>controller.abort();}
   window.nargisPublicRatingComments(businessId).then(data=>{
    const value=Array.isArray(data)?data:[];
-   if(controller.signal.aborted)return;
-   if(cacheEpoch!==publicRatingCommentsCacheEpoch){setRetry(value=>value+1);return;}
+   if(controller.signal.aborted||cacheEpoch!==publicRatingCommentsCacheEpoch)return;
    publicRatingCommentsCache.set(businessId,{at:Date.now(),rows:value});
    while(publicRatingCommentsCache.size>20)publicRatingCommentsCache.delete(publicRatingCommentsCache.keys().next().value);
    setRows(value);setState('ready');
   }).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setState('error');});
   return()=>controller.abort();
- },[businessId,nearBusinessId,retry]);
+ },[businessId,nearBusinessId,retry,cacheRevision]);
  const sentinelNode=<div ref={sentinel} className="public-rating-comments-sentinel" aria-hidden="true"/>;
  if(state==='idle')return sentinelNode;
  if(state==='loading')return <>{sentinelNode}<p className="public-rating-status">جاري تحميل التعليقات المعتمدة…</p></>;
