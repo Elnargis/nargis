@@ -8,6 +8,20 @@ const startup=fs.readFileSync('startup.js','utf8');
 const app=fs.readFileSync('app.js','utf8');
 const backend=fs.readFileSync('backend.js','utf8');
 const main=fs.readFileSync('src/main.jsx','utf8');
+const vite=fs.readFileSync('vite.config.js','utf8');
+
+test('Vite injects per-role initial assets into the service worker manifest',()=>{
+ assert.match(vite,/const roleInitialFiles=\{\}/);
+ assert.match(vite,/roleInitialFiles\[role\]=/);
+ assert.match(vite,/Missing role initial asset marker/);
+ assert.match(vite,/JSON\.stringify\(roleInitialFiles\)/);
+ assert.equal(vite.includes('const shellMarker'),false);
+ assert.match(sw,/const ROLE_INITIAL=\{\}/);
+ assert.match(sw,/ACTIVE_ROLE_INITIAL=ROLE_INITIAL\[runtimeRole\]\|\|\[\]/);
+ assert.match(sw,/ACTIVE_ROLE_RUNTIME=ROLE_RUNTIME\[runtimeRole\]\|\|null/);
+ assert.match(sw,/ACTIVE_ROLE_RUNTIME\?\[ACTIVE_ROLE_RUNTIME\]/);
+ assert.match(sw,/SHELL,\.\.\.ACTIVE_ROLE_INITIAL/);
+});
 
 test('service worker precaches only the active Pages role entry and manifest',()=>{
  assert.match(sw,/const CACHE='nargis-shell-react-vite-v3'/);
@@ -19,6 +33,7 @@ test('service worker precaches only the active Pages role entry and manifest',()
  assert.doesNotMatch(shell[1],/\.\/(?:business|control)\.html/);
  assert.doesNotMatch(shell[1],/\.\/(?:business|control|manifest)\.webmanifest/);
  assert.match(shell[1],/ROLE_MANIFEST/);
+ assert.match(sw,/c\.addAll\(\[\.\.\.SHELL,\.\.\.ACTIVE_ROLE_INITIAL,\.\.\.\(ACTIVE_ROLE_RUNTIME\?\[ACTIVE_ROLE_RUNTIME\]:\[\]\)\]/);
 });
 
 test('navigation fetches current HTML before falling back to cache',()=>{
