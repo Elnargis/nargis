@@ -1,4 +1,4 @@
--- NARGIS QUALITY & FEEDBACK V1 — staging migration
+-- NARGIS QUALITY & FEEDBACK V1 — canonical migration mirrored for v5 acceptance.
 -- Keep all reviewer identity and private feedback in the unexposed schema.
 alter table nargis_private.business_ratings
   add column if not exists public_status text not null default 'private'
