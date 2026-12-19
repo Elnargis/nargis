@@ -53,6 +53,9 @@ test('the control home exposes the MFA enrollment route', () => {
 test('verified admin TOTP is challenged before React and legacy control routes load', () => {
   assert.match(main, /<AdminMfaGate active=\{role==='control'\} ready=\{legacyReady\} routeHash=\{routeHash\}>/);
   assert.match(mfaGate, /result\.aal==='aal2'/);
+  assert.match(mfaGate, /typeof result\.isAdmin!=='boolean'[\s\S]*?Array\.isArray\(result\.verified\)/);
+  assert.match(mfaGate, /result\.verified\.some\(f=>typeof f\?\.id!=='string'/);
+  assert.match(backend, /verifiedFactors\.some\(f=>!validMfaFactorId\(f\?\.id\)\)\)throw Error/);
   assert.match(mfaGate, /verified\.length===0/);
   assert.match(mfaGate, /checkedFor!==gateKey\|\|state==='checking'/);
   assert.match(mfaGate, /if\(!active\|\|exempt\)return children/);
