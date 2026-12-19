@@ -59,3 +59,14 @@ test('directory page keeps independent cursor stacks for businesses, products, o
  const page=ui.slice(ui.indexOf('window.nargisDirectoryPage=async function'),ui.indexOf('window.nargisOffersFeed='));
  assert.doesNotMatch(page,/offset:String\(safePage\*24\)/);
 });
+
+test('resident directory selects only fields rendered in business cards',()=>{
+ const ui=fs.readFileSync('reference-ui.js','utf8');
+ const start=ui.indexOf('async function videoDirectoryRows');
+ const end=ui.indexOf('let directoryPageRequestEpoch=0;',start);
+ const source=ui.slice(start,end);
+ assert.match(source,/params\.select='id,name,category_id,area_id,public_phone,created_at'/);
+ assert.match(source,/select:'created_at,business_id,businesses!inner\(id,name,category_id,area_id,public_phone,created_at\)'/);
+ assert.doesNotMatch(source,/business_subcategories\(name\)/);
+ assert.doesNotMatch(source,/businesses!inner\('\+businessFields/);
+});
