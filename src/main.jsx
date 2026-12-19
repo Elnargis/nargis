@@ -37,13 +37,15 @@ function NetworkStatus({ready}){
    const health=window.nargisCheckServiceHealth;
    if(typeof health!=='function')return;
    lastCheckAt=Date.now();controller?.abort();
-   const active=new AbortController();controller=active;
+   const active=new AbortController();controller=active;let timedOut=false;
+   const timeout=setTimeout(()=>{timedOut=true;active.abort();},5000);
    try{await health({signal:active.signal});if(!stopped&&controller===active)setState('online');}
-   catch(error){if(!stopped&&controller===active&&error?.name!=='AbortError')setState('unavailable');}
+   catch(error){if(!stopped&&controller===active&&(error?.name!=='AbortError'||timedOut))setState('unavailable');}
+   finally{clearTimeout(timeout);}
   };
   const online=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>check(true),250);};
-  const offline=()=>{controller?.abort();setState('offline');};
-  const visibility=()=>{if(document.visibilityState==='visible')check(false);};
+  const offline=()=>{controller?.abort();lastCheckAt=0;setState('offline');};
+  const visibility=()=>{if(document.visibilityState==='visible')check(false);else{controller?.abort();lastCheckAt=0;}};
   const bootReady=()=>check(true);
   window.addEventListener('online',online);
   window.addEventListener('offline',offline);
