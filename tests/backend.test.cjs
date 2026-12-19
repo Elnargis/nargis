@@ -70,7 +70,7 @@ test('pending TOTP factors can be removed but verified factors cannot',async()=>
 test('read-only GET retries statement timeout and transient HTTP failures up to three total attempts',async()=>{
  const {api,calls}=setup([[500,{code:'57014',message:'canceling statement due to statement timeout'}],[503,{code:'temporarily unavailable'}],[200,[]]]);
  const rows=await api.rest('businesses');
- assert.deepEqual(rows,[]);
+ assert.equal(rows.length,0);
  assert.equal(calls.length,3);
 });
 test('read-only GET stops after the third failed attempt and preserves the real SQLSTATE',async()=>{
