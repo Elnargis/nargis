@@ -44,7 +44,7 @@ const assignedGroups={
  business:[
   ['window.nargisGrowthRequest=async function(body){','window.nargisGrowthQuote=async function(id,body){',['nargisGrowthRequest'],[],[]],
   ['window.nargisGrowthAccept=async function(id,price){','window.nargisGrowthPackage=async function(id,body){',['nargisGrowthAccept'],[],[]],
-  ['const businessSocialHosts={','// Smart navigation and bounded advertising;',['nargisBusinessFormData','nargisSaveBusiness','nargisSoftDeleteBusiness','nargisRestoreBusiness','nargisBusinessManageFeed','nargisBusinessItemFormData','nargisSaveBusinessItem'],['businessSocialHosts'],['normalizeBusinessSocialLinks']],
+  ['const businessSocialHosts={','// Smart navigation and bounded advertising;',['nargisBusinessFormData','nargisSaveBusiness','nargisSoftDeleteBusiness','nargisRestoreBusiness','nargisBusinessManageFeed','nargisBusinessMetrics','nargisBusinessItemFormData','nargisSaveBusinessItem'],['businessSocialHosts'],['normalizeBusinessSocialLinks']],
   ['window.nargisMerchantDemand=async function(id,{signal}={}){','window.nargisConvertAdRequest=async function(id,topics){',['nargisMerchantDemand'],[],[]],
   ['window.nargisMerchantSearchInterest=async function(id){','window.nargisNoticePermissionSet=async function(id,enabled){',['nargisMerchantSearchInterest'],[],[]]
  ]
