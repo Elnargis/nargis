@@ -20,7 +20,7 @@ test('merchant home feed is metadata-only and never waits for image queries',()=
   assert.match(source,/api\.rest\('profiles',[\s\S]*?timeoutMs:10000/);
   assert.match(source,/api\.rest\('businesses',[\s\S]*?timeoutMs:10000/);
   assert.match(feed,/const ROLE_HOME_TIMEOUT_MS = 22000/);
-  assert.match(home,/feed\.businesses\.map\([\s\S]*?ApprovedBusinessPhoto/);
+  assert.match(home,/filteredBusinesses\.map\([\s\S]*?ApprovedBusinessPhoto/);
 });
 
 test('business photos are requested only after their card intersects and failures keep a placeholder',()=>{
