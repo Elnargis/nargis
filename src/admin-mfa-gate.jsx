@@ -87,7 +87,7 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
       <button className="btn" type="submit" disabled={busy||code.length!==6}>{busy?'جارٍ التحقق…':'تأكيد ومتابعة'}</button>
       <p role="status" aria-live="polite">{message}</p>
     </form>
-    <p className="muted">إذا فقدت الوصول إلى تطبيق المصادقة، تواصل مع مالك النظام عبر قناة الاسترداد المعتمدة. لا تشارك رمزك مع أي شخص.</p>
+    <p className="muted">إذا فقدت الوصول، لا توجد إعادة ضبط ذاتية من هذه الشاشة. تواصل مع مالك النظام من قناة موثوقة لإجراء استرداد يدوي بعد التحقق من هويتك. لا تشارك رمزك مع أي شخص.</p>
     <a href="#account">العودة إلى الحساب</a>
   </section></main>;
 }
