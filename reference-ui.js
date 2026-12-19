@@ -457,7 +457,7 @@ window.nargisBusinessMetrics=async function(id,{signal}={}){
  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
  ensureActive();if(!validId(id))throw Error('نشاط غير صالح');
  const rows=await api.rpc('merchant_metrics',{p_business:id},{...(signal?{signal}:{})});
- ensureActive();return Array.isArray(rows)?rows:[];
+ ensureActive();return rows;
 };
 window.nargisBusinessItemFormData=async function(type,businessId,itemId='',{signal}={}){
  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
