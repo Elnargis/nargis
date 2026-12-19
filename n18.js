@@ -150,6 +150,43 @@ async function adminControlAudit18(v,raw='0',type='',id=''){
  controlPager18('admin-control-audit',page,rows.length>50);
  setView(v,html);
 }
+
+async function adminSecurity18(v){
+ const u=await api.user();if(!u){if(current(v))location.hash='account';return;}
+ const membership=await api.rest('admin_members',{select:'user_id',user_id:'eq.'+u.id,limit:'1'});
+ if(!membership.length)return setView(v,empty('غير مصرح','إعداد المصادقة الثنائية متاح لحسابات الإدارة فقط.'));
+ let payload=await api.mfaFactors();
+ const factors=()=>Array.isArray(payload?.all)?payload.all:[...(Array.isArray(payload?.totp)?payload.totp:[])];
+ let verified=factors().filter(f=>f?.factor_type==='totp'&&f.status==='verified');
+ let pending=factors().find(f=>f?.factor_type==='totp'&&f.status!=='verified');
+ let enrollment=null,challengeId=null,busy=false;
+ const render=()=>{
+  if(!current(v))return;
+  const qr=enrollment?.totp?.qr_code;
+  const safeQr=typeof qr==='string'&&/^data:image\/svg\+xml(?:;[^,]*)?,/i.test(qr)?qr:'';
+  const secret=enrollment?.totp?.secret;
+  const enabled=verified.length>0;
+  const body=enabled
+   ?'<span class="tag">المصادقة الثنائية مفعّلة</span><p>تم توثيق تطبيق مصادقة لهذا الحساب. ستظل صلاحيات الإدارة كما هي حاليًا؛ لم يتم فرض مستوى AAL2 على النظام بعد.</p>'
+   :pending
+    ?'<p class="notice">يوجد تسجيل TOTP غير مكتمل. إذا كنت قد حفظت المفتاح في تطبيق المصادقة، أكمل التحقق. إذا لم تحفظه، يمكنك إزالة التسجيل غير المكتمل والبدء من جديد.</p><button class="btn" id="mfa-challenge18" type="button">متابعة التحقق</button><button class="btn secondary" id="mfa-remove18" type="button">إزالة التسجيل غير المكتمل</button>'
+    :'<p>أضف طبقة حماية بتطبيق مصادقة يدعم TOTP مثل Google Authenticator أو Microsoft Authenticator أو 1Password.</p><button class="btn" id="mfa-enroll18" type="button">إعداد المصادقة الثنائية</button>';
+  const qrBlock=!enabled&&enrollment?'<section class="panel"><h2>امسح رمز QR</h2>'+(safeQr?'<img alt="رمز إعداد تطبيق المصادقة" width="220" height="220" src="'+esc(safeQr)+'">':'<p class="notice">تعذر عرض رمز QR. استخدم المفتاح اليدوي أدناه.</p>')+(secret?'<label class="field">المفتاح اليدوي<input dir="ltr" readonly value="'+esc(secret)+'"></label>':'')+'<p class="muted">احتفظ بالمفتاح داخل تطبيق مصادقة موثوق. لا ترسله لأي شخص ولا تلتقط له صورة.</p></section>':'';
+  const verifyBlock=!enabled&&pending?'<form id="mfa-verify18" class="panel"><label class="field">رمز التحقق المكوّن من 6 أرقام<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required dir="ltr"></label><button class="btn">تأكيد وتفعيل</button><p id="mfa-status18" role="status"></p></form>':'';
+  setView(v,'<a class="back" href="#admin-center">‹ الإدارة</a><h1>أمان حساب الإدارة</h1><section class="panel"><h2>المصادقة الثنائية (TOTP)</h2>'+body+qrBlock+verifyBlock+'<p id="mfa-global-status18" role="status"></p></section><p class="muted">هذه خطوة تسجيل وتجهيز فقط. لن نمنع دخول الإدارة أو نغيّر سياسات قاعدة البيانات قبل اكتمال تسجيل جميع المسؤولين والتحقق من مسار الاسترداد.</p>');
+  const status=msg=>{const el=main.querySelector('#mfa-global-status18');if(el)el.textContent=msg;};
+  const enroll=main.querySelector('#mfa-enroll18');
+  if(enroll)enroll.onclick=async()=>{if(busy)return;busy=true;enroll.disabled=true;try{enrollment=await api.mfaEnroll();if(!enrollment?.id||!enrollment?.totp?.secret)throw Error();pending={id:enrollment.id,factor_type:'totp',status:'unverified'};challengeId=(await api.mfaChallenge(enrollment.id))?.id||null;render();}catch{status('تعذر بدء التسجيل. حدّث الصفحة وحاول مرة أخرى.');enroll.disabled=false;}finally{busy=false;}};
+  const challenge=main.querySelector('#mfa-challenge18');
+  if(challenge)challenge.onclick=async()=>{if(busy)return;busy=true;challenge.disabled=true;try{const result=await api.mfaChallenge(pending.id);challengeId=result?.id||null;if(!challengeId)throw Error();const form=main.querySelector('#mfa-verify18');if(form)form.elements.code.focus();status('أدخل الرمز الظاهر في تطبيق المصادقة.');}catch{status('تعذر بدء التحقق. حاول مرة أخرى.');challenge.disabled=false;}finally{busy=false;}};
+  const remove=main.querySelector('#mfa-remove18');
+  if(remove)remove.onclick=async()=>{if(busy)return;busy=true;remove.disabled=true;try{await api.mfaRemovePending(pending.id);payload=await api.mfaFactors();pending=factors().find(f=>f?.factor_type==='totp'&&f.status!=='verified');enrollment=null;challengeId=null;render();}catch{status('تعذر إزالة التسجيل غير المكتمل.');remove.disabled=false;}finally{busy=false;}};
+  const form=main.querySelector('#mfa-verify18');
+  if(form)form.onsubmit=async e=>{e.preventDefault();if(busy)return;const code=form.elements.code.value.trim();if(!/^[0-9]{6}$/.test(code))return;busy=true;form.querySelector('button').disabled=true;try{if(!challengeId)challengeId=(await api.mfaChallenge(pending.id))?.id;if(!challengeId)throw Error();await api.mfaVerify(pending.id,challengeId,code);payload=await api.mfaFactors();verified=factors().filter(f=>f?.factor_type==='totp'&&f.status==='verified');pending=factors().find(f=>f?.factor_type==='totp'&&f.status!=='verified');enrollment=null;challengeId=null;render();}catch{const message=main.querySelector('#mfa-status18');if(message)message.textContent='رمز التحقق غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا وحاول مرة أخرى.';form.querySelector('button').disabled=false;}finally{busy=false;}};
+ };
+ render();
+}
+
 const route17=route;
 route=function(){
  const [p,a='0',b='',c='']=(location.hash.slice(1)||'home').split('/');
@@ -157,7 +194,8 @@ route=function(){
   'admin-accounts':v=>adminAccountsControl18(v,a,b),
   'admin-accounts-control':v=>adminAccountsControl18(v,a,b),
   'admin-businesses-control':v=>adminBusinessesControl18(v,a,b),
-  'admin-control-audit':v=>adminControlAudit18(v,a,b,c)
+  'admin-control-audit':v=>adminControlAudit18(v,a,b,c),
+  'admin-security':adminSecurity18
  };
  if(!Object.hasOwn(jobs,p))return route17();
  const v=++viewVersion;main.hidden=false;main.innerHTML='<p role="status">جاري تحميل أدوات التحكم…</p>';
