@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('n03.js','utf8').split('function itemCards(')[0];
+const fullSource=fs.readFileSync('n03.js','utf8');
 const context=vm.createContext({businessFields:'id,name,description'});
 vm.runInContext(source,context);
 const query=(q,type='catalog_items',cursor=undefined)=>vm.runInContext('queryParams('+JSON.stringify(type)+',{q:'+JSON.stringify(q)+',cursor:'+JSON.stringify(cursor)+'})',context);
@@ -32,9 +33,9 @@ test('V5.1 query syntax cannot be injected by search input',()=>{
 
 test('global discovery search uses cursor stack and preserves visible results while refreshing',()=>{
  assert.match(source,/let page=0,cursorStack=\[null\]/);
- const start=source.indexOf('async function load(){const request=\+\+seq');
- const end=source.indexOf('await load();}',start);
- const loader=source.slice(start,end);
+ const start=fullSource.indexOf('async function load(){const request=\+\+seq');
+ const end=fullSource.indexOf('await load();}',start);
+ const loader=fullSource.slice(start,end);
  assert.match(loader,/cursor=cursorStack\[page\]\|\|null/);
  assert.match(loader,/queryParams\(d\.type,\{\.\.\.d,area:region\.value,cursor\}\)/);
  assert.doesNotMatch(loader,/offset/);
