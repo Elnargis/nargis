@@ -39,7 +39,7 @@ function nargisValidatePublicWrite(table,body){
 function nargisRequestCacheKey(identity,path,mode='auth'){return String(identity||'anon')+'|'+String(mode||'auth')+'|'+String(path);}
 function nargisRequestInflightKey(identity,method,path,mode='auth'){return String(identity||'anon')+'|'+String(method||'GET')+'|'+String(mode||'auth')+'|'+String(path);}
 function nargisRpcInflightKey(identity,name,body){return nargisRequestInflightKey(identity,'POST','/rest/v1/rpc/'+String(name)+'|'+JSON.stringify(body??{}));}
-function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','business_rating_public_comments','business_rating_feedback','business_rating_quality_metrics','admin_queue_counts','v5_admin_access_status','v5_admin_access_list','get_business_directory_sections','push_public_key_v1','merchant_ad_campaigns_v1','my_account_control','ad_delivery_load_v2','notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','merchant_demand_v2','ad_admin_campaigns_read_v1'].includes(name);}
+function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','business_rating_public_comments','business_rating_feedback','admin_queue_counts','v5_admin_access_status','v5_admin_access_list','get_business_directory_sections','push_public_key_v1','merchant_ad_campaigns_v1','my_account_control','ad_delivery_load_v2','notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','merchant_demand_v2','ad_admin_campaigns_read_v1'].includes(name);}
 function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status'].includes(name))return 30000;if(name==='admin_queue_counts')return 30000;if(name==='business_rating_public_comments')return 30000;if(['ad_admin_summary_v1','ad_admin_campaigns_read_v1','notice_permissions_read_v2','broadcast_stats_v2'].includes(name))return 15000;return 0;}
 function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false}={}){
  const safe=method==='GET'||(method==='POST'&&idempotent===true&&String(path).startsWith('/rest/v1/rpc/'));
@@ -430,10 +430,10 @@ if(typeof window!=='undefined'){
   if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('nargis-public-rating-comments-invalidated',{detail:{businessId}}));
   return 'saved';
  };
- window.nargisRatingQualityMetrics=async (businessId,{signal}={})=>{
+ window.nargisRatingQualityMetrics=async businessId=>{
   if(businessId!==null&&!validRatingId(businessId))throw Error('نشاط غير صالح');
   if(!api.hasSession())return {state:'signed-out',rows:[]};
-  const rows=await api.rpc('business_rating_quality_metrics',{p_business_id:businessId},{timeoutMs:6500,...(signal?{signal}:{})});
+  const rows=await api.rpc('business_rating_quality_metrics',{p_business_id:businessId});
   return {state:'ready',rows:Array.isArray(rows)?rows:[]};
  };
  window.nargisPublicRatingComments=async (businessId,{signal}={})=>{
