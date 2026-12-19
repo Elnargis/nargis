@@ -23,6 +23,7 @@ export function createControlHome(shared) {
       ]},
       {title:'المتابعة والحساب',items:[
         ['#admin-control-audit/0','سجل قرارات التحكم','clipboard-list'],
+        ['#admin-security','أمان حسابات الإدارة','shield-check'],
         ['#account','الحساب والإعدادات','settings']
       ]}
     ];
