@@ -22,7 +22,8 @@ test('rating submissions keep comments optional and refresh shared summaries',()
  assert.match(ratings,/commentLength>0&&commentLength<3/);
  assert.match(ratings,/التعليق اختياري/);
  assert.doesNotMatch(ratings,/minLength=\{3\} required/);
- assert.match(ratings,/يمكنك تحديثه بإرسال تقييم جديد/);
+ assert.match(ratings,/يمكنك إرسال تقييم واحد لكل نشاط/);
+ assert.match(backend,/سبق لك تقييم هذا النشاط/);
 });
 
 test('rating replies and moderation invalidate only the affected public comments',()=>{
