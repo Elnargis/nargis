@@ -53,6 +53,10 @@ test('safe data reads retry up to three attempts with transient errors only',()=
  assert.equal(retry({method:'POST',path:'/rest/v1/rpc/submit_business_rating',idempotent:false,status:502}),false);
 });
 
+test('REST gate covers GET reads and explicitly idempotent read-only RPC POSTs only',()=>{
+ assert.match(source,/const limitedRead=\(method==='GET'&&path\.startsWith\('\/rest\/v1\/'\)\)\|\|\(method==='POST'&&idempotent===true&&path\.startsWith\('\/rest\/v1\/rpc\/'\)\)/);
+ assert.match(source,/const fetched=limitedRead\?await restReadGate\(fetchAndRead,requestSignal\):await fetchAndRead\(\)/);
+});
 test('REST read gate caps concurrent requests and removes aborted queued work',async()=>{
  const gate=helpers.nargisCreateRequestGate(2);let active=0,maximum=0;
  const tasks=Array.from({length:6},()=>gate(async()=>{active++;maximum=Math.max(maximum,active);await new Promise(resolve=>setTimeout(resolve,8));active--;return true;}));
