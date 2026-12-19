@@ -333,7 +333,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   if(epoch!==sessionEpoch||identity!==identityEpoch||token!==session?.access_token)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');
   const all=Array.isArray(payload?.all)?payload.all:[...(Array.isArray(payload?.totp)?payload.totp:[])];
   const factor=all.find(item=>item?.id===factorId&&item?.factor_type==='totp');
-  if(!factor||factor.status==='verified')throw Error('لا يمكن إزالة عامل مصادقة موثّق من هذه الشاشة');
+  if(!factor||factor.status!=='unverified')throw Error('لا يمكن إزالة عامل مصادقة غير معروف أو موثّق من هذه الشاشة');
   const result=await request('/auth/v1/factors/'+encodeURIComponent(factorId),{method:'DELETE',token});
   if(epoch!==sessionEpoch||identity!==identityEpoch||token!==session?.access_token)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');
   return result;
