@@ -328,9 +328,11 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   const currentUser=await user();
   if(!currentUser?.id)return {isAdmin:false,aal:'aal1',verified:[]};
   const membership=await rest('admin_members',{select:'user_id',user_id:'eq.'+currentUser.id,limit:'1'});
-  if(!Array.isArray(membership)||!membership.length)return {isAdmin:false,aal:'aal1',verified:[]};
+  if(!Array.isArray(membership))throw Error('تعذر التحقق من عضوية الإدارة');
+  if(!membership.length)return {isAdmin:false,aal:'aal1',verified:[]};
   const payload=await mfaFactors();
-  const all=Array.isArray(payload?.all)?payload.all:[...(Array.isArray(payload?.totp)?payload.totp:[])];
+  if(!Array.isArray(payload?.all)&&!Array.isArray(payload?.totp))throw Error('تعذر قراءة عوامل المصادقة');
+  const all=Array.isArray(payload?.all)?payload.all:[...payload.totp];
   const verified=all.filter(f=>f?.factor_type==='totp'&&f.status==='verified'&&validMfaFactorId(f.id))
    .map(f=>({id:f.id,friendly_name:typeof f.friendly_name==='string'?f.friendly_name.slice(0,80):'تطبيق المصادقة'}));
   return {isAdmin:true,aal:mfaTokenAal(),verified};
