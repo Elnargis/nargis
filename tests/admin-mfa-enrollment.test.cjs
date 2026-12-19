@@ -9,6 +9,7 @@ const adminRoutes = fs.readFileSync('n18.js', 'utf8');
 const controlHome = fs.readFileSync('src/control-home-workspace.jsx', 'utf8');
 const mfaGate = fs.readFileSync('src/admin-mfa-gate.jsx', 'utf8');
 const main = fs.readFileSync('src/main.jsx', 'utf8');
+const adminLegacy = fs.readFileSync('n05.js', 'utf8');
 
 test('admin TOTP endpoints always use the current authenticated session', () => {
   assert.match(backend, /async function mfaRequest\(path,options=\{\}\)[\s\S]*?identity!==identityEpoch[\s\S]*?token!==session\?\.access_token/);
@@ -53,4 +54,5 @@ test('verified admin TOTP is challenged before React and legacy control routes l
   assert.match(mfaGate, /legacyMain\.style\.visibility=hidden\?'hidden':''/);
   assert.match(mfaGate, /routeHash==='#admin-security'/);
   assert.match(mfaGate, /لم نفتح صفحات الإدارة لأن حالة المصادقة الثنائية لم تُفحص بنجاح/);
+  assert.match(adminLegacy, /async function needAdmin\(v\)[\s\S]*?api\.mfaAdminState\(\)[\s\S]*?mfa\.aal!=='aal2'[\s\S]*?return null/);
 });
