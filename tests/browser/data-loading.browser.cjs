@@ -62,7 +62,7 @@ async function residentRecovery(browser) {
   await cdp.send('Network.enable');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 80, downloadThroughput: 200 * 1024, uploadThroughput: 94 * 1024, connectionType: 'cellular4g' });
-  const scenario = { failSections: 0, failBusinesses: 0 };
+  const scenario = { failSections: 0, failBusinesses: 0, healthStatus: 503 };
   const pageErrors = [];
   const browserLogs = [];
   page.on('console', msg => { if (msg.text().includes('NARGIS_RATING_')) browserLogs.push(msg.text()); });
@@ -70,6 +70,7 @@ async function residentRecovery(browser) {
   const observed = {
     refreshCalls: 0,
     refreshFinishedAt: 0,
+    healthCalls: 0,
     publicReads: [],
     publicAttempts: [],
     homeRequests: [],
@@ -106,7 +107,10 @@ async function residentRecovery(browser) {
     // The service-health probe uses the same table but a distinct minimal query.
     // Keep it separate from the resident catalogue outage fixture below.
     if (path === '/rest/v1/app_sections' && url.searchParams.get('select') === 'id' && url.searchParams.get('limit') === '1') {
-      return reply(route, 200, [{ id: 'shops' }]);
+      observed.healthCalls++;
+      return scenario.healthStatus >= 500
+        ? reply(route, scenario.healthStatus, { message: 'temporary service health outage' })
+        : reply(route, 200, [{ id: 'shops' }]);
     }
 
     if (path === '/rest/v1/app_sections') {
@@ -156,6 +160,15 @@ async function residentRecovery(browser) {
   try {
     await page.goto(origin + '/index.html', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof window.nargisUnreadV51 === 'function', null, { timeout: 15000 });
+
+    // The service-status UI must distinguish browser connectivity from API availability.
+    await page.waitForSelector('.network-status-banner', { timeout: 10000 });
+    assert.match(await page.locator('.network-status-banner').innerText(), /خدمات النرجس لا تستجيب/);
+    scenario.healthStatus = 200;
+    await page.locator('dialog.install-offer[open]').evaluateAll(dialogs => dialogs.forEach(dialog => dialog.close()));
+    await page.locator('.network-status-banner button').click();
+    await page.waitForSelector('.network-status-banner', { state: 'detached', timeout: 10000 });
+    assert.ok(observed.healthCalls >= 2, 'service-health retry must perform a fresh Data API request');
 
     // Force the same authenticated notification lookup used by the UI. It must fail
     // refreshing the expired session while public catalog reads continue independently.
