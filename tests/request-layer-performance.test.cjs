@@ -56,7 +56,9 @@ test('data requests use a 10-second total deadline without changing Google auth 
  assert.match(source,/const authRequest=String\(path\|\|''\)\.startsWith\('\/auth\/v1\/'\)/);
  assert.match(source,/authRequest\?\(method==='GET'\?8000:15000\):10000/);
  assert.match(source,/const requestDeadline=Date\.now\(\)\+requestTimeout/);
- assert.match(source,/function nargisRetryDelay\\(attempt=0,auth=false\\).*auth\\?300\\+Math.floor\\(Math.random\\(\\)\\*301\\):Math.min\\(1000,250\\*\\(2\\*\\*Math.max\\(0,attempt\\)\\)/);
+ assert.ok(source.includes('function nargisRetryDelay(attempt=0,auth=false)'), 'retry delay helper exists');
+ assert.ok(source.includes('Math.min(1000,250*(2**Math.max(0,attempt)))'), 'data retries use capped exponential backoff');
+ assert.ok(source.includes('auth?300+Math.floor(Math.random()*301)'), 'Google auth keeps its existing retry delay');
 });
 
 test('data error messages distinguish network, timeout, permissions and PostgREST failures',()=>{
