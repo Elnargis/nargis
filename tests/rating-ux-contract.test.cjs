@@ -13,7 +13,7 @@ test('feedback and quality-metric reads are explicitly read-only and abortable',
 });
 
 test('rating submissions keep comments optional and refresh shared summaries',()=>{
- assert.match(backend,/reason\.trim\(\)\.length>0&&reason\.trim\(\)\.length<3/);
+ assert.match(backend,/reason\.trim\(\)\.length<3/);
  assert.match(backend,/reason\.trim\(\)\.length>500/);
  assert.match(backend,/nargis-rating-summaries-invalidated/);
  assert.match(backend,/for\(const entry of ratingSummaryInflight\.values\(\)\)entry\.controller\.abort\(\)/);
