@@ -26,3 +26,15 @@ test('Vite production build copies the Pages headers file into the deploy artifa
   assert.match(vite, /staticShellFiles[\s\S]*'_headers'/);
   assert.match(vite, /if\(file==='_headers'\)writeFileSync/);
 });
+
+test('security baseline is enforced on main pull requests, main pushes, and a weekly schedule', () => {
+  const workflow = fs.readFileSync('.github/workflows/nargis-security-baseline.yml', 'utf8');
+  assert.match(workflow, /pull_request:[\s\S]*?branches:\s*\n\s*- main/);
+  assert.match(workflow, /push:\s*\n\s*branches:\s*\n\s*- main/);
+  assert.match(workflow, /schedule:\s*\n\s*- cron:/);
+  assert.match(workflow, /permissions:\s*\n\s*contents:\s*read/);
+  assert.match(workflow, /actions\/checkout@11bd71901bbe5b1630ceea73d27597364c9af683/);
+  assert.match(workflow, /actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
+  assert.match(workflow, /npm audit --audit-level=high/);
+  assert.match(workflow, /npm test/);
+});
