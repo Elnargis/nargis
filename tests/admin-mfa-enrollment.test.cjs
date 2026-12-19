@@ -9,11 +9,11 @@ const adminRoutes = fs.readFileSync('n18.js', 'utf8');
 const controlHome = fs.readFileSync('src/control-home-workspace.jsx', 'utf8');
 
 test('admin TOTP endpoints always use the current authenticated session', () => {
-  assert.match(backend, /async function mfaFactors\(\)[\s\S]*?request\('\/auth\/v1\/factors',\{token\}\)/);
+  assert.match(backend, /async function mfaRequest\(path,options=\{\}\)[\s\S]*?identity!==identityEpoch[\s\S]*?token!==session\?\.access_token/);
   assert.match(backend, /async function mfaEnroll\(\)[\s\S]*?factor_type:'totp'/);
   assert.match(backend, /async function mfaChallenge\(factorId\)[\s\S]*?\/challenge/);
   assert.match(backend, /async function mfaVerify\(factorId,challengeId,code\)[\s\S]*?\/verify/);
-  assert.match(backend, /epoch!==sessionEpoch\|\|token!==session\?\.access_token/);
+  assert.match(backend, /epoch!==sessionEpoch\|\|identity!==identityEpoch\|\|token!==session\?\.access_token/);
   assert.match(backend, /if\(!accept\(result\)\)throw Error/);
   assert.match(backend, /mfaFactors,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending/);
 });
