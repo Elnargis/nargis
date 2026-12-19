@@ -1,0 +1,11 @@
+/* Admin broadcast composer styles are loaded only with its lazy route. */
+.smart-campaign-editor .broadcast-form-section{padding:16px;margin:0;border:1px solid #e4ebf4;border-radius:16px;background:#fff}
+.smart-campaign-editor .broadcast-form-section>h3{display:flex;align-items:center;gap:8px;color:#173e72;font-size:15px}
+.smart-campaign-editor .broadcast-form-section>p{color:#61738a;line-height:1.65}
+.broadcast-audience-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;padding:12px;border:1px solid #cfe4ff;border-radius:12px;background:#f2f8ff;color:#24476d}
+.broadcast-audience-result>b{font-size:16px}
+.broadcast-audience-result>small{grid-column:1/-1;color:#61738a}
+.broadcast-schedule-error{margin:0;padding:10px 12px;border-radius:10px;background:#fff0f0;color:#a12632;font-size:13px;font-weight:800;line-height:1.5}
+.smart-campaign-editor input[aria-invalid=true]{border-color:#c43b49;outline-color:#c43b4940}
+.smart-campaign-editor .broadcast-form-section .btn{width:max-content;max-width:100%}
+@media(max-width:520px){.smart-campaign-editor .broadcast-form-section{padding:13px;border-radius:14px}.broadcast-audience-result{grid-template-columns:1fr}.broadcast-audience-result>small{grid-column:1}}
