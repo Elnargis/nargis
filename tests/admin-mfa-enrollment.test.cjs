@@ -27,6 +27,7 @@ test('only an unverified TOTP factor can be removed from the enrollment screen',
 
 test('admin MFA enrollment is explicit, six-digit, and does not enforce AAL2 prematurely', () => {
   assert.match(adminRoutes, /إعداد المصادقة الثنائية/);
+  assert.match(adminRoutes, /تم إنشاء التسجيل\. امسح رمز QR ثم أعد محاولة التحقق/);
   assert.match(adminRoutes, /pattern="\[0-9\]\{6\}"/);
   assert.match(adminRoutes, /رمز التحقق المكوّن من 6 أرقام/);
   assert.match(adminRoutes, /لم يتم فرض مستوى AAL2 على النظام بعد/);
