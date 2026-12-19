@@ -43,11 +43,13 @@ function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','business
 function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status'].includes(name))return 30000;if(name==='admin_queue_counts')return 30000;if(['ad_admin_summary_v1','ad_admin_campaigns_read_v1','notice_permissions_read_v2','broadcast_stats_v2'].includes(name))return 15000;return 0;}
 function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false,errorCode=''}={}){
  const target=String(path||'');
- const safe=target.startsWith('/rest/v1/')&&(method==='GET'||(method==='POST'&&idempotent===true&&target.startsWith('/rest/v1/rpc/')));
+ const safeData=target.startsWith('/rest/v1/')&&(method==='GET'||(method==='POST'&&idempotent===true&&target.startsWith('/rest/v1/rpc/')));
+ const safeAuthRead=target.startsWith('/auth/v1/')&&method==='GET'&&attempt===0;
  const code=String(errorCode||'').toUpperCase();
  const permanentCode=(/^[0-9A-Z]{5}$/.test(code)&&code!=='57014')||code.startsWith('PGRST');
  const transient=network||code==='57014'||(!permanentCode&&[500,502,503,504].includes(status));
- return safe&&attempt<2&&transient;
+ const authTransient=network||[500,502,503,504].includes(status);
+ return (safeData&&attempt<2&&transient)||(safeAuthRead&&authTransient);
 }
 function nargisRequestErrorMessage(error){
  const code=String(error?.code||'').toUpperCase(),status=Number(error?.status)||0;
