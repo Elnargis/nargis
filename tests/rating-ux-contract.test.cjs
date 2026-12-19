@@ -23,6 +23,7 @@ test('rating submissions keep comments optional and refresh shared summaries',()
  assert.match(ratings,/التعليق اختياري/);
  assert.doesNotMatch(ratings,/minLength=\{3\} required/);
  assert.match(ratings,/يمكنك إرسال تقييم واحد لكل نشاط/);
+ assert.doesNotMatch(ratings,/يمكنك تحديثه بإرسال تقييم جديد/);
  assert.match(backend,/سبق لك تقييم هذا النشاط/);
 });
 
