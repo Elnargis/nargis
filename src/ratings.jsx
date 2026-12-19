@@ -94,7 +94,7 @@ export function RatingPanel({business,ready}){
    <p>تقييمك بيساعد صاحب النشاط وإدارة النرجس على تحسين الخدمة.</p>
    <fieldset disabled={busy}><legend>اختار عدد النجوم</legend><div className="rating-picker" role="radiogroup" aria-label="عدد النجوم">{[1,2,3,4,5].map(n=><label key={n} className={n<=stars?'selected':''}><input type="radio" name="stars" value={n} checked={stars===n} onChange={()=>setStars(n)} required aria-label={n+' من 5'}/><span aria-hidden="true">★</span></label>)}</div></fieldset>
    <label className="field">احكيلنا عن تجربتك<textarea maxLength={500} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} placeholder="التعليق اختياري، 3 أحرف على الأقل إذا كتبت تعليقًا…"/></label>
-   <p className="rating-privacy">🔒 صاحب النشاط وإدارة النرجس يقدروا يشوفوا تقييمك وتعليقك. التعليقات لا تظهر للجمهور إلا بعد مراجعة الإدارة واعتمادها. التقييم مرتبط بحساب موثّق، ويمكنك تحديثه بإرسال تقييم جديد.</p>
+   <p className="rating-privacy">🔒 صاحب النشاط وإدارة النرجس يقدروا يشوفوا تقييمك وتعليقك. التعليقات لا تظهر للجمهور إلا بعد مراجعة الإدارة واعتمادها. التقييم مرتبط بحساب موثّق، ويمكنك إرسال تقييم واحد لكل نشاط.</p>
    <button className="btn" disabled={busy||!stars||(reason.trim().length>0&&reason.trim().length<3)} aria-busy={busy}>{busy?'جاري الإرسال…':'إرسال التقييم'}</button>
   </form>}
   {message&&<p className="rating-message" role="status" aria-live="polite">{message}{signIn&&<a href="#account"> تسجيل الدخول</a>}</p>}
