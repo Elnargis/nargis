@@ -1,4 +1,4 @@
-import React,{useEffect,useLayoutEffect,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 
 export default function AdminMfaGate({active,ready,routeHash,children}){
   const exempt=routeHash==='#account'||routeHash.startsWith('#account/')||routeHash==='#admin-security';
@@ -10,18 +10,20 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
   const [message,setMessage]=useState('');
   const [attempt,setAttempt]=useState(0);
   const [checkedFor,setCheckedFor]=useState('');
+  const checkSequence=useRef(0);
   const gateKey=routeHash+'|'+attempt;
 
   useEffect(()=>{
     if(!active||!ready||exempt){setState('allow');setFactors([]);setSelected('');setCheckedFor('');return;}
     let live=true;
     const check=async()=>{
+      const sequence=++checkSequence.current;
       setState('checking');
       setMessage('');
       try{
         if(typeof window.nargisAdminMfaState!=='function')throw new Error('MFA gate unavailable');
         const result=await window.nargisAdminMfaState();
-        if(!live)return;
+        if(!live||sequence!==checkSequence.current)return;
         const verified=Array.isArray(result?.verified)?result.verified.filter(f=>typeof f?.id==='string'):[];
         if(!result?.isAdmin||result.aal==='aal2'||verified.length===0){
           setFactors([]);
@@ -35,15 +37,17 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
         setCheckedFor(gateKey);
         setState('required');
       }catch{
-        if(live){setCheckedFor(gateKey);setState('error');}
+        if(live&&sequence===checkSequence.current){setCheckedFor(gateKey);setState('error');}
       }
     };
     void check();
     const onAuthChanged=()=>{void check();};
     window.addEventListener('nargis-auth-changed',onAuthChanged);
+    window.addEventListener('nargis-auth-session-updated',onAuthChanged);
     return()=>{
       live=false;
       window.removeEventListener('nargis-auth-changed',onAuthChanged);
+      window.removeEventListener('nargis-auth-session-updated',onAuthChanged);
     };
   },[active,ready,exempt,routeHash,attempt]);
 
