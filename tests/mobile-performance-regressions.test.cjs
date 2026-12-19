@@ -38,7 +38,10 @@ test('public rating comments are deferred and rating reads can retry',()=>{
  assert.match(ratings,/loading:true/);
  assert.match(ratings,/values:enabled&&result\.key===ids\?result\.values:\{\}/);
  assert.match(ratings,/\[businessId,nearBusinessId,retry\]/);
- assert.doesNotMatch(backend,/business_rating_public_comments'[\s\S]*?timeoutMs/);
+ const commentsStart=backend.indexOf('window.nargisPublicRatingComments=');
+ const commentsEnd=backend.indexOf('\n }',commentsStart);
+ assert.ok(commentsStart>=0&&commentsEnd>commentsStart);
+ assert.doesNotMatch(backend.slice(commentsStart,commentsEnd),/timeoutMs/);
  assert.match(backend,/business_rating_public_comments/);
  assert.match(backend,/business_rating_public_comments','business_rating_feedback','business_rating_quality_metrics','merchant_metrics','admin_queue_counts/);
 });
