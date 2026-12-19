@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {RatingStars} from './ratings.jsx';
 
 function Metric({label,value}){return <article className="quality-metric"><small>{label}</small><strong>{value??'—'}</strong></article>}
-function reviewDate(value){const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleDateString('ar-EG'):'—'}
+function reviewDate(value){if(!value)return '—';const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleDateString('ar-EG'):'—'}
 export function RatingFeedback({role,ready,routeHash}){
  const id=decodeURIComponent(routeHash.split('/')[1]||'')||null;
  const [page,setPage]=useState(0),[retry,setRetry]=useState(0),[result,setResult]=useState({state:'loading',rows:[]});
@@ -28,7 +28,7 @@ export function RatingFeedback({role,ready,routeHash}){
    if(response==='signed-out'){setSignIn(true);setNotice('انتهت جلسة الدخول أو لم تعد مسجلًا. سجّل الدخول ثم أعد المحاولة.');return}
    if(response!=='saved')throw Error('لم نتلقَّ تأكيدًا بحفظ الإجراء. لم نعرضه كإجراء ناجح. حاول مرة أخرى.');
    setNotice(key.startsWith('reply-')?'تم حفظ ردك بنجاح.':'تم حفظ قرار المراجعة بنجاح.');
-   setDrafts(value=>({...value,[key.replace(/^reply-/,'')]:''}));
+   if(key.startsWith('reply-'))setDrafts(value=>({...value,[key.slice(6)]:''}));
    setRetry(value=>value+1);
   }catch(error){setNotice(error?.message||'تعذر تنفيذ الإجراء. حاول مرة أخرى.')}
   finally{setBusy('')}
