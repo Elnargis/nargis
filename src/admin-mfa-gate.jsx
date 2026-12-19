@@ -1,7 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 
 export default function AdminMfaGate({active,ready,routeHash,children}){
-  const exempt=routeHash==='#account'||routeHash.startsWith('#account/')||routeHash==='#admin-security';
+  const exempt=/^#(?:account|recover|reset-password|auth-return)(?:\/|$)/.test(routeHash)||routeHash==='#admin-security';
   const [state,setState]=useState('checking');
   const [factors,setFactors]=useState([]);
   const [selected,setSelected]=useState('');
