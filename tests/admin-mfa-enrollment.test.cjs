@@ -22,6 +22,7 @@ test('admin TOTP endpoints always use the current authenticated session', () => 
   assert.match(backend, /const stable=\(\)=>epoch===sessionEpoch&&identity===identityEpoch&&token===session\?\.access_token[\s\S]*?if\(!stable\(\)\)throw Error/);
   assert.match(backend, /mfaFactors,mfaAdminState,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending/);
   assert.match(backend, /window\.nargisAdminMfaState=\(\)=>api\.mfaAdminState\(\)/);
+  assert.match(backend, /nargis-auth-session-updated/);
   assert.match(backend, /if\(!Array\.isArray\(membership\)\)throw Error[\s\S]*?if\(!Array\.isArray\(payload\?\.all\)&&!Array\.isArray\(payload\?\.totp\)\)throw Error/);
 });
 
@@ -54,6 +55,8 @@ test('verified admin TOTP is challenged before React and legacy control routes l
   assert.match(mfaGate, /result\.aal==='aal2'/);
   assert.match(mfaGate, /verified\.length===0/);
   assert.match(mfaGate, /checkedFor!==gateKey\|\|state==='checking'/);
+  assert.match(mfaGate, /sequence!==checkSequence\.current/);
+  assert.match(mfaGate, /nargis-auth-session-updated/);
   assert.match(mfaGate, /if\(state==='allow'\)return children/);
   assert.match(mfaGate, /window\.nargisAdminMfaChallenge\(selected\)/);
   assert.match(mfaGate, /window\.nargisAdminMfaVerify\(selected,challenge\.id,code\)/);
