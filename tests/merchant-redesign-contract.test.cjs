@@ -48,7 +48,7 @@ test('existing merchant write and data integrations remain wired',()=>{
 
 test('dashboard indicators are derived from the authenticated live feed only',()=>{
   assert.match(home,/useRoleHomeFeed\('business',active,ready\)/);
-  assert.match(home,/businesses\.filter\(b=>b\.status==='approved'&&!b\.deletedAt\)/);
+  assert.match(home,/businesses\.filter\(b=>b\.status==='approved'&&!b\.deletedAt&&!b\.paused\)/);
   assert.match(home,/businesses\.filter\(b=>b\.status==='pending'&&!b\.deletedAt\)/);
   assert.doesNotMatch(home,/\b(?:1200|5000|99|150)\b/);
 });
