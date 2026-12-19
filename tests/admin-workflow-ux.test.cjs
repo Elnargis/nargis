@@ -18,6 +18,10 @@ test('admin dashboard shortcuts are grouped by operational task without dropping
 test('broadcast composer rejects invalid and expired schedules without introducing a product recipient cap',()=>{
  assert.match(broadcast,/scheduleTimestamp=schedule\?new Date\(schedule\)\.getTime\(\):null/);
  assert.match(broadcast,/scheduleTimestamp<=Date\.now\(\)/);
+ assert.match(broadcast,/scheduleWindowMs=30\\*24\\*60\\*60\\*1000/);
+ assert.match(broadcast,/scheduleTimestamp>scheduleNow\\+scheduleWindowMs/);
+ assert.match(broadcast,/max=\\{maxSchedule\\}/);
+ assert.match(broadcast,/موعد الإرسال يجب ألا يتجاوز 30 يومًا من الآن/);
  assert.match(broadcast,/min=\{minSchedule\}/);
  assert.match(broadcast,/aria-invalid=\{!!scheduleError\}/);
  assert.match(broadcast,/broadcast-schedule-error/);
