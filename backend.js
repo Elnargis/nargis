@@ -430,10 +430,10 @@ if(typeof window!=='undefined'){
   if(typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('nargis-public-rating-comments-invalidated',{detail:{businessId}}));
   return 'saved';
  };
- window.nargisRatingQualityMetrics=async businessId=>{
+ window.nargisRatingQualityMetrics=async (businessId,{signal}={})=>{
   if(businessId!==null&&!validRatingId(businessId))throw Error('نشاط غير صالح');
   if(!api.hasSession())return {state:'signed-out',rows:[]};
-  const rows=await api.rpc('business_rating_quality_metrics',{p_business_id:businessId});
+  const rows=await api.rpc('business_rating_quality_metrics',{p_business_id:businessId},{timeoutMs:6500,...(signal?{signal}:{})});
   return {state:'ready',rows:Array.isArray(rows)?rows:[]};
  };
  window.nargisPublicRatingComments=async (businessId,{signal}={})=>{
