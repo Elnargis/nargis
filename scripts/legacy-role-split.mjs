@@ -16,7 +16,7 @@ const groups={
 const assignedGroups={
  resident:[
   ['window.nargisHomeFeed=async function(forceRefresh=false,{signal}={}){','// The React discovery cards request',['nargisHomeFeed'],[],[]],
-  ["window.nargisOpenDirectory=(q='',cat='')=>videoOpenDirectory(q,cat);",'window.nargisRoleHomeFeed=async function(role,{signal}={}){',['nargisOpenDirectory','nargisSaveFavorite'],[],[]],
+  ["window.nargisOpenDirectory=(q='',cat='')=>videoOpenDirectory(q,cat);",'window.nargisRoleHomeFeed=async function(role,{signal}={}){',['nargisOpenDirectory','nargisSaveFavorite','nargisFavoriteBusinessIds'],[],[]],
   ['window.nargisCachedVisibleSectionIds=()=>{','window.nargisDirectorySelection=()=>',['nargisCachedVisibleSectionIds','nargisVisibleSectionIds'],[],[]],
   ['window.nargisDirectorySelection=()=>',"window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){",['nargisDirectorySelection','nargisDirectoryUpdate','nargisDirectoryFilters','nargisDirectorySpecialties','nargisCancelDirectoryPage','nargisDirectoryPage'],['directoryPageRequestEpoch'],[]],
   ["window.nargisOffersFeed=async function({q='',cat='',page=0,signal}={}){",'window.nargisResidentStoreData=async function(id,itemPage=0,offerPage=0,{signal}={}){',['nargisOffersFeed','nargisOfferCategories'],[],[]],
