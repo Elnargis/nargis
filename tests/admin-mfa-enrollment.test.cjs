@@ -17,7 +17,8 @@ test('admin TOTP endpoints always use the current authenticated session', () => 
   assert.match(backend, /async function mfaVerify\(factorId,challengeId,code\)[\s\S]*?\/verify/);
   assert.match(backend, /epoch!==sessionEpoch\|\|identity!==identityEpoch\|\|token!==session\?\.access_token/);
   assert.match(backend, /if\(!accept\(result\)\)throw Error/);
-  assert.match(backend, /async function mfaAdminState\(\)[\s\S]*?admin_members[\s\S]*?factor_type==='totp'&&f\.status==='verified'/);\n  assert.match(backend, /mfaFactors,mfaAdminState,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending/);\n  assert.match(backend, /window\.nargisAdminMfaState=\(\)=>api\.mfaAdminState\(\)/);
+  assert.match(backend, /async function mfaAdminState\(\)[\s\S]*?admin_members[\s\S]*?factor_type==='totp'&&f\.status==='verified'/);
+  assert.match(backend, /mfaFactors,mfaAdminState,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending/);\n  assert.match(backend, /window\.nargisAdminMfaState=\(\)=>api\.mfaAdminState\(\)/);
 });
 
 test('only an unverified TOTP factor can be removed from the enrollment screen', () => {
@@ -32,7 +33,7 @@ test('admin MFA enrollment is explicit, six-digit, and does not enforce AAL2 pre
   assert.match(adminRoutes, /تم إنشاء التسجيل\. امسح رمز QR ثم أعد محاولة التحقق/);
   assert.match(adminRoutes, /pattern="\[0-9\]\{6\}"/);
   assert.match(adminRoutes, /رمز التحقق المكوّن من 6 أرقام/);
-  assert.match(adminRoutes, /لم يتم فرض مستوى AAL2 على النظام بعد/);
+  assert.match(adminRoutes, /لم يتم فرض مستوى AAL2 على قاعدة البيانات بعد/);
   assert.match(adminRoutes, /لن نفرض AAL2 على قاعدة البيانات قبل اكتمال تسجيل جميع المسؤولين/);
   assert.doesNotMatch(adminRoutes, /localStorage\.(?:setItem|getItem).*secret/i);
   assert.doesNotMatch(adminRoutes, /console\.(?:log|info|warn).*secret/i);
