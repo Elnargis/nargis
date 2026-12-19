@@ -84,9 +84,9 @@ async function videoDirectoryRows(state,stillCurrent=()=>true,signal){
  if(specialty){if(demoOn())return [];const rows=await api.rest('business_subcategories',{select:'id,category_id',id:'eq.'+specialty,enabled:'eq.true',limit:'1'},{signal});if(!stillCurrent()||!rows.length||!businessCategories.has(rows[0].category_id))return [];sectionId=rows[0].category_id;}
  else if(selected?.[3]){const names=({dining:'in.(مطاعم,كافيهات)',nursery:'in.(حضانة,حضانة أطفال)',fitness:'in.(جيم ولياقة بدنية,أكاديميات رياضية)',beauty:'in.(مراكز تجميل وعناية شخصية,كوافير حريمي,حلاق وكوافير رجالي)'})[state.cat]||'eq.'+selected[3];const rows=await api.rest('business_subcategories',{select:'id',category_id:'eq.'+sectionId,name:names,enabled:'eq.true',limit:'10'},{signal});if(!stillCurrent())return [];subIds=rows.map(x=>x.id).filter(validId);if(!subIds.length)return [];}
  if(demoOn()){let rows=demoSearch(state.q,sectionId);if(state.area&&state.area!=='all')rows=rows.filter(row=>row.area_id===state.area);const aliases={dining:['مطعم','مطاعم','كافيه','كافيهات','مقهى','مقاهي'],restaurants:['مطعم','مطاعم'],cafes:['كافيه','كافيهات','مقهى','مقاهي'],bakery:['مخبز','مخابز','مخبوزات'],pharmacy:['صيدلية','صيدليات'],market:['سوبر ماركت'],beauty:['عناية وجمال','صالون','كوافير']};if(selected?.[3]){const terms=aliases[state.cat]||[selected[3],selected[1]];rows=rows.filter(r=>terms.some(term=>normalize(r.name).includes(normalize(term))));}return rows.slice(state.page*24,state.page*24+25);}
- if(!sectionId){const params=queryParams('businesses',{q:state.q,area:state.area||region.value,offset:state.page*24});params.limit='25';if(state.sort==='latest')params.order='created_at.desc,id.asc';const rows=await api.rest('businesses',params,{signal});return stillCurrent()?rows:[];}
- const params={select:'business_id,businesses!inner('+businessFields+')',section_id:'eq.'+sectionId,'businesses.status':'eq.approved','businesses.paused':'eq.false','businesses.deleted_at':'is.null',order:'created_at.desc,business_id.asc',limit:'25',offset:String(state.page*24)};
- const area=state.area||region.value;if(area==='n1'||area==='n2')params['businesses.area_id']='eq.'+area;if(subIds.length)params['businesses.subcategory_id']='in.('+subIds.join(',')+')';const term=cleanSearch(state.q);if(term)params['businesses.name']='ilike.*'+term+'*';const memberships=await api.rest('business_directory_sections',params,{signal});if(!stillCurrent())return [];return memberships.map(row=>row.businesses).filter(row=>row&&validId(row.id));
+ if(!sectionId){const params=queryParams('businesses',{q:state.q,area:state.area||region.value,cursor:state.cursor});params.limit='25';if(state.sort==='latest')params.order='created_at.desc,id.asc';const rows=await api.rest('businesses',params,{signal});return stillCurrent()?rows:[];}
+ const params={select:'created_at,business_id,businesses!inner('+businessFields+')',section_id:'eq.'+sectionId,'businesses.status':'eq.approved','businesses.paused':'eq.false','businesses.deleted_at':'is.null',order:'created_at.desc,business_id.asc',limit:'25'};
+ const area=state.area||region.value;if(area==='n1'||area==='n2')params['businesses.area_id']='eq.'+area;if(subIds.length)params['businesses.subcategory_id']='in.('+subIds.join(',')+')';const term=cleanSearch(state.q);if(term)params['businesses.name']='ilike.*'+term+'*';if(state.cursor)nargisApplyCursorParams(params,state.cursor,'business_id');const memberships=await api.rest('business_directory_sections',params,{signal});if(!stillCurrent())return [];return memberships.map(row=>({...row.businesses,__directoryCursor:{created_at:row.created_at,id:row.business_id}})).filter(row=>row&&validId(row.id));
 }
 function decorateAccountBrand(){
  const panel=main.querySelector('section.auth-flow');if(!panel||panel.querySelector('.lock-auth-brand'))return;
@@ -296,18 +296,50 @@ window.nargisDirectoryUpdate=({q=videoState.q,cat=videoState.cat,sort=videoState
 window.nargisDirectoryFilters=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return videoCats.filter(row=>row[0]&&(!row[2]||active.has(row[2]))).map(([id,label])=>[id,label]);};
 window.nargisDirectorySpecialties=async()=>{const rows=await api.rest('business_subcategories',{select:'id,name,category_id',enabled:'eq.true',order:'category_id.asc,name.asc,id.asc',limit:'1000'});return rows.filter(r=>validId(r.id)&&businessCategories.has(r.category_id)).map(r=>({id:'specialty:'+r.id,name:r.name,group:catName(r.category_id)}));};
 let directoryPageRequestEpoch=0;
+const directoryCursorPages=new Map();
+function directoryCursorState(key){
+ let value=directoryCursorPages.get(key);
+ if(!value){value={businesses:[null],products:[null],offers:[null],posts:[null]};directoryCursorPages.set(key,value);}
+ while(directoryCursorPages.size>20)directoryCursorPages.delete(directoryCursorPages.keys().next().value);
+ return value;
+}
+function directoryCursorFor(state,source,page){return state[source][page]===false?false:(state[source][page]||null);}
+function rememberDirectoryCursor(state,source,page,rows){
+ const visible=(rows||[]).slice(0,24),last=visible[visible.length-1];
+ if((rows||[]).length>24&&last){const cursor=last.__directoryCursor||last;state[source][page+1]={created_at:cursor.created_at,id:cursor.id};}
+ else state[source][page+1]=false;
+}
+window.addEventListener('nargis-auth-changed',()=>directoryCursorPages.clear());
+window.addEventListener('nargis-data-cache-invalidated',()=>directoryCursorPages.clear());
 window.nargisCancelDirectoryPage=()=>{directoryPageRequestEpoch++;};
 window.nargisDirectoryPage=async function({q='',cat='',sort='auto',page=0,area='all',signal}={}){
  const requestEpoch=++directoryPageRequestEpoch,stillCurrent=()=>requestEpoch===directoryPageRequestEpoch;
  const safeCat=videoCats.some(row=>row[0]===cat)||directorySpecialtyId(cat)?cat:'',safePage=Number.isInteger(page)&&page>=0?Math.min(page,100):0;
  const scope=area==='n1'||area==='n2'?area:'all',term=cleanSearch(q),demo=demoOn(),state={q:term,cat:safeCat,sort:sort==='latest'?'latest':'auto',page:safePage,area:scope};
  const shopResult=row=>({id:String(row.id),name:String(row.name||''),area:areaName(row.area_id),category:catName(row.category_id),publicPhone:demo?'':String(row.public_phone||''),demo});
- if(!term||demo){const rows=await videoDirectoryRows(state,stillCurrent,signal);if(!stillCurrent())return null;return {demo,hasMore:rows.length>24,items:rows.slice(0,24).map(shopResult),listings:[],posts:[]};}
- const shops=await videoDirectoryRows(state,stillCurrent,signal);if(!stillCurrent())return null;
+ if(demo){const rows=await videoDirectoryRows(state,stillCurrent,signal);if(!stillCurrent())return null;return {demo,hasMore:rows.length>24,items:rows.slice(0,24).map(shopResult),listings:[],posts:[]};}
+ const cursorKey=JSON.stringify([term,safeCat,state.sort,scope]),cursors=directoryCursorState(cursorKey);
+ const businessCursor=directoryCursorFor(cursors,'businesses',safePage);
+ const shops=businessCursor===false?[]:await videoDirectoryRows({...state,cursor:businessCursor},stillCurrent,signal);
+ if(!stillCurrent())return null;
+ rememberDirectoryCursor(cursors,'businesses',safePage,shops);
+ if(!term)return {demo:false,hasMore:shops.length>24,items:shops.slice(0,24).map(shopResult),listings:[],posts:[]};
  const businessIds=shops.slice(0,24).map(x=>x.id).filter(validId);
- const listingQuery=table=>{if(safeCat&&!businessIds.length)return Promise.resolve([]);const p=queryParams(table,{q:term,area:scope,offset:safePage*24});p.limit='25';if(safeCat)p.business_id='in.('+businessIds.join(',')+')';return api.rest(table,p,{signal});};
- const postQuery=()=>{if(safeCat)return Promise.resolve([]);const p={select:'id,kind,area_id,title,description,created_at',status:'eq.approved',closed:'eq.false',expires_at:'gt.'+new Date().toISOString(),...smartSearchV51(term,['title','description']),order:'created_at.desc,id.asc',limit:'25',offset:String(safePage*24)};if(scope!=='all')p.area_id='eq.'+scope;return api.rest('community_posts',p,{signal});};
- const [products,offers,posts]=await Promise.all([listingQuery('catalog_items'),listingQuery('offers'),postQuery()]);
+ const listingQuery=async(table,source)=>{
+  const cursor=directoryCursorFor(cursors,source,safePage);
+  if(cursor===false|| (safeCat&&!businessIds.length)){rememberDirectoryCursor(cursors,source,safePage,[]);return [];}
+  const p=queryParams(table,{q:term,area:scope,cursor});p.limit='25';if(safeCat)p.business_id='in.('+businessIds.join(',')+')';
+  const rows=await api.rest(table,p,{signal});rememberDirectoryCursor(cursors,source,safePage,rows);return rows;
+ };
+ const postQuery=async()=>{
+  if(safeCat){rememberDirectoryCursor(cursors,'posts',safePage,[]);return [];}
+  const cursor=directoryCursorFor(cursors,'posts',safePage);
+  if(cursor===false)return [];
+  const p={select:'id,kind,area_id,title,description,created_at',status:'eq.approved',closed:'eq.false',expires_at:'gt.'+new Date().toISOString(),...smartSearchV51(term,['title','description']),order:'created_at.desc,id.asc',limit:'25'};
+  if(scope!=='all')p.area_id='eq.'+scope;if(cursor)nargisApplyCursorParams(p,cursor,'id');
+  const rows=await api.rest('community_posts',p,{signal});rememberDirectoryCursor(cursors,'posts',safePage,rows);return rows;
+ };
+ const [products,offers,posts]=await Promise.all([listingQuery('catalog_items','products'),listingQuery('offers','offers'),postQuery()]);
  if(!stillCurrent())return null;
  const found=new Map(shops.slice(0,24).map(x=>[x.id,shopResult(x)]));
  const listings=[...products.slice(0,24).map(x=>({...x,type:'product',title:x.name})),...offers.slice(0,24).map(x=>({...x,type:'offer'}))].filter(x=>validId(x.id)&&x.businesses&&validId(x.businesses.id));
