@@ -1,3 +1,4 @@
+import React,{useEffect,useRef,useState} from 'react';
 export function useRatingSummaries(rows,enabled,revision=0){
  const ids=[...new Set((rows||[]).filter(r=>!r.demo).map(r=>r.id))].sort().join(',');
  const [result,setResult]=useState({key:'',values:{},error:false,loading:false});
@@ -77,7 +78,7 @@ export function RatingPanel({business,ready}){
  const [stars,setStars]=useState(0),[reason,setReason]=useState(''),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[signIn,setSignIn]=useState(false);
  const ratingFeed=useRatingSummaries([business],ready),summary=ratingFeed.values[business.id];
  const submit=async e=>{
-  e.preventDefault();if(busy||!stars||reason.trim().length<3){setMessage('اختر عدد النجوم واكتب تعليقًا من 3 إلى 500 حرف.');return;}
+  e.preventDefault();const commentLength=reason.trim().length;if(busy||!stars||commentLength>500||(commentLength>0&&commentLength<3)){setMessage('التعليق اختياري، ولو هتكتب تعليق اكتب من 3 إلى 500 حرف.');return;}
   setBusy(true);setMessage('');setSignIn(false);
   try{
    const result=await window.nargisSubmitRating(business.id,stars,reason.trim());
@@ -92,9 +93,9 @@ export function RatingPanel({business,ready}){
   {open&&<form className="rating-form" onSubmit={submit} aria-busy={busy}>
    <p>تقييمك بيساعد صاحب النشاط وإدارة النرجس على تحسين الخدمة.</p>
    <fieldset disabled={busy}><legend>اختار عدد النجوم</legend><div className="rating-picker" role="radiogroup" aria-label="عدد النجوم">{[1,2,3,4,5].map(n=><label key={n} className={n<=stars?'selected':''}><input type="radio" name="stars" value={n} checked={stars===n} onChange={()=>setStars(n)} required aria-label={n+' من 5'}/><span aria-hidden="true">★</span></label>)}</div></fieldset>
-   <label className="field">احكيلنا عن تجربتك<textarea maxLength={500} minLength={3} required value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} placeholder="اكتب 3 أحرف على الأقل عن تجربتك…"/></label>
+   <label className="field">احكيلنا عن تجربتك<textarea maxLength={500} value={reason} disabled={busy} onChange={e=>setReason(e.target.value)} placeholder="التعليق اختياري، 3 أحرف على الأقل إذا كتبت تعليقًا…"/></label>
    <p className="rating-privacy">🔒 صاحب النشاط وإدارة النرجس يقدروا يشوفوا تقييمك وتعليقك. التعليقات لا تظهر للجمهور إلا بعد مراجعة الإدارة واعتمادها. التقييم مرتبط بحساب موثّق، ويمكنك تحديثه بإرسال تقييم جديد.</p>
-   <button className="btn" disabled={busy||!stars||reason.trim().length<3} aria-busy={busy}>{busy?'جاري الإرسال…':'إرسال التقييم'}</button>
+   <button className="btn" disabled={busy||!stars||(reason.trim().length>0&&reason.trim().length<3)} aria-busy={busy}>{busy?'جاري الإرسال…':'إرسال التقييم'}</button>
   </form>}
   {message&&<p className="rating-message" role="status" aria-live="polite">{message}{signIn&&<a href="#account"> تسجيل الدخول</a>}</p>}
   <PublicRatingComments businessId={business.id}/>
