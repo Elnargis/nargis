@@ -13,12 +13,12 @@ export function RatingFeedback({role,ready,routeHash}){
   if(!ready)return;
   const controller=new AbortController();setResult({state:'loading',rows:[]});setMetrics({state:'loading',rows:[]});
   const settle=promise=>Promise.resolve(promise).then(value=>({value}),error=>({error}));
-  Promise.all([
-   settle(window.nargisRatingFeedback(id,page*25,{signal:controller.signal})),
-   settle(window.nargisRatingQualityMetrics(id,{signal:controller.signal}))
-  ]).then(([feedback,quality])=>{
+  settle(window.nargisRatingFeedback(id,page*25,{signal:controller.signal})).then(feedback=>{
    if(controller.signal.aborted)return;
    setResult(feedback.error?{state:'error',rows:[]}:feedback.value);
+  });
+  settle(window.nargisRatingQualityMetrics(id,{signal:controller.signal})).then(quality=>{
+   if(controller.signal.aborted)return;
    setMetrics(quality.error?{state:'error',rows:[]}:quality.value);
   });
   return()=>controller.abort();
