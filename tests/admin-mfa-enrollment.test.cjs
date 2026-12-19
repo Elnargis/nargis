@@ -19,7 +19,7 @@ test('admin TOTP endpoints always use the current authenticated session', () => 
 });
 
 test('only an unverified TOTP factor can be removed from the enrollment screen', () => {
-  assert.match(backend, /factor\.status==='verified'\)throw Error/);
+  assert.match(backend, /factor\.status!=='unverified'\)throw Error/);
   assert.match(backend, /method:'DELETE',token/);
   assert.match(adminRoutes, /admin_members[\s\S]*?أمان حساب الإدارة/);
   assert.match(adminRoutes, /pending=\s*factors\(\)\.find/);
