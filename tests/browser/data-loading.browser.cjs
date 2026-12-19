@@ -103,6 +103,12 @@ async function residentRecovery(browser) {
       return reply(route, 400, { error: 'invalid_grant', message: 'Invalid Refresh Token' });
     }
 
+    // The service-health probe uses the same table but a distinct minimal query.
+    // Keep it separate from the resident catalogue outage fixture below.
+    if (path === '/rest/v1/app_sections' && url.searchParams.get('select') === 'id' && url.searchParams.get('limit') === '1') {
+      return reply(route, 200, [{ id: 'shops' }]);
+    }
+
     if (path === '/rest/v1/app_sections') {
       observed.publicAttempts.push('app_sections');
       if (scenario.failSections > 0) {
