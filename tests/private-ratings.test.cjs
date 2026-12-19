@@ -25,7 +25,8 @@ test('email confirmation fragments are scrubbed without adopting their token',()
  assert.equal(storage.size,0);
 });
 test('rating UI collects reason but displays aggregate only in public cards',()=>{
- assert.match(ratings,/اختياري/);
+ assert.match(ratings,/minLength=\{3\} required/);
+ assert.match(ratings,/reason\.trim\(\)\.length<3/);
  assert.match(ratings,/PublicRatingComments/);
  assert.match(ratings,/window.nargisSubmitRating\(business.id,stars,reason.trim\(\)\)/);
  assert.match(feedback,/window.nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)/);
