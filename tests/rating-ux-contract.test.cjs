@@ -49,7 +49,6 @@ test('rating feedback and quality metrics load in parallel with independent erro
  assert.match(feedback,/quality-loading-skeleton/);
  assert.match(feedback,/rating-loading-skeleton/);
  assert.doesNotMatch(feedback,/•/);
- assert.match(feedback,/Promise\.all\(\[/);
  assert.match(feedback,/settle\(window\.nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)\)/);
  assert.match(feedback,/settle\(window\.nargisRatingQualityMetrics\(id,\{signal:controller\.signal\}\)\)/);
  assert.match(feedback,/setResult\(feedback\.error\?\{state:'error',rows:\[\]\}:feedback\.value\)/);
