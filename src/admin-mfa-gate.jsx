@@ -9,9 +9,11 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [attempt,setAttempt]=useState(0);
+  const [checkedFor,setCheckedFor]=useState('');
+  const gateKey=routeHash+'|'+attempt;
 
   useEffect(()=>{
-    if(!active||!ready||exempt){setState('allow');setFactors([]);setSelected('');return;}
+    if(!active||!ready||exempt){setState('allow');setFactors([]);setSelected('');setCheckedFor('');return;}
     let live=true;
     const check=async()=>{
       setState('checking');
@@ -24,14 +26,16 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
         if(!result?.isAdmin||result.aal==='aal2'||verified.length===0){
           setFactors([]);
           setSelected('');
+          setCheckedFor(gateKey);
           setState('allow');
           return;
         }
         setFactors(verified);
         setSelected(current=>verified.some(f=>f.id===current)?current:verified[0].id);
+        setCheckedFor(gateKey);
         setState('required');
       }catch{
-        if(live)setState('error');
+        if(live){setCheckedFor(gateKey);setState('error');}
       }
     };
     void check();
@@ -45,10 +49,10 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
 
   useLayoutEffect(()=>{
     const legacyMain=document.getElementById('main');
-    const hidden=active&&ready&&!exempt&&state!=='allow';
+    const hidden=active&&ready&&!exempt&&(state!=='allow'||checkedFor!==gateKey);
     if(legacyMain)legacyMain.style.visibility=hidden?'hidden':'';
     return()=>{if(legacyMain)legacyMain.style.visibility='';};
-  },[active,ready,exempt,state]);
+  },[active,ready,exempt,state,checkedFor,gateKey]);
 
   if(!active||!ready||exempt||state==='allow')return children;
   if(state==='checking')return <main className="smart-page"><section className="resident-empty panel" role="status" aria-live="polite">جارٍ التحقق من حماية حساب الإدارة…</section></main>;
