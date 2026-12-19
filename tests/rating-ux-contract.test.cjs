@@ -4,12 +4,12 @@ const backend=fs.readFileSync('backend.js','utf8');
 const ratings=fs.readFileSync('src/ratings.jsx','utf8');
 const feedback=fs.readFileSync('src/rating-feedback.jsx','utf8');
 
-test('feedback reads are explicitly read-only and abortable; untracked metrics stay non-abortable',()=>{
- assert.match(backend,/nargisIsReadOnlyRpc\(name\).*'business_rating_feedback'/);
+test('feedback and quality-metric reads are explicitly read-only and abortable',()=>{
+ assert.match(backend,/nargisIsReadOnlyRpc\(name\).*'business_rating_feedback'.*'business_rating_quality_metrics'/);
  assert.match(backend,/nargisRatingFeedback=async \(id,offset=0,\{signal\}=\{\}\)/);
  assert.match(backend,/api\.rpc\('business_rating_feedback',[\s\S]*?signal\?\{signal\}/);
- assert.match(backend,/nargisRatingQualityMetrics=async businessId=>/);
- assert.match(backend,/api\.rpc\('business_rating_quality_metrics'\);/);
+ assert.match(backend,/nargisRatingQualityMetrics=async \(businessId,\{signal\}=\{\}\)/);
+ assert.match(backend,/api\.rpc\('business_rating_quality_metrics',[\s\S]*?signal\?\{signal\}/);
 });
 
 test('rating submissions keep comments optional and refresh shared summaries',()=>{
@@ -34,8 +34,8 @@ test('rating replies and moderation invalidate only the affected public comments
 test('rating moderation reads abort when their screen or route changes',()=>{
  assert.match(feedback,/new AbortController\(\)/);
  assert.match(feedback,/nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)/);
- assert.match(feedback,/nargisRatingQualityMetrics\(id\)/);
- assert.match(feedback,/let active=true;setMetrics/);
+ assert.match(feedback,/nargisRatingQualityMetrics\(id,\{signal:controller\.signal\}\)/);
+ assert.match(feedback,/const controller=new AbortController\(\);setMetrics/);
  assert.match(feedback,/return\(\)=>controller\.abort\(\)/);
  assert.match(feedback,/response!=='saved'/);
  assert.match(feedback,/response==='signed-out'/);
