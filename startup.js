@@ -81,8 +81,7 @@
   clearTimeout(timer);
   const finish=()=>{document.body.removeAttribute('data-booting');splash.remove();resume.remove();performance.mark('nargis-boot-visible');};
   const reveal=()=>{if(!reduced&&!failed){panel.classList.add('boot-exit');setTimeout(finish,intro?200:140);}else finish();};
-  const remaining=intro&&!reduced&&!failed?Math.max(0,1300-(performance.now()-started)):0;
-  if(remaining)setTimeout(reveal,remaining);else reveal();
+  reveal();
  },{once:true});
  performance.mark('nargis-boot-started');
 })();
