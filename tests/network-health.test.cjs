@@ -25,7 +25,8 @@ test('G05 only probes while visible, responds to connectivity changes and cancel
  assert.match(component,/addEventListener\('visibilitychange'/);
  assert.match(component,/addEventListener\('nargis-boot-ready'/);
  assert.match(component,/controller\?\.abort\(\)/);
- assert.match(component,/setTimeout\(\(\)=>\{timedOut=true;active\.abort\(\)\},5000\)/);
+ assert.ok(component.includes('setTimeout(()=>{timedOut=true;active.abort();},5000)'));
+ assert.ok(component.includes('else{controller?.abort();lastCheckAt=0;}'));
  assert.match(component,/else\{controller\?\.abort\(\);lastCheckAt=0;\}/);
  assert.match(component,/removeEventListener\('visibilitychange'/);
  assert.doesNotMatch(component,/setInterval\(/);
