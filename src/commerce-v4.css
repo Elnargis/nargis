@@ -324,3 +324,4 @@ html { scroll-padding-top: 88px; scroll-padding-bottom: calc(116px + env(safe-ar
 .rating-summary-placeholder-loading{background:#f1f5f9;color:#64748b}
 .rating-summary-placeholder-error{background:#fff4f1;color:#9a4b36}
 .rating-summary-placeholder-ready{background:#f8f7fb;color:#6d5b77}
+.resident-business-copy .rating-summary,.resident-business-copy .rating-summary-placeholder{height:18px;min-height:18px;max-height:18px;padding:0;line-height:18px;box-sizing:border-box;overflow:hidden;white-space:nowrap}
