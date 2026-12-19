@@ -60,7 +60,7 @@ export function createResidentDirectory(shared) {
       const controller=new AbortController();
       const area=document.getElementById('region')?.value||'all';
       const requestKey=JSON.stringify([q,cat,sort,page,area]);
-      const delay=q.trim()&&q!==previousQuery.current?400:0;previousQuery.current=q;
+      const delay=q.trim()&&q!==previousQuery.current?300:0;previousQuery.current=q;
       setResult(old=>old.state==='ready'&&old.requestKey===requestKey
         ?{...old,refreshing:true,refreshError:false}
         :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q,requestKey});
