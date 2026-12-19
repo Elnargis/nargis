@@ -32,7 +32,7 @@ test('V5.1 query syntax cannot be injected by search input',()=>{
 });
 
 test('global discovery search uses cursor stack and preserves visible results while refreshing',()=>{
- assert.match(source,/let page=0,cursorStack=\[null\]/);
+ assert.match(fullSource,/let page=0,cursorStack=\[null\]/);
  const start=fullSource.indexOf('async function load(){const request=\+\+seq');
  const end=fullSource.indexOf('await load();}',start);
  const loader=fullSource.slice(start,end);
