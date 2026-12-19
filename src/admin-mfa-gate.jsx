@@ -70,6 +70,7 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
       await window.nargisAdminMfaVerify(selected,challenge.id,code);
       setCode('');
       setAttempt(value=>value+1);
+      window.dispatchEvent(new Event('hashchange'));
     }catch{
       setMessage('الرمز غير صحيح أو انتهت صلاحيته. تحقق من تطبيق المصادقة وحاول مرة أخرى.');
     }finally{
