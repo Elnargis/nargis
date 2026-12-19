@@ -63,6 +63,7 @@ test('verified admin TOTP is challenged before React and legacy control routes l
   assert.match(mfaGate, /window\.dispatchEvent\(new Event\('hashchange'\)\)/);
   assert.match(mfaGate, /legacyMain\.style\.visibility=hidden\?'hidden':''/);
   assert.match(mfaGate, /routeHash==='#admin-security'/);
+  assert.match(mfaGate, /account\|recover\|reset-password\|auth-return/);
   assert.match(mfaGate, /لم نفتح صفحات الإدارة لأن حالة المصادقة الثنائية لم تُفحص بنجاح/);
   assert.match(mfaGate, /لا توجد إعادة ضبط ذاتية من هذه الشاشة/);
   assert.match(adminLegacy, /async function needAdmin\(v\)[\s\S]*?api\.mfaAdminState\(\)[\s\S]*?mfa\.aal!=='aal2'[\s\S]*?return null/);
