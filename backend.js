@@ -45,7 +45,8 @@ function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt
  const target=String(path||'');
  const safe=target.startsWith('/rest/v1/')&&(method==='GET'||(method==='POST'&&idempotent===true&&target.startsWith('/rest/v1/rpc/')));
  const code=String(errorCode||'').toUpperCase();
- const transient=network||[500,502,503,504].includes(status)||code==='57014';
+ const permanentCode=(/^[0-9A-Z]{5}$/.test(code)&&code!=='57014')||code.startsWith('PGRST');
+ const transient=network||code==='57014'||(!permanentCode&&[500,502,503,504].includes(status));
  return safe&&attempt<2&&transient;
 }
 function nargisRequestErrorMessage(error){
