@@ -1,4 +1,4 @@
-import {homeCategories,homeCategorySections,CommerceCategoryArt,ResidentApprovedBusinessCard} from './resident-catalog-shared.jsx';
+import {homeCategories,homeCategorySections,CommerceCategoryArt,ResidentApprovedBusinessCard,useResidentFavoriteState} from './resident-catalog-shared.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import {SmartPlacement,useSmartPlacements,installSmartCommunityAds} from './smart-ads-ui.jsx';
 import {useRatingSummaries,RatingStars} from './ratings.jsx';
@@ -48,6 +48,7 @@ export function createResidentHome(shared) {
     useEffect(()=>{if(!active||!ready||visibleSections)return;const timer=setTimeout(()=>setSectionsSlow(true),4000);return()=>clearTimeout(timer);},[active,ready,visibleSections,reload]);
     const retryHome=()=>{forceRefreshRef.current=true;setReload(x=>x+1);};
     const ratingFeed=useRatingSummaries(feed.rows,active&&ready&&feed.state==='ready'&&!feed.demo);const ratings=ratingFeed.values;
+    const favoriteState=useResidentFavoriteState(feed.rows,active&&ready,feed.state==='ready',feed.demo);
     const homeAds=useSmartPlacements(active&&ready,['A01','A02','A03'],{page:'home'});
     if(!active)return null;
     const search=e=>{e.preventDefault();const q=String(new FormData(e.currentTarget).get('q')||'').trim();window.nargisOpenDirectory?.(q);};
@@ -80,7 +81,7 @@ export function createResidentHome(shared) {
       {feed.error&&<p className="resident-load-error" role="alert">تعذر تحديث المحلات. {feed.rows.length?'نعرض آخر بيانات تم تحميلها بنجاح.':'حاول إعادة التحميل.'} <button type="button" onClick={retryHome}>إعادة المحاولة</button></p>}
       {feed.state==='ready'&&!feed.demo&&feed.rows.length>0&&<section className="resident-section resident-featured">
         <div className="resident-section-head"><h2>محلات قريبة منك</h2><a href="#directory-ui">عرض الكل</a></div>
-        <div className="resident-business-grid">{feed.rows.map((row,i)=><ApprovedBusinessCard row={row} index={i} rating={ratings[row.id]} key={row.id}/>)}</div>
+        <div className="resident-business-grid">{feed.rows.map((row,i)=><ApprovedBusinessCard row={row} index={i} rating={ratings[row.id]} saved={favoriteState.ids.has(row.id)} favoriteState={favoriteState.status} onFavoriteSaved={favoriteState.markSaved} key={row.id}/>)}</div>
       </section>}
       <SmartPlacement placement="A03" match={homeAds.ads.A03}/>
       <section className="community-hub" aria-label="مجتمع النرجس">

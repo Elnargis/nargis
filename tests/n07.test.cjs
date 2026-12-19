@@ -6,6 +6,12 @@ test('auth callback error identified without exposing its message',()=>assert.eq
 test('normal hash routes unaffected',()=>assert.equal(ctx.callback('#category/jobs'),null));
 test('admin moderation approved and suspended filters and pagination',()=>{const x=ctx.spec('community_posts','approved','2');assert.equal(x.params.status,'eq.approved');assert.equal(x.params.offset,'60');assert.equal(x.params.limit,'31');assert.equal(ctx.spec('offers','suspended',0).params.status,'eq.suspended')});
 test('admin verification uses business primary key',()=>assert.equal(ctx.spec('business_verifications','all',0).meta.key,'business_id'));
+test('admin business moderation search is bounded, Unicode-safe and preserved in route pagination',()=>{
+ assert.match(src,/query=query\.replace\(\/\[\^\\p\{L\}\\p\{M\}\\p\{N\}\\s-\]\/gu,' '\)\.replace\(\/\\s\+\/g,' '\)\.trim\(\)\.slice\(0,80\)/);
+ assert.match(src,/params\.name='ilike\.\*'\+query\+'\*'/);
+ assert.match(src,/const \[page,kind,state='pending',offset='0',searchQuery=''\]/);
+ assert.match(src,/moderate07\(v,kind,state,offset,searchQuery\)/);
+});
 test('invalid table, state and page denied',()=>{assert.throws(()=>ctx.spec('auth.users','all',0));assert.throws(()=>ctx.spec('reports','approved',0));assert.throws(()=>ctx.spec('offers','all',-1));});
 const comm=fs.readFileSync('n04.js','utf8').split('function communityCards')[0];const c=vm.createContext({cleanSearch:s=>String(s).trim()});vm.runInContext(comm+'\nglobalThis.feed=feedParams;',c);
 test('new job and initiative feeds scoped to approved open posts',()=>{for(const [g,k] of [['jobs','job'],['community','initiative']]){const p=c.feed(g,'n2');assert.equal(p.kind,`in.(${k})`);assert.equal(p.status,'eq.approved');assert.equal(p.closed,'eq.false');assert.equal(p.area_id,'eq.n2')}});
