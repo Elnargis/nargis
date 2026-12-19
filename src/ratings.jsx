@@ -46,7 +46,7 @@ function PublicRatingComments({businessId}){
  useEffect(()=>{
   setNearBusinessId('');
   const cached=publicRatingCommentsCache.get(businessId);
-  if(cached&&Date.now()-cached.at<60000){setRows(cached.rows);setState('ready');setNearBusinessId(businessId);return;}
+  if(cached&&Date.now()-cached.at<60000){setRows(cached.rows);setState('ready');return;}
   setRows([]);setState('idle');
   const target=sentinel.current;if(!target)return;
   if(!('IntersectionObserver' in window)){setNearBusinessId(businessId);return;}
