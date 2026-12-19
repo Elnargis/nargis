@@ -326,7 +326,28 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   if(!response.ok)throw Error('central diagnostics unavailable');
   return true;
  }
- return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session,sendStartupDiagnostics};
+
+ function validMfaFactorId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);}
+ async function mfaFactors(){const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors',{token});}
+ async function mfaEnroll(){const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors',{method:'POST',token,body:{factor_type:'totp',friendly_name:'Nargis Admin',issuer:'Nargis'}});}
+ async function mfaChallenge(factorId){if(!validMfaFactorId(factorId))throw Error('معرّف عامل المصادقة غير صالح');const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors/'+encodeURIComponent(factorId)+'/challenge',{method:'POST',token,body:{}});}
+ async function mfaVerify(factorId,challengeId,code){
+  if(!validMfaFactorId(factorId)||!validMfaFactorId(challengeId)||typeof code!=='string'||!/^[0-9]{6}$/.test(code))throw Error('رمز التحقق غير صالح');
+  const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');const epoch=sessionEpoch;
+  const result=await request('/auth/v1/factors/'+encodeURIComponent(factorId)+'/verify',{method:'POST',token,body:{challenge_id:challengeId,code}});
+  if(epoch!==sessionEpoch||token!==session?.access_token)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');
+  if(!accept(result))throw Error('لم يتم تحديث جلسة المصادقة بعد التحقق');
+  return true;
+ }
+ async function mfaRemovePending(factorId){
+  if(!validMfaFactorId(factorId))throw Error('معرّف عامل المصادقة غير صالح');
+  const factors=await mfaFactors(),all=Array.isArray(factors?.all)?factors.all:[...(Array.isArray(factors?.totp)?factors.totp:[])];
+  const factor=all.find(item=>item?.id===factorId&&item?.factor_type==='totp');
+  if(!factor||factor.status==='verified')throw Error('لا يمكن إزالة عامل مصادقة موثّق من هذه الشاشة');
+  const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');
+  return request('/auth/v1/factors/'+encodeURIComponent(factorId),{method:'DELETE',token});
+ }
+ return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session,mfaFactors,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending,sendStartupDiagnostics};
 })();
 
 
