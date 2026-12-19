@@ -25,7 +25,10 @@ test('public rating comments abort obsolete reads and refresh after invalidation
 test('public rating comment RPC receives the AbortSignal', () => {
   assert.match(backend, /window\.nargisPublicRatingComments=async \(businessId,\{signal\}=\{\}\)/);
   assert.match(backend, /business_rating_public_comments',[\s\S]*?\{signal\}/);
-  assert.doesNotMatch(backend,/business_rating_public_comments',[\s\S]*?timeoutMs/);
+  const start=backend.indexOf('window.nargisPublicRatingComments=');
+  const end=backend.indexOf('\n }',start);
+  assert.ok(start>=0&&end>start);
+  assert.doesNotMatch(backend.slice(start,end),/timeoutMs/);
 });
 
 test('rating summary backend shares requests safely across independent consumers', () => {
