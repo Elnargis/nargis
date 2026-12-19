@@ -53,13 +53,13 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
 
   useLayoutEffect(()=>{
     const legacyMain=document.getElementById('main');
-    const hidden=active&&ready&&!exempt&&(state!=='allow'||checkedFor!==gateKey);
+    const hidden=active&&!exempt&&(!ready||state!=='allow'||checkedFor!==gateKey);
     if(legacyMain)legacyMain.style.visibility=hidden?'hidden':'';
     return()=>{if(legacyMain)legacyMain.style.visibility='';};
   },[active,ready,exempt,state,checkedFor,gateKey]);
 
-  if(!active||!ready||exempt)return children;
-  if(checkedFor!==gateKey||state==='checking')return <main className="smart-page"><section className="resident-empty panel" role="status" aria-live="polite">جارٍ التحقق من حماية حساب الإدارة…</section></main>;
+  if(!active||exempt)return children;
+  if(!ready||checkedFor!==gateKey||state==='checking')return <main className="smart-page"><section className="resident-empty panel" role="status" aria-live="polite">جارٍ التحقق من حماية حساب الإدارة…</section></main>;
   if(state==='allow')return children;
   if(state==='error')return <main className="smart-page"><section className="resident-empty panel"><h1>تعذر التحقق من حماية الإدارة</h1><p>لم نفتح صفحات الإدارة لأن حالة المصادقة الثنائية لم تُفحص بنجاح.</p><button className="btn" type="button" onClick={()=>setAttempt(value=>value+1)}>إعادة المحاولة</button><p><a href="#account">العودة إلى الحساب</a></p></section></main>;
 
