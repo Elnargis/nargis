@@ -50,7 +50,7 @@ The live `listing_photos_v5_image_b64_check` constraint accepts JPEG and WebP si
 
 ### Merchant soft deletion
 
-The current `merchant_soft_delete_business` and `merchant_restore_business` functions both call `nargis_private.require_active_session()`, restrict mutation to the owning account, and update `deleted_at` reversibly. The current `businesses` table has the expected anonymous read filter and authenticated owner/admin read and update policies. This is not yet a full proof of every related-table policy.
+The current `merchant_soft_delete_business` and `merchant_restore_business` functions both call `nargis_private.require_active_session()`, restrict mutation to the owning account, and update `deleted_at` reversibly. The current `businesses` table has the expected anonymous read filter and authenticated owner/admin read and update policies. The live database also has the paired anonymous/authenticated restrictive policies `nargis_business_not_deleted_anon_v1` and `nargis_business_not_deleted_auth_v1` on 14 related tables: ad campaigns, ad requests, business availability, directory memberships, business events, verifications, catalog items, entity photos, favorites, group campaigns, loyalty programs, offers, request replies, and verification details (28 policies total). This confirms the expected soft-delete filter is present across those related tables; the full RLS behavior still needs role-switched integration tests against the current staging schema.
 
 ## Broadcast quota decision — staging execution completed
 
