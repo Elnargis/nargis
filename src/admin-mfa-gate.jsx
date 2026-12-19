@@ -24,7 +24,9 @@ export default function AdminMfaGate({active,ready,routeHash,children}){
         if(typeof window.nargisAdminMfaState!=='function')throw new Error('MFA gate unavailable');
         const result=await window.nargisAdminMfaState();
         if(!live||sequence!==checkSequence.current)return;
-        const verified=Array.isArray(result?.verified)?result.verified.filter(f=>typeof f?.id==='string'):[];
+        if(!result||typeof result.isAdmin!=='boolean'||!['aal1','aal2'].includes(result.aal)||!Array.isArray(result.verified))throw new Error('Invalid MFA state');
+        if(result.verified.some(f=>typeof f?.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(f.id)))throw new Error('Invalid verified MFA factor');
+        const verified=result.verified;
         if(!result?.isAdmin||result.aal==='aal2'||verified.length===0){
           setFactors([]);
           setSelected('');
