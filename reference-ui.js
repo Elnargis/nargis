@@ -449,10 +449,15 @@ window.nargisBusinessManageFeed=async function(id,{signal}={}){
  ensureActive();
  const user=await api.user();ensureActive();if(!user)return {state:'signed-out'};if(!validId(id))return {state:'unavailable'};
  const businesses=await api.rest('businesses',{select:'id,name,description,status,category_id,area_id,paused,deleted_at,social_links',id:'eq.'+id,owner_id:'eq.'+user.id,limit:'1'},{signal});ensureActive();if(!businesses.length)return {state:'unavailable'};
- const [items,offers,metrics]=await Promise.all([api.rest('catalog_items',{select:'id,business_id,kind,name,description,price,available,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'},{signal}),api.rest('offers',{select:'id,business_id,title,description,price,old_price,starts_at,ends_at,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'},{signal}),api.rpc('merchant_metrics',{p_business:id}).catch(()=>null)]);
+ const [items,offers]=await Promise.all([api.rest('catalog_items',{select:'id,business_id,kind,name,description,price,available,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'},{signal}),api.rest('offers',{select:'id,business_id,title,description,price,old_price,starts_at,ends_at,status,created_at',business_id:'eq.'+id,order:'created_at.desc,id.desc',limit:'25'},{signal})]);
  ensureActive();
- const metricRows=Array.isArray(metrics)?metrics:null;
- return {state:'ready',business:businesses[0],items,offers,metrics:metricRows};
+ return {state:'ready',business:businesses[0],items,offers};
+};
+window.nargisBusinessMetrics=async function(id,{signal}={}){
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();if(!validId(id))throw Error('نشاط غير صالح');
+ const rows=await api.rpc('merchant_metrics',{p_business:id},{...(signal?{signal}:{})});
+ ensureActive();return Array.isArray(rows)?rows:[];
 };
 window.nargisBusinessItemFormData=async function(type,businessId,itemId='',{signal}={}){
  const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
