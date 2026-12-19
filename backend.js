@@ -55,6 +55,7 @@ function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt
 function nargisRequestErrorMessage(error){
  const code=String(error?.code||'').toUpperCase(),status=Number(error?.status)||0;
  if(code==='NARGIS_NETWORK')return 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.';
+ if(code==='PGRST003')return 'الخادم مشغول ولا تتوفر وصلة قاعدة بيانات الآن. أعد المحاولة بعد لحظات؛ هذا لا يعني بالضرورة أن الإنترنت مفصول.';
  if(code==='NARGIS_TIMEOUT'||code==='57014')return 'استغرق الخادم وقتًا أطول من المسموح لتنفيذ الاستعلام. حاول مرة أخرى، وإذا تكرر الخطأ فالمشكلة من معالجة البيانات على الخادم وليست بالضرورة من الإنترنت.';
  if(code==='42501'||status===401||status===403||code==='PGRST301')return 'تم رفض الوصول إلى البيانات بسبب الجلسة أو الصلاحيات. سجّل الدخول مجددًا أو اطلب مراجعة صلاحية الحساب.';
  if(code.startsWith('PGRST'))return 'رفضت واجهة البيانات الطلب ('+code+'). حدّث الصفحة، وإذا استمر الخطأ أرسل رمز الخطأ للدعم.';
