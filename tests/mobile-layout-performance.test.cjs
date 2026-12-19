@@ -36,7 +36,7 @@ test('business activity card and actions use real grid layout at narrow widths',
 });
 
 test('resident rating summary slot is reserved before the asynchronous response',()=>{
- const ratings=read('src/ratings.jsx'),cards=read('src/resident-catalog-shared.jsx'),css=read('src/resident-home.css');
+ const ratings=read('src/ratings.jsx'),cards=read('src/resident-catalog-shared.jsx'),css=read('src/resident-home.css'),commerceCss=read('src/commerce-v4.css');
  assert.match(ratings,/RatingStars\(\{rating,reserve=false,state='ready'\}\)/);
  assert.match(ratings,/rating-summary-placeholder/);
  assert.match(ratings,/error:enabled&&result.key===ids&&result.error/);
@@ -53,6 +53,7 @@ test('resident rating summary slot is reserved before the asynchronous response'
  assert.doesNotMatch(read('backend.js'),/business_rating_summaries[\s\S]{0,180}noRetry:true/);
  assert.match(css,/\.rating-summary,\.rating-summary-placeholder\{display:inline-flex;align-items:center;gap:5px;min-height:18px;line-height:18px/);
  assert.match(css,/\.rating-summary-placeholder\{visibility:visible;min-width:78px/);
+ assert.match(commerceCss,/\.resident-business-copy \.rating-summary,\.resident-business-copy \.rating-summary-placeholder\{height:18px;min-height:18px;max-height:18px;padding:0;line-height:18px/);
 });
 
 test('critical business and admin feeds avoid auth and membership waterfalls and fail within a bounded retry budget',()=>{
