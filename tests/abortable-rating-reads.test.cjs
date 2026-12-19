@@ -24,7 +24,8 @@ test('public rating comments abort obsolete reads and refresh after invalidation
 
 test('public rating comment RPC receives the AbortSignal', () => {
   assert.match(backend, /window\.nargisPublicRatingComments=async \(businessId,\{signal\}=\{\}\)/);
-  assert.match(backend, /business_rating_public_comments',[\s\S]*?\{timeoutMs:4500,signal\}/);
+  assert.match(backend, /business_rating_public_comments',[\s\S]*?\{signal\}/);
+  assert.doesNotMatch(backend,/business_rating_public_comments',[\s\S]*?timeoutMs/);
 });
 
 test('rating summary backend shares requests safely across independent consumers', () => {
