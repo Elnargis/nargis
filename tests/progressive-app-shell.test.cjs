@@ -33,6 +33,8 @@ test('startup reveals only the React root and preserves the legacy failure/retry
   assert.ok(startup.includes("window.addEventListener('nargis-boot-failed',()=>fail('boot-failed'))"));
   assert.ok(startup.includes('retry.hidden=false'));
   assert.ok(startup.includes("nargis-boot-ready"));
+  assert.equal(startup.includes('const remaining=intro'), false, 'boot-ready must not wait for an artificial intro hold');
+  assert.match(startup, /window\.addEventListener\('nargis-boot-ready',[\s\S]*?reveal\(\)/, 'the boot overlay should reveal as soon as the app reports ready');
 });
 
 test('role-specific resident styles are deferred until the resident entry is selected', () => {
