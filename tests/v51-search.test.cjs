@@ -77,7 +77,7 @@ test('resident directory selects only fields rendered in business cards',()=>{
  const start=ui.indexOf('async function videoDirectoryRows');
  const end=ui.indexOf('let directoryPageRequestEpoch=0;',start);
  const source=ui.slice(start,end);
- assert.match(source,/params\.select='id,name,category_id,area_id,public_phone,created_at'/);
+ assert.match(source,/params\.select='id,name,description,category_id,area_id,public_phone,status,created_at,public_location,hours_text,service_mode,subcategory_id,business_subcategories\(name\),paused,weekly_hours'/);
  assert.match(source,/select:'created_at,business_id,businesses!inner\(id,name,category_id,area_id,public_phone,created_at\)'/);
  assert.doesNotMatch(source,/business_subcategories\(name\)/);
  assert.doesNotMatch(source,/businesses!inner\('\+businessFields/);
