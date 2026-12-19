@@ -242,8 +242,21 @@ window.nargisOpenDirectory=(q='',cat='')=>videoOpenDirectory(q,cat);
 window.nargisSaveFavorite=async function(id){
  if(!validId(id)||demoOn())return 'invalid';
  if(!api.hasSession()){storage.set('nargis-auth-intent13','#store/'+id);location.hash='account';return 'signed-out';}
- try{await api.rest('favorites',{}, {method:'POST',body:{business_id:id},prefer:'return=minimal'});return 'saved';}
- catch(e){if(e.status===409)return 'saved';throw e;}
+ const notify=()=>{if(typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-favorites-invalidated'));};
+ try{await api.rest('favorites',{}, {method:'POST',body:{business_id:id},prefer:'return=minimal'});notify();return 'saved';}
+ catch(e){if(e.status===409){notify();return 'saved';}throw e;}
+};
+window.nargisFavoriteBusinessIds=async function(ids,{signal}={}) {
+ const ensureActive=()=>{if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';throw error;}};
+ ensureActive();
+ const businessIds=[...new Set((Array.isArray(ids)?ids:[]).filter(validId))].slice(0,30);
+ if(!api.hasSession())return {ids:[],signedOut:true};
+ if(!businessIds.length)return {ids:[],signedOut:false};
+ const user=await api.user();ensureActive();
+ if(!user)return {ids:[],signedOut:true};
+ const rows=await api.rest('favorites',{select:'business_id,businesses!inner(id)',user_id:'eq.'+user.id,business_id:'in.('+businessIds.join(',')+')','businesses.status':'eq.approved','businesses.paused':'eq.false',limit:String(businessIds.length)},{signal});
+ ensureActive();
+ return {ids:rows.map(row=>String(row.business_id)),signedOut:false};
 };
 
 window.nargisRoleHomeFeed=async function(role,{signal}={}){
