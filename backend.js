@@ -304,6 +304,27 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  async function searchInterest(body){const hadSession=!!session,token=await access();assertCurrentToken(hadSession,token);return scopedResponse('/rest/v1/rpc/record_search_interest_v2',{method:'POST',body,token});}
  function noticeImageUrl(path){return typeof path==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(path)?url+'/storage/v1/object/public/nargis-notice-images-v2/'+path:'';}
  async function uploadNoticeImage(path,file){if(!noticeImageUrl(path)||!file||file.size>204800||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('invalid image');const epoch=identityEpoch,hadSession=!!session,token=await access();assertCurrentToken(hadSession,token,true);const r=await fetch(url+'/storage/v1/object/nargis-notice-images-v2/'+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':file.type,'Cache-Control':'max-age=86400','x-upsert':'false'},body:file,signal:AbortSignal.timeout(20000)});if(!r.ok||epoch!==identityEpoch)throw Error('تعذر رفع الصورة');return true;}
+ function validMfaFactorId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);}
+ async function mfaFactors(){const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors',{token});}
+ async function mfaEnroll(){const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors',{method:'POST',token,body:{factor_type:'totp',friendly_name:'Nargis Admin',issuer:'Nargis'}});}
+ async function mfaChallenge(factorId){if(!validMfaFactorId(factorId))throw Error('معرّف عامل المصادقة غير صالح');const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors/'+encodeURIComponent(factorId)+'/challenge',{method:'POST',token,body:{}});}
+ async function mfaVerify(factorId,challengeId,code){
+  if(!validMfaFactorId(factorId)||!validMfaFactorId(challengeId)||typeof code!=='string'||!/^[0-9]{6}$/.test(code))throw Error('رمز التحقق غير صالح');
+  const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');const epoch=sessionEpoch;
+  const result=await request('/auth/v1/factors/'+encodeURIComponent(factorId)+'/verify',{method:'POST',token,body:{challenge_id:challengeId,code}});
+  if(epoch!==sessionEpoch||token!==session?.access_token)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');
+  if(!accept(result))throw Error('لم يتم تحديث جلسة المصادقة بعد التحقق');
+  return true;
+ }
+ async function mfaRemovePending(factorId){
+  if(!validMfaFactorId(factorId))throw Error('معرّف عامل المصادقة غير صالح');
+  const factors=await mfaFactors(),all=Array.isArray(factors?.all)?factors.all:[...(Array.isArray(factors?.totp)?factors.totp:[])];
+  const factor=all.find(item=>item?.id===factorId&&item?.factor_type==='totp');
+  if(!factor||factor.status==='verified')throw Error('لا يمكن إزالة عامل مصادقة موثّق من هذه الشاشة');
+  const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');
+  return request('/auth/v1/factors/'+encodeURIComponent(factorId),{method:'DELETE',token});
+ }
+
  async function sendStartupDiagnostics(events){
   if(!Array.isArray(events)||!events.length)return false;
   const normalized=events.slice(0,15).map(row=>({
@@ -327,26 +348,6 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   return true;
  }
 
- function validMfaFactorId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);}
- async function mfaFactors(){const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors',{token});}
- async function mfaEnroll(){const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors',{method:'POST',token,body:{factor_type:'totp',friendly_name:'Nargis Admin',issuer:'Nargis'}});}
- async function mfaChallenge(factorId){if(!validMfaFactorId(factorId))throw Error('معرّف عامل المصادقة غير صالح');const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');return request('/auth/v1/factors/'+encodeURIComponent(factorId)+'/challenge',{method:'POST',token,body:{}});}
- async function mfaVerify(factorId,challengeId,code){
-  if(!validMfaFactorId(factorId)||!validMfaFactorId(challengeId)||typeof code!=='string'||!/^[0-9]{6}$/.test(code))throw Error('رمز التحقق غير صالح');
-  const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');const epoch=sessionEpoch;
-  const result=await request('/auth/v1/factors/'+encodeURIComponent(factorId)+'/verify',{method:'POST',token,body:{challenge_id:challengeId,code}});
-  if(epoch!==sessionEpoch||token!==session?.access_token)throw Error('تغيرت جلسة الدخول. أعد المحاولة.');
-  if(!accept(result))throw Error('لم يتم تحديث جلسة المصادقة بعد التحقق');
-  return true;
- }
- async function mfaRemovePending(factorId){
-  if(!validMfaFactorId(factorId))throw Error('معرّف عامل المصادقة غير صالح');
-  const factors=await mfaFactors(),all=Array.isArray(factors?.all)?factors.all:[...(Array.isArray(factors?.totp)?factors.totp:[])];
-  const factor=all.find(item=>item?.id===factorId&&item?.factor_type==='totp');
-  if(!factor||factor.status==='verified')throw Error('لا يمكن إزالة عامل مصادقة موثّق من هذه الشاشة');
-  const token=await access();if(!token)throw Error('تسجيل الدخول مطلوب');
-  return request('/auth/v1/factors/'+encodeURIComponent(factorId),{method:'DELETE',token});
- }
  return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session,mfaFactors,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending,sendStartupDiagnostics};
 })();
 
