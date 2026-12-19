@@ -11,6 +11,7 @@ export default function AdminSections({ready}){
   const [audit,setAudit]=useState([]);
   const [busy,setBusy]=useState('');
   const [notice,setNotice]=useState('');
+  const [refreshRequired,setRefreshRequired]=useState(false);
   const [attempt,setAttempt]=useState(0);
 
   useEffect(()=>{
@@ -22,6 +23,7 @@ export default function AdminSections({ready}){
       if(data?.state!=='ready'){setState(data?.state||'error');return;}
       setSections(Array.isArray(data.sections)?data.sections:[]);
       setAudit(Array.isArray(data.audit)?data.audit:[]);
+      setRefreshRequired(false);
       setState('ready');
     }).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setState('error');});
     return()=>controller.abort();
@@ -29,18 +31,33 @@ export default function AdminSections({ready}){
 
   const toggle=async section=>{
     if(busy)return;
+    const nextEnabled=!section.is_enabled;
     setBusy(section.id);
     setNotice('');
+    let saved;
     try{
-      await window.nargisSetSectionVisibility(section.id,!section.is_enabled,section.revision);
-      const data=await window.nargisAdminSectionsFeed();
-      if(data?.state!=='ready')throw new Error('تعذر تحديث القائمة');
-      setSections(data.sections||[]);
-      setAudit(data.audit||[]);
-      setNotice(!section.is_enabled?'تم إظهار القسم في التطبيقات.':'تم إخفاء القسم مؤقتًا من التطبيقات.');
+      saved=await window.nargisSetSectionVisibility(section.id,nextEnabled,section.revision);
     }catch(error){
-      setNotice(error?.message||'تعذر حفظ التغيير. حدّث القائمة وحاول مرة أخرى.');
+      setNotice(error?.message||'لم يتم حفظ التغيير. لم تتغير حالة القسم.');
       setAttempt(value=>value+1);
+      setBusy('');
+      return;
+    }
+    setSections(current=>current.map(row=>row.id===section.id?{...row,is_enabled:nextEnabled,revision:Number.isSafeInteger(Number(saved?.revision))?Number(saved.revision):row.revision}:row));
+    setRefreshRequired(true);
+    setNotice(nextEnabled?'تم حفظ إظهار القسم. جارٍ تحديث سجل التغييرات…':'تم حفظ إخفاء القسم مؤقتًا. جارٍ تحديث سجل التغييرات…');
+    try{
+      const data=await window.nargisAdminSectionsFeed();
+      if(data?.state==='ready'){
+        setSections(data.sections||[]);
+        setAudit(data.audit||[]);
+        setRefreshRequired(false);
+        setNotice(nextEnabled?'تم إظهار القسم في التطبيقات وتحديث سجل التغييرات.':'تم إخفاء القسم مؤقتًا من التطبيقات وتحديث سجل التغييرات.');
+      }else{
+        setNotice(nextEnabled?'تم حفظ إظهار القسم، لكن تعذر تحديث سجل التغييرات.':'تم حفظ إخفاء القسم، لكن تعذر تحديث سجل التغييرات.');
+      }
+    }catch(error){
+      setNotice(nextEnabled?'تم حفظ إظهار القسم، لكن تعذر تحديث سجل التغييرات.':'تم حفظ إخفاء القسم، لكن تعذر تحديث سجل التغييرات.');
     }finally{setBusy('');}
   };
 
@@ -64,12 +81,16 @@ export default function AdminSections({ready}){
             <h2>{section.name}</h2>
             <p>{section.description||'قسم من أقسام النرجس.'}</p>
           </div>
-          <button type="button" className={section.is_enabled?'btn secondary':'btn'} aria-pressed={section.is_enabled} disabled={!!busy} onClick={()=>toggle(section)}>
-            {busy===section.id?'جارٍ الحفظ…':section.is_enabled?'إخفاء القسم':'إظهار القسم'}
-          </button>
+          <div className="admin-section-actions">
+            <button type="button" className={section.is_enabled?'btn secondary':'btn'} aria-pressed={section.is_enabled} aria-busy={busy===section.id} aria-describedby={busy===section.id?'admin-section-save-status':undefined} disabled={!!busy||refreshRequired} onClick={()=>toggle(section)}>
+              {busy===section.id?'جارٍ الحفظ والتحديث…':section.is_enabled?'إخفاء القسم':'إظهار القسم'}
+            </button>
+            {busy===section.id?<span className="admin-section-row-status" id="admin-section-save-status" role="status">جارٍ حفظ التغيير. لا تغلق الصفحة حتى تنتهي العملية.</span>:null}
+          </div>
         </article>)}
       </div>
-      <p className="business-form-status" role="status" aria-live="polite">{notice}</p>
+      <p className="business-form-status admin-section-feedback" role="status" aria-live="polite">{notice}</p>
+      {refreshRequired&&!busy?<button type="button" className="btn secondary admin-section-refresh" onClick={()=>setAttempt(value=>value+1)}>تحديث حالة الأقسام وسجل التغييرات</button>:null}
       <section className="panel admin-section-audit">
         <div className="role-home-section-title"><div><small>التغييرات المسجلة</small><h2>سجل ظهور الأقسام</h2></div></div>
         {audit.length?audit.map(row=><article className="admin-section-audit-row" key={row.id}>
