@@ -1,6 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const backend=fs.readFileSync('backend.js','utf8'),businessRoutes=fs.readFileSync('src/business-routes.jsx','utf8'),controlRoutes=fs.readFileSync('src/control-routes.jsx','utf8'),businessHome=fs.readFileSync('src/business-home-workspace.jsx','utf8'),ratings=fs.readFileSync('src/ratings.jsx','utf8'),feedback=fs.readFileSync('src/rating-feedback.jsx','utf8'),sql=fs.readFileSync('supabase/v5/008_quality_feedback.sql','utf8'),baseSql=fs.readFileSync('supabase/migrations/20261209002808_private_store_rating_feedback.sql','utf8');
+const backend=fs.readFileSync('backend.js','utf8'),businessRoutes=fs.readFileSync('src/business-routes.jsx','utf8'),controlRoutes=fs.readFileSync('src/control-routes.jsx','utf8'),businessHome=fs.readFileSync('src/business-home-workspace.jsx','utf8'),ratings=fs.readFileSync('src/ratings.jsx','utf8'),feedback=fs.readFileSync('src/rating-feedback.jsx','utf8'),sql=fs.readFileSync('supabase/v5/008_quality_feedback.sql','utf8'),migration=fs.readFileSync('supabase/migrations/20261211023019_nargis_quality_feedback_v1.sql','utf8'),baseSql=fs.readFileSync('supabase/migrations/20261209002808_private_store_rating_feedback.sql','utf8');
 test('rating summary exposes only aggregate stars, private feedback never enters public response',()=>{
+ assert.equal(migration,sql,'v5 acceptance SQL must mirror the canonical migration');
  const summary=baseSql.slice(baseSql.indexOf('create function public.business_rating_summary'),baseSql.indexOf('create function nargis_private.submit_business_rating'));
  assert.match(summary,/returns table\(average_stars numeric,rating_count bigint\)/);
  assert.doesNotMatch(summary,/reviewer_id|\.reason/);
@@ -25,10 +26,12 @@ test('email confirmation fragments are scrubbed without adopting their token',()
  assert.equal(storage.size,0);
 });
 test('rating UI collects reason but displays aggregate only in public cards',()=>{
- assert.match(ratings,/اختياري/);
+ assert.match(ratings,/التعليق اختياري/);
+ assert.match(ratings,/commentLength>0&&commentLength<3/);
+ assert.doesNotMatch(ratings,/minLength=\{3\} required/);
  assert.match(ratings,/PublicRatingComments/);
  assert.match(ratings,/window.nargisSubmitRating\(business.id,stars,reason.trim\(\)\)/);
- assert.match(feedback,/window.nargisRatingFeedback\(id,page\*25\)/);
+ assert.match(feedback,/window.nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)/);
  assert.match(feedback,/result\.rows\.length===25/);
  assert.match(sql,/limit 25 offset/);
  assert.match(ratings,/RatingStars rating=/);

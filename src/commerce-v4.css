@@ -317,3 +317,11 @@ html { scroll-padding-top: 88px; scroll-padding-bottom: calc(116px + env(safe-ar
 .resident-store-socials{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .resident-store-socials a{display:inline-flex;align-items:center;min-height:34px;padding:6px 12px;border:1px solid #e5e7eb;border-radius:999px;background:#fff;color:inherit;text-decoration:none;font-size:12px;font-weight:700}
 .resident-store-socials a:focus-visible{outline:2px solid #f97316;outline-offset:2px}
+
+/* Rating placeholders communicate loading and failure without showing a false 0.0 score. */
+.rating-summary-placeholder{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:5px 8px;border-radius:9px;background:#f7f5fa;color:#655f6d;font-size:11px;white-space:nowrap}
+.rating-summary-placeholder b{font-size:11px;font-weight:850}
+.rating-summary-placeholder-loading{background:#f1f5f9;color:#64748b}
+.rating-summary-placeholder-error{background:#fff4f1;color:#9a4b36}
+.rating-summary-placeholder-ready{background:#f8f7fb;color:#6d5b77}
+.resident-business-copy .rating-summary,.resident-business-copy .rating-summary-placeholder{height:18px;min-height:18px;max-height:18px;padding:0;line-height:18px;box-sizing:border-box;overflow:hidden;white-space:nowrap}

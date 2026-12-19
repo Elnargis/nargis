@@ -1,0 +1,60 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const backend=fs.readFileSync('backend.js','utf8');
+const ratings=fs.readFileSync('src/ratings.jsx','utf8');
+const feedback=fs.readFileSync('src/rating-feedback.jsx','utf8');
+
+test('feedback and quality-metric reads are explicitly read-only and abortable',()=>{
+ assert.match(backend,/nargisIsReadOnlyRpc\(name\).*'business_rating_feedback'.*'business_rating_quality_metrics'/);
+ assert.match(backend,/nargisRatingFeedback=async \(id,offset=0,\{signal\}=\{\}\)/);
+ assert.match(backend,/api\.rpc\('business_rating_feedback',[\s\S]*?signal\?\{signal\}/);
+ assert.match(backend,/nargisRatingQualityMetrics=async \(businessId,\{signal\}=\{\}\)/);
+ assert.match(backend,/api\.rpc\('business_rating_quality_metrics',[\s\S]*?signal\?\{signal\}/);
+});
+
+test('rating submissions keep comments optional and refresh shared summaries',()=>{
+ assert.match(backend,/reason\.trim\(\)\.length>500/);
+ assert.match(backend,/nargis-rating-summaries-invalidated/);
+ assert.match(backend,/for\(const entry of ratingSummaryInflight\.values\(\)\)entry\.controller\.abort\(\)/);
+ assert.match(ratings,/nargis-rating-summaries-invalidated/);
+ assert.match(backend,/reason\.trim\(\)\.length>0&&reason\.trim\(\)\.length<3/);
+ assert.match(backend,/reason\.trim\(\)\.length>500/);
+ assert.match(ratings,/commentLength>0&&commentLength<3/);
+ assert.match(ratings,/التعليق اختياري/);
+ assert.doesNotMatch(ratings,/minLength=\{3\} required/);
+ assert.match(ratings,/يمكنك إرسال تقييم واحد لكل نشاط/);
+ assert.doesNotMatch(ratings,/يمكنك تحديثه بإرسال تقييم جديد/);
+ assert.match(backend,/سبق لك تقييم هذا النشاط/);
+});
+
+test('rating replies and moderation invalidate only the affected public comments',()=>{
+ assert.match(backend,/nargis-public-rating-comments-invalidated/);
+ assert.match(ratings,/publicRatingCommentsBusinessEpoch/);
+ assert.match(ratings,/event\?\.detail\?\.businessId&&event\.detail\.businessId!==businessId/);
+ assert.match(ratings,/globalEpoch!==publicRatingCommentsCacheEpoch/);
+});
+
+test('rating moderation reads abort when their screen or route changes',()=>{
+ assert.match(feedback,/new AbortController\(\)/);
+ assert.match(feedback,/nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)/);
+ assert.match(feedback,/nargisRatingQualityMetrics\(id,\{signal:controller\.signal\}\)/);
+ assert.match(feedback,/const controller=new AbortController\(\);setMetrics/);
+ assert.match(feedback,/return\(\)=>controller\.abort\(\)/);
+ assert.match(feedback,/response!=='saved'/);
+ assert.match(feedback,/response==='signed-out'/);
+ assert.match(feedback,/reviewDate\(row\.updated_at\)/);
+});
+
+test('resident cards distinguish rating loading and failure from a new unrated business',()=>{
+ const shared=fs.readFileSync('src/resident-catalog-shared.jsx','utf8');
+ const directory=fs.readFileSync('src/resident-directory-workspace.jsx','utf8');
+ const home=fs.readFileSync('src/resident-home-workspace.jsx','utf8');
+ assert.match(ratings,/rating-summary-placeholder-'\+state/);
+ assert.match(shared,/ratingState='ready'/);
+ assert.match(shared,/<RatingStars rating=\{rating\} reserve state=\{ratingState\}\/>/);
+ assert.match(directory,/ratingState=\{ratingFeed\.loading\?'loading':ratingFeed\.error\?'error':'ready'\}/);
+ assert.match(home,/ratingState=\{ratingFeed\.loading\?'loading':ratingFeed\.error\?'error':'ready'\}/);
+});
+test('rating writes use targeted invalidation rather than broad request-cache clearing',()=>{
+ assert.match(backend,/nargisShouldInvalidateRequestCaches\(path\).*submit_business_rating.*reply_business_rating.*moderate_business_rating/);
+});

@@ -14,7 +14,9 @@ test('rating summary hooks abort obsolete requests and ignore abort errors', () 
 
 test('public rating comments abort obsolete reads and refresh after invalidation', () => {
   assert.match(ratings, /window\.nargisPublicRatingComments\(businessId,\{signal:controller\.signal\}\)/);
-  assert.match(ratings, /\[businessId,cacheRevision\]/);
+  assert.match(ratings, /\[businessId,nearBusinessId,state\]/);
+  assert.match(ratings, /globalEpoch!==publicRatingCommentsCacheEpoch/);
+  assert.match(ratings, /businessEpoch!==\(publicRatingCommentsBusinessEpoch\.get\(businessId\)\|\|0\)/);
   assert.match(ratings, /\[businessId,nearBusinessId,retry\]/);
   assert.match(ratings, /nargis-auth-changed/);
   assert.match(ratings, /nargis-data-cache-invalidated/);
