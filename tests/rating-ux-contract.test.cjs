@@ -12,6 +12,16 @@ test('feedback and quality-metric reads are explicitly read-only and abortable',
  assert.match(backend,/api\.rpc\('business_rating_quality_metrics',[\s\S]*?signal\?\{signal\}/);
 });
 
+test('rating reads use the shared ten-second data timeout instead of shorter per-screen overrides',()=>{
+ const feedbackStart=backend.indexOf('window.nargisRatingFeedback=');
+ const feedbackEnd=backend.indexOf('window.nargisReplyRating=',feedbackStart);
+ const qualityStart=backend.indexOf('window.nargisRatingQualityMetrics=');
+ const qualityEnd=backend.indexOf('window.nargisPublicRatingComments=',qualityStart);
+ assert.ok(feedbackStart>=0&&feedbackEnd>feedbackStart);
+ assert.ok(qualityStart>=0&&qualityEnd>qualityStart);
+ assert.doesNotMatch(backend.slice(feedbackStart,feedbackEnd),/timeoutMs/);
+ assert.doesNotMatch(backend.slice(qualityStart,qualityEnd),/timeoutMs/);
+});
 test('rating submissions keep comments optional and refresh shared summaries',()=>{
  assert.match(backend,/reason\.trim\(\)\.length>500/);
  assert.match(backend,/nargis-rating-summaries-invalidated/);
