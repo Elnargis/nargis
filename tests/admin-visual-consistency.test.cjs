@@ -12,7 +12,7 @@ test('all control queue and shortcut actions resolve to semantic, defined icons'
   assert.ok(iconBlock, 'shared icon path map exists');
   const defined = new Set([...iconBlock[1].matchAll(/^\s*['"]?([a-z0-9-]+)['"]?\s*:/gm)].map(match => match[1]));
   const queueBlock = routes.match(/const controlLinks=\[([\s\S]*?)\];/);
-  const shortcutsBlock = home.match(/const shortcuts=\[([\s\S]*?)\];/);
+  const shortcutsBlock = home.match(/const shortcutGroups=\[([\s\S]*?)\];/);
   assert.ok(queueBlock, 'control moderation queue map exists');
   assert.ok(shortcutsBlock, 'control shortcut map exists');
   const queueIcons = [...queueBlock[1].matchAll(/,'([^']+)',\[/g)].map(match => match[1]);
