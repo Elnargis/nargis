@@ -22,7 +22,7 @@ test('directory category filters expose loading, retryable error, and ready stat
 
 test('specialty choices are deduplicated by stable identifier',()=>{
  assert.match(filters,/new Map\(\[\.\.\.filters\.filter/);
- assert.match(filters,/\.map\(item=>\[item\.id,item\]\)\.values\(\)/);
+ assert.match(filters,/\.map\(item=>\[item\.id,item\]\)\)\.values\(\)/);
 });
 
 test('filter dialog has a programmatic heading and taxonomy recovery feedback',()=>{
