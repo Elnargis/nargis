@@ -40,7 +40,7 @@ function nargisRequestCacheKey(identity,path,mode='auth'){return String(identity
 function nargisRequestInflightKey(identity,method,path,mode='auth'){return String(identity||'anon')+'|'+String(method||'GET')+'|'+String(mode||'auth')+'|'+String(path);}
 function nargisRpcInflightKey(identity,name,body){return nargisRequestInflightKey(identity,'POST','/rest/v1/rpc/'+String(name)+'|'+JSON.stringify(body??{}));}
 function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','business_rating_public_comments','business_rating_feedback','admin_queue_counts','v5_admin_access_status','v5_admin_access_list','get_business_directory_sections','push_public_key_v1','merchant_ad_campaigns_v1','my_account_control','ad_delivery_load_v2','notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','merchant_demand_v2','ad_admin_campaigns_read_v1'].includes(name);}
-function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status'].includes(name))return 30000;if(name==='admin_queue_counts')return 30000;if(name==='business_rating_public_comments')return 30000;if(['ad_admin_summary_v1','ad_admin_campaigns_read_v1','notice_permissions_read_v2','broadcast_stats_v2'].includes(name))return 15000;return 0;}
+function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status'].includes(name))return 30000;if(name==='admin_queue_counts')return 30000;if(['ad_admin_summary_v1','ad_admin_campaigns_read_v1','notice_permissions_read_v2','broadcast_stats_v2'].includes(name))return 15000;return 0;}
 function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false}={}){
  const safe=method==='GET'||(method==='POST'&&idempotent===true&&String(path).startsWith('/rest/v1/rpc/'));
  return safe&&attempt===0&&(network||[500,502,503,504].includes(status));
@@ -401,7 +401,7 @@ if(typeof window!=='undefined'){
   });
  };
  window.nargisSubmitRating=async (id,stars,reason)=>{
-  if(!validRatingId(id)||!Number.isInteger(stars)||stars<1||stars>5||typeof reason!=='string'||reason.trim().length<3||reason.trim().length>500)throw Error('اختر عدد النجوم واكتب تعليقًا من 3 إلى 500 حرف.');
+  if(!validRatingId(id)||!Number.isInteger(stars)||stars<1||stars>5||typeof reason!=='string'||reason.trim().length>500||(reason.trim().length>0&&reason.trim().length<3))throw Error('التعليق اختياري، ولو هتكتب تعليق اكتب من 3 إلى 500 حرف.');
   if(!api.hasSession())return 'signed-out';
   if(await api.rpc('submit_business_rating',{p_business_id:id,p_stars:stars,p_reason:reason.trim()})!==true)throw Error('تعذر حفظ التقييم.');
   ratingSummaryEpoch++;ratingSummaryCache.clear();
