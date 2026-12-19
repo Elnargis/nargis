@@ -19,7 +19,7 @@ test('rating submissions keep comments optional and refresh shared summaries',()
  assert.match(backend,/for\(const entry of ratingSummaryInflight\.values\(\)\)entry\.controller\.abort\(\)/);
  assert.match(ratings,/nargis-rating-summaries-invalidated/);
  assert.match(ratings,/reason\.trim\(\)\.length<3/);
- assert.match(ratings,/التعليق اختياري/);
+ assert.match(ratings,/minLength=\{3\} required/);
  assert.doesNotMatch(ratings,/minLength=\{3\} required/);
  assert.match(ratings,/يمكنك تحديثه بإرسال تقييم جديد/);
 });
