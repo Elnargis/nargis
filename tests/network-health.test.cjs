@@ -9,7 +9,7 @@ test('G05 checks the Nargis Data API with a public key and a bounded, non-sensit
  assert.match(backend,/\/rest\/v1\/app_sections\?select=id&limit=1/);
  assert.match(backend,/headers:\{apikey:key,Accept:'application\/json'\}/);
  assert.match(backend,/cache:'no-store',credentials:'omit'/);
- assert.match(backend,/\(\.\.\.\(signal\?\{signal\}:\{\}\)\)/);
+ assert.match(backend,/\.\.\.\(signal\?\{signal\}:\{\}\)/);
  assert.match(backend,/if\(!response\.ok\)/);
  assert.match(backend,/if\(!Array\.isArray\(payload\)\)/);
  assert.match(backend,/window\.nargisCheckServiceHealth=options=>api\.healthCheck\(options\)/);
