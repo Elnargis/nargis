@@ -67,7 +67,7 @@ function nargisCanStoreRequestCache(identity,currentIdentity,requestEpoch,curren
 function nargisShouldInvalidateRequestCaches(path){const target=String(path||'').split('?')[0];return !['/rest/v1/smart_notice_inbox_v1','/rest/v1/rpc/record_smart_ad_v1','/rest/v1/rpc/record_search_interest_v2','/rest/v1/rpc/submit_business_rating','/rest/v1/rpc/reply_business_rating','/rest/v1/rpc/moderate_business_rating'].includes(target);}
 function nargisStoreRequestCache(cache,key,value,maxSize=100){cache.set(key,value);while(cache.size>maxSize)cache.delete(cache.keys().next().value);}
 function nargisInFlightRequest(map,key,factory){if(map.has(key))return map.get(key);const promise=Promise.resolve().then(factory);map.set(key,promise);return promise;}
-function nargisRetryDelay(attempt=0){const delay=Math.min(1000,250*(2**Math.max(0,attempt)))+Math.floor(Math.random()*101);return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
+function nargisRetryDelay(attempt=0,auth=false){const delay=auth?300+Math.floor(Math.random()*301):Math.min(1000,250*(2**Math.max(0,attempt)))+Math.floor(Math.random()*101);return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
 function nargisRecordRequestDiagnosticV1(entry){
  const row={at:new Date().toISOString(),...entry};
  if(typeof window!=='undefined'){
@@ -188,7 +188,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      const isTimeout=timedOut||error?.name==='TimeoutError'||error?.name==='AbortError';
      const errorCode=isTimeout?'NARGIS_TIMEOUT':'NARGIS_NETWORK';
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true,errorCode});
-     if(!noRetry&&retry&&Date.now()<requestDeadline){attempt++;await nargisRetryDelay(attempt-1);continue;}
+     if(!noRetry&&retry&&Date.now()<requestDeadline){attempt++;await nargisRetryDelay(attempt-1,authRequest);continue;}
      const message=authRequest
       ?(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.')
       :method==='GET'
