@@ -46,7 +46,8 @@ function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt
  const safeData=target.startsWith('/rest/v1/')&&(method==='GET'||(method==='POST'&&idempotent===true&&target.startsWith('/rest/v1/rpc/')));
  const safeAuthRead=target.startsWith('/auth/v1/')&&method==='GET'&&attempt===0;
  const code=String(errorCode||'').toUpperCase();
- const permanentCode=(/^[0-9A-Z]{5}$/.test(code)&&code!=='57014')||code.startsWith('PGRST');
+ const transientDatabaseCode=code==='57014'||code==='PGRST003';
+ const permanentCode=(/^[0-9A-Z]{5}$/.test(code)&&!transientDatabaseCode)||(/^PGRST/.test(code)&&!transientDatabaseCode);
  const transient=network||code==='57014'||(!permanentCode&&[500,502,503,504].includes(status));
  const authTransient=network||[500,502,503,504].includes(status);
  return (safeData&&attempt<2&&transient)||(safeAuthRead&&authTransient);
@@ -67,6 +68,28 @@ function nargisCanStoreRequestCache(identity,currentIdentity,requestEpoch,curren
 function nargisShouldInvalidateRequestCaches(path){const target=String(path||'').split('?')[0];return !['/rest/v1/smart_notice_inbox_v1','/rest/v1/rpc/record_smart_ad_v1','/rest/v1/rpc/record_search_interest_v2','/rest/v1/rpc/submit_business_rating','/rest/v1/rpc/reply_business_rating','/rest/v1/rpc/moderate_business_rating'].includes(target);}
 function nargisStoreRequestCache(cache,key,value,maxSize=100){cache.set(key,value);while(cache.size>maxSize)cache.delete(cache.keys().next().value);}
 function nargisInFlightRequest(map,key,factory){if(map.has(key))return map.get(key);const promise=Promise.resolve().then(factory);map.set(key,promise);return promise;}
+function nargisCreateRequestGate(limit=3){
+ const maximum=Math.max(1,Math.floor(Number(limit)||1)),queue=[];let active=0;
+ const cancelled=()=>{const error=new Error('Request cancelled');error.name='AbortError';error.code='NARGIS_ABORTED';return error;};
+ const drain=()=>{
+  while(active<maximum&&queue.length){
+   const job=queue.shift();
+   if(job.signal&&job.abort)job.signal.removeEventListener('abort',job.abort);
+   if(job.signal?.aborted){job.reject(cancelled());continue;}
+   active++;
+   Promise.resolve().then(job.task).then(job.resolve,job.reject).finally(()=>{active--;drain();});
+  }
+ };
+ return (task,signal)=>new Promise((resolve,reject)=>{
+  if(signal?.aborted){reject(cancelled());return;}
+  const job={task,signal,resolve,reject,abort:null};
+  if(signal){
+   job.abort=()=>{const index=queue.indexOf(job);if(index<0)return;queue.splice(index,1);signal.removeEventListener('abort',job.abort);reject(cancelled());};
+   signal.addEventListener('abort',job.abort,{once:true});
+  }
+  queue.push(job);drain();
+ });
+}
 function nargisRetryDelay(attempt=0,auth=false){const delay=auth?300+Math.floor(Math.random()*301):Math.min(1000,250*(2**Math.max(0,attempt)))+Math.floor(Math.random()*101);return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
 function nargisRecordRequestDiagnosticV1(entry){
  const row={at:new Date().toISOString(),...entry};
@@ -118,7 +141,7 @@ const api=(()=>{
  }
 try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  function save(s){sessionUserVerified=false;const changed=Boolean(session)!==Boolean(s)||session?.user?.id!==s?.user?.id;sessionEpoch++;userCache=null;userLookup=null;if(changed)identityEpoch++;session=s;try{if(s)localStorage.setItem(sessionKey,JSON.stringify(s));else localStorage.removeItem(sessionKey)}catch{}if(typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function'){window.dispatchEvent(new Event('nargis-auth-session-updated'));if(changed)window.dispatchEvent(new Event('nargis-auth-changed'));}}
- const requestCache=new Map(),requestInflight=new Map(),rpcInflight=new Map(),rpcMemo=new Map();let requestCacheEpoch=0,rpcMemoEpoch=0;
+ const requestCache=new Map(),requestInflight=new Map(),rpcInflight=new Map(),rpcMemo=new Map(),restReadGate=nargisCreateRequestGate(3);let requestCacheEpoch=0,rpcMemoEpoch=0;
  function clearRequestCaches(){nargisClearRequestMaps(requestCache,requestInflight,rpcInflight,rpcMemo);requestCacheEpoch++;rpcMemoEpoch++;}
  function requestIdentity(){return session?.user?.id||'anon';}
  function requestCacheTtl(path,method){
@@ -176,8 +199,9 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
     }else if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)requestSignal=AbortSignal.timeout(attemptTimeout);
     if(signal?.aborted){if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
     try{
-     r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});
-     raw=await r.text();
+     const fetchAndRead=async()=>{const response=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});const text=await response.text();return {response,text};};
+     const fetched=method==='GET'&&path.startsWith('/rest/v1/')?await restReadGate(fetchAndRead,requestSignal):await fetchAndRead();
+     r=fetched.response;raw=fetched.text;
      try{data=raw?JSON.parse(raw):null}catch{}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1,scope:diagnosticScope||null,...(!r.ok?{errorCode:data?.error_code||data?.code||null,errorMessage:data?.message||data?.error_description||data?.error||(raw?raw.slice(0,240):'HTTP '+r.status)}:{})});
     }catch(error){
