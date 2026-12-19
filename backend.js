@@ -337,8 +337,9 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   if(!stable())throw Error('تغيرت جلسة الدخول أثناء فحص المصادقة');
   if(!Array.isArray(payload?.all)&&!Array.isArray(payload?.totp))throw Error('تعذر قراءة عوامل المصادقة');
   const all=Array.isArray(payload?.all)?payload.all:[...payload.totp];
-  const verified=all.filter(f=>f?.factor_type==='totp'&&f.status==='verified'&&validMfaFactorId(f.id))
-   .map(f=>({id:f.id,friendly_name:typeof f.friendly_name==='string'?f.friendly_name.slice(0,80):'تطبيق المصادقة'}));
+  const verifiedFactors=all.filter(f=>f?.factor_type==='totp'&&f.status==='verified');
+  if(verifiedFactors.some(f=>!validMfaFactorId(f?.id)))throw Error('تعذر التحقق من عامل مصادقة موثّق');
+  const verified=verifiedFactors.map(f=>({id:f.id,friendly_name:typeof f.friendly_name==='string'?f.friendly_name.slice(0,80):'تطبيق المصادقة'}));
   return {isAdmin:true,aal:mfaTokenAal(),verified};
  }
 
