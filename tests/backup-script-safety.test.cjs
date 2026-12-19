@@ -23,6 +23,9 @@ test('backup source is pinned to the approved staging project and never overwrit
   assert.match(backup, /mkdir -m 700/);
 });
 
+test('checksum manifest uses real line breaks so restore can verify each file', () => {
+  assert.ok(backup.includes('write_text("\\n".join(lines) + "\\n", encoding="utf-8")'));
+});
 test('restore target rejects remote connection overrides and inherited host routing', () => {
   assert.match(restore, /hostaddr/);
   assert.match(restore, /service/);

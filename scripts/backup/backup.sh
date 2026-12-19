@@ -137,7 +137,7 @@ lines = []
 for name in names:
     digest = hashlib.sha256((root / name).read_bytes()).hexdigest()
     lines.append(f"{digest}  {name}")
-(root / "SHA256SUMS").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+(root / "SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8")
 PY
 cat > "$ROOT/backup-info.txt" <<EOF
 created_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)
