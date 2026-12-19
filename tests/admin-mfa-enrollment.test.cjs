@@ -27,6 +27,7 @@ test('only an unverified TOTP factor can be removed from the enrollment screen',
   assert.match(backend, /method:'DELETE',token/);
   assert.match(adminRoutes, /admin_members[\s\S]*?أمان حساب الإدارة/);
   assert.match(adminRoutes, /pending=\s*factors\(\)\.find/);
+  assert.doesNotMatch(adminRoutes, /pending=factors\(\)\.find\(f=>f\?\.factor_type==='totp'&&f\.status!=='verified'\)/);
 });
 
 test('admin MFA enrollment is explicit, six-digit, and does not enforce AAL2 prematurely', () => {
