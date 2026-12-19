@@ -187,8 +187,12 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      const errorCode=isTimeout?'NARGIS_TIMEOUT':'NARGIS_NETWORK';
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true,errorCode});
      if(!noRetry&&retry&&Date.now()<requestDeadline){attempt++;await nargisRetryDelay(attempt-1);continue;}
-     const e=new Error(isTimeout?'انتهت مهلة تحميل البيانات. حاول مرة أخرى.':'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.');
-     e.code=errorCode;throw e;
+     const message=authRequest
+      ?(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.')
+      :method==='GET'
+       ?(isTimeout?'انتهت مهلة تحميل البيانات. حاول مرة أخرى.':'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.')
+       :'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.';
+     const e=new Error(message);e.code=errorCode;throw e;
     }finally{if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);}
     try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}
     if(!r.ok){
