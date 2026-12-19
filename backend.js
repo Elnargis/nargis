@@ -538,7 +538,7 @@ if(typeof window!=='undefined'){
  window.nargisRatingFeedback=async (id,offset=0,{signal}={})=>{
   if(id!==null&&!validRatingId(id))throw Error('نشاط غير صالح');
   if(!api.hasSession())return {state:'signed-out',rows:[]};
-  const rows=await api.rpc('business_rating_feedback',{p_business_id:id,p_offset:Math.max(0,Math.min(10000,Number(offset)||0))},{timeoutMs:6500,...(signal?{signal}:{})});
+  const rows=await api.rpc('business_rating_feedback',{p_business_id:id,p_offset:Math.max(0,Math.min(10000,Number(offset)||0))},{...(signal?{signal}:{})});
   return {state:'ready',rows:Array.isArray(rows)?rows:[]};
  };
  window.nargisReplyRating=async (businessId,reviewerId,reply)=>{
@@ -558,12 +558,12 @@ if(typeof window!=='undefined'){
  window.nargisRatingQualityMetrics=async (businessId,{signal}={})=>{
   if(businessId!==null&&!validRatingId(businessId))throw Error('نشاط غير صالح');
   if(!api.hasSession())return {state:'signed-out',rows:[]};
-  const rows=await api.rpc('business_rating_quality_metrics',{p_business_id:businessId},{timeoutMs:6500,...(signal?{signal}:{})});
+  const rows=await api.rpc('business_rating_quality_metrics',{p_business_id:businessId},{...(signal?{signal}:{})});
   return {state:'ready',rows:Array.isArray(rows)?rows:[]};
  };
  window.nargisPublicRatingComments=async (businessId,{signal}={})=>{
   if(!validRatingId(businessId))throw Error('نشاط غير صالح');
-  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20},{timeoutMs:4500,signal});
+  const rows=await api.rpc('business_rating_public_comments',{p_business_id:businessId,p_limit:20},{signal});
   return Array.isArray(rows)?rows:[];
  };
 }
