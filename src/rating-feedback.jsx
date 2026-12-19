@@ -17,9 +17,9 @@ export function RatingFeedback({role,ready,routeHash}){
  },[id,page,retry,ready]);
  useEffect(()=>{
   if(!ready)return;
-  let active=true;setMetrics({state:'loading',rows:[]});
-  window.nargisRatingQualityMetrics(id).then(data=>{if(active)setMetrics(data)}).catch(()=>{if(active)setMetrics({state:'error',rows:[]})});
-  return()=>{active=false};
+  const controller=new AbortController();setMetrics({state:'loading',rows:[]});
+  window.nargisRatingQualityMetrics(id,{signal:controller.signal}).then(data=>{if(!controller.signal.aborted)setMetrics(data)}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setMetrics({state:'error',rows:[]})});
+  return()=>controller.abort();
  },[id,retry,ready]);
  const act=async(key,fn)=>{
   if(busy)return;setBusy(key);setNotice('');setSignIn(false);
