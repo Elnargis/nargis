@@ -219,11 +219,11 @@ async function residentRecovery(browser) {
     assert.equal(observed.failedRefreshStatus, 400, 'refresh endpoint must reject the expired refresh token');
     assert.ok(publicSuccessAt < observed.refreshFinishedAt, 'public catalog must load before the failed refresh finishes');
     assert.deepEqual(observed.forbiddenHosts, [], 'browser test must never contact Supabase Production or another host');
-    scenario.failSections = 2;
-    scenario.failBusinesses = 2;
+    scenario.failSections = 3;
+    scenario.failBusinesses = 3;
 
     // Clear only the client cache and advance the clock beyond the resume throttle.
-    // Two transient failures exercise the one-retry policy and preserve the last good UI.
+    // Three transient failures exhaust the three-attempt policy and preserve the last good UI.
     await page.evaluate(() => {
       window.dispatchEvent(new Event('nargis-auth-changed'));
       const realNow = Date.now;
@@ -236,8 +236,8 @@ async function residentRecovery(browser) {
     assert.equal(await page.locator('.resident-business-card').count(), 1, 'last successful business card must remain visible during a network failure');
     assert.ok(await page.locator('.resident-category-grid button').count() > 0, 'last successful sections must remain visible during a network failure');
     assert.equal(await page.locator('.resident-load-error button').count(), 2, 'both failed resources must expose a retry action');
-    assert.equal(observed.sectionsFailures, 2, 'GET must retry one transient section failure');
-    assert.equal(observed.businessFailures, 2, 'GET must retry one transient business failure');
+    assert.equal(observed.sectionsFailures, 3, 'GET must make three total attempts before showing a section error');
+    assert.equal(observed.businessFailures, 3, 'GET must make three total attempts before showing a business error');
 
     // Manual retry bypasses the fresh-cache fast path immediately.
     await page.locator('dialog.install-offer[open]').evaluateAll(dialogs => dialogs.forEach(dialog => dialog.close()));
