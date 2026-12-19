@@ -27,6 +27,15 @@ export function createResidentOffers(shared) {
       return()=>{window.removeEventListener('nargis-demo-change',changed);window.removeEventListener('focus',refreshOnResume);document.removeEventListener('visibilitychange',visible);};
     },[]);
     useEffect(()=>{const region=document.getElementById('region');if(!region)return;const changed=()=>{setPage(0);setAreaVersion(x=>x+1);};region.addEventListener('change',changed);return()=>region.removeEventListener('change',changed);},[]);
+    useEffect(()=>{
+      const endpoints=new Set(['/rest/v1/offers','/rest/v1/businesses','/rest/v1/catalog_items','/rest/v1/app_sections','/rest/v1/rpc/admin_set_app_section_visibility','/rest/v1/rpc/merchant_soft_delete_business','/rest/v1/rpc/merchant_restore_business','/rest/v1/rpc/set_business_control_v1']);
+      const invalidate=event=>{
+        const endpoint=String(event?.detail?.endpoint||'').split('?')[0];
+        if(!endpoint||endpoints.has(endpoint)){setPage(0);setRefresh(value=>value+1);}
+      };
+      window.addEventListener('nargis-data-cache-invalidated',invalidate);
+      return()=>window.removeEventListener('nargis-data-cache-invalidated',invalidate);
+    },[]);
     useEffect(()=>{if(!active||!ready)return;const controller=new AbortController();Promise.resolve().then(()=>window.nargisOfferCategories?.({signal:controller.signal})||[]).then(rows=>{if(!controller.signal.aborted)setOfferCategories(Array.isArray(rows)?rows:[]);}).catch(error=>{if(!controller.signal.aborted)setOfferCategories([]);});return()=>controller.abort();},[active,ready,refresh]);
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisOffersFeed!=='function')return;
