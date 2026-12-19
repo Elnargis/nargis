@@ -72,10 +72,13 @@ test('business item and offer management is approval gated and owner scoped',()=
 
 test('business dashboard shows only owner-scoped 30-day interaction metrics',()=>{
   const app=read('src/main.jsx')+read('src/business-workspace.jsx'),legacy=read('reference-ui.js'),migration=read('supabase/migrations/20261203130153_nargis_n06_audit_privacy_limits.sql');
-  assert.match(legacy,/api\.rpc\('merchant_metrics',\{p_business:id\}\)/);
+  assert.match(legacy,/window\.nargisBusinessMetrics=async function\(id,\{signal\}=\{\}\)/);
+  assert.match(legacy,/nargisBusinessMetrics[\s\S]*?api\.rpc\('merchant_metrics',\{p_business:id\},\{[\s\S]*?signal/);
   assert.match(migration,/b\.id=p_business and b\.owner_id=auth\.uid\(\)/);
   assert.match(migration,/e\.day>=current_date-29/);
-  assert.match(app,/data\.metrics===null\?/);
+  assert.match(app,/metricsState==='loading'\|\|metricsState==='idle'/);
+  assert.match(app,/business-metrics-skeleton/);
+  assert.match(app,/metricsState==='error'\?/);
   assert.match(app,/تفاعلات النشاط المسجلة خلال آخر 30 يومًا/);
   assert.match(app,/\['view','مشاهدات'\]/);
 });

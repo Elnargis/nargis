@@ -16,7 +16,7 @@ test('only SQL-verified merchant demand RPC is eligible for cancellation',()=>{
  assert.match(migration,/owner_id=auth\.uid\(\)[\s\S]*?status='approved'[\s\S]*?not paused/);
  assert.match(backend,/merchant_demand_v2/);
  assert.doesNotMatch(backend,/merchant_search_interest_v2/);
- assert.doesNotMatch(backend,/merchant_metrics/);
+ assert.match(backend,/nargisIsReadOnlyRpc\(name\).*'business_rating_quality_metrics','merchant_metrics'/);
  assert.match(reference,/nargisMerchantDemand=async function\(id,\{signal\}=\{\}\)/);
  assert.match(reference,/merchant_demand_v2[\s\S]*?\{signal\}/);
  assert.match(growth,/nargisMerchantDemand\(business,\{signal:controller\.signal\}\)/);

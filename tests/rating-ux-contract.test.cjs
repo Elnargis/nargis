@@ -12,6 +12,16 @@ test('feedback and quality-metric reads are explicitly read-only and abortable',
  assert.match(backend,/api\.rpc\('business_rating_quality_metrics',[\s\S]*?signal\?\{signal\}/);
 });
 
+test('rating reads use the shared ten-second data timeout instead of shorter per-screen overrides',()=>{
+ const feedbackStart=backend.indexOf('window.nargisRatingFeedback=');
+ const feedbackEnd=backend.indexOf('window.nargisReplyRating=',feedbackStart);
+ const qualityStart=backend.indexOf('window.nargisRatingQualityMetrics=');
+ const qualityEnd=backend.indexOf('window.nargisPublicRatingComments=',qualityStart);
+ assert.ok(feedbackStart>=0&&feedbackEnd>feedbackStart);
+ assert.ok(qualityStart>=0&&qualityEnd>qualityStart);
+ assert.doesNotMatch(backend.slice(feedbackStart,feedbackEnd),/timeoutMs/);
+ assert.doesNotMatch(backend.slice(qualityStart,qualityEnd),/timeoutMs/);
+});
 test('rating submissions keep comments optional and refresh shared summaries',()=>{
  assert.match(backend,/reason\.trim\(\)\.length>500/);
  assert.match(backend,/nargis-rating-summaries-invalidated/);
@@ -34,17 +44,20 @@ test('rating replies and moderation invalidate only the affected public comments
  assert.match(ratings,/globalEpoch!==publicRatingCommentsCacheEpoch/);
 });
 
-test('rating moderation reads abort when their screen or route changes',()=>{
+test('rating feedback and quality metrics load in parallel with independent errors and route cancellation',()=>{
  assert.match(feedback,/new AbortController\(\)/);
- assert.match(feedback,/nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)/);
- assert.match(feedback,/nargisRatingQualityMetrics\(id,\{signal:controller\.signal\}\)/);
- assert.match(feedback,/const controller=new AbortController\(\);setMetrics/);
+ assert.match(feedback,/quality-loading-skeleton/);
+ assert.match(feedback,/rating-loading-skeleton/);
+ assert.doesNotMatch(feedback,/•/);
+ assert.match(feedback,/settle\(window\.nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)\)/);
+ assert.match(feedback,/settle\(window\.nargisRatingQualityMetrics\(id,\{signal:controller\.signal\}\)\)/);
+ assert.match(feedback,/setResult\(feedback\.error\?\{state:'error',rows:\[\]\}:feedback\.value\)/);
+ assert.match(feedback,/setMetrics\(quality\.error\?\{state:'error',rows:\[\]\}:quality\.value\)/);
  assert.match(feedback,/return\(\)=>controller\.abort\(\)/);
  assert.match(feedback,/response!=='saved'/);
  assert.match(feedback,/response==='signed-out'/);
  assert.match(feedback,/reviewDate\(row\.updated_at\)/);
 });
-
 test('resident cards distinguish rating loading and failure from a new unrated business',()=>{
  const shared=fs.readFileSync('src/resident-catalog-shared.jsx','utf8');
  const directory=fs.readFileSync('src/resident-directory-workspace.jsx','utf8');
