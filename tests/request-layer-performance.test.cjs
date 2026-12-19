@@ -44,7 +44,8 @@ test('safe data reads retry up to three attempts with transient errors only',()=
  assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:500,attempt:1}),true);
  assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:500,attempt:2}),false);
  assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:404}),false);
- assert.equal(retry({method:'GET',path:'/auth/v1/settings',network:true}),false,'Google auth endpoints keep their existing retry behavior');
+ assert.equal(retry({method:'GET',path:'/auth/v1/settings',network:true}),true,'Google auth GET retains its existing single retry');
+ assert.equal(retry({method:'GET',path:'/auth/v1/settings',network:true,attempt:1}),false,'Google auth GET is not expanded to three attempts');
  assert.equal(retry({method:'POST',path:'/rest/v1/favorites',network:true}),false);
  assert.equal(retry({method:'PATCH',path:'/rest/v1/businesses',status:503}),false);
  assert.equal(retry({method:'POST',path:'/rest/v1/rpc/business_rating_summaries',idempotent:true,status:502}),true);
