@@ -167,12 +167,13 @@ test('read-only RPC in-flight keys include identity, RPC name and arguments',asy
 
 
 test('only verified read-only RPCs are retryable and UI-gating memo TTL stays at 30 seconds',()=>{
- for(const name of ['business_rating_summaries','admin_queue_counts','v5_admin_access_status','my_account_control','ad_delivery_load_v2'])assert.equal(helpers.nargisIsReadOnlyRpc(name),true,name+' must be read-only');
+ for(const name of ['business_rating_summaries','business_rating_public_comments','business_rating_feedback','business_rating_quality_metrics','admin_queue_counts','v5_admin_access_status','my_account_control','ad_delivery_load_v2'])assert.equal(helpers.nargisIsReadOnlyRpc(name),true,name+' must be read-only');
  for(const name of ['submit_business_rating','record_smart_ad_v1','smart_broadcast_v2','admin_set_app_section_visibility'])assert.equal(helpers.nargisIsReadOnlyRpc(name),false,name+' must not be retried or deduplicated as a read');
  assert.equal(helpers.nargisRpcMemoTtl('admin_queue_counts'),30000);
  assert.equal(helpers.nargisRpcMemoTtl('my_account_control'),30000);
  assert.equal(helpers.nargisRpcMemoTtl('v5_admin_access_status'),30000);
  assert.equal(helpers.nargisRpcMemoTtl('business_rating_summaries'),0);
+ assert.equal(helpers.nargisRpcMemoTtl('business_rating_public_comments'),0,'public comments use the business-scoped UI cache, not a second RPC memo');
  assert.equal(helpers.nargisRpcMemoTtl('submit_business_rating'),0);
 });
 
