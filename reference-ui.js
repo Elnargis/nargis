@@ -393,8 +393,10 @@ window.nargisSaveBusiness=async function(id,form){
  const rows=await api.rest('businesses',editing?{id:'eq.'+id,owner_id:'eq.'+user.id}:{},{method:editing?'PATCH':'POST',body:editing?{...payload,status:'pending'}:payload,prefer:'return=representation'});if(!rows?.length)throw Error('تعذر إرسال النشاط. تأكد من صلاحية الحساب والبيانات.');
  const active=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'}),activeIds=new Set(active.map(x=>x.id));
  const selected=[...new Set([...(Array.isArray(form.directory_section_ids)?form.directory_section_ids:[]),...(activeIds.has(payload.category_id)?[payload.category_id]:[])])].filter(sectionId=>activeIds.has(sectionId));
- if(selected.length)await api.rpc('save_business_directory_sections',{p_business_id:rows[0].id,p_section_ids:selected});
- if(!editing)storage.set('nargis-preview-draft',{});return rows[0];
+ const savedBusiness=rows[0];
+ if(!editing){try{storage.set('nargis-preview-draft',{});}catch{}}
+ if(selected.length){try{const sectionsSaved=await api.rpc('save_business_directory_sections',{p_business_id:savedBusiness.id,p_section_ids:selected});if(sectionsSaved!==true)throw Error('تعذر تحديث الأدلة.');}catch(cause){const error=new Error('تم حفظ بيانات النشاط بالفعل، لكن تعذر تحديث الأدلة التي يظهر فيها. لا تعِد إرسال النشاط؛ راجع أنشطتي وتواصل مع الدعم لتصحيح الأدلة.');error.code='NARGIS_BUSINESS_SAVED_DIRECTORY_SECTIONS_FAILED';error.businessId=savedBusiness.id;error.savedBusiness=savedBusiness;error.cause=cause;throw error;}}
+ return savedBusiness;
 };
 window.nargisSoftDeleteBusiness=async function(id){
  if(!validId(id))throw Error('معرّف النشاط غير صالح.');
