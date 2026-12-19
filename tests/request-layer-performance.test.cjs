@@ -7,7 +7,7 @@ const source=fs.readFileSync('backend.js','utf8');
 const start=source.indexOf('function nargisRequestCacheKey');
 const end=source.indexOf('const api=(()=>{',start);
 assert.ok(start>=0&&end>start,'request helper block exists');
-const helpers=vm.runInNewContext(source.slice(start,end)+';({nargisRequestCacheKey,nargisRequestInflightKey,nargisRpcInflightKey,nargisIsReadOnlyRpc,nargisRpcMemoTtl,nargisShouldRetryRequest,nargisClearRequestMaps,nargisCanStoreRequestCache,nargisInFlightRequest,nargisShouldInvalidateRequestCaches})');
+const helpers=vm.runInNewContext(source.slice(start,end)+';({nargisRequestCacheKey,nargisRequestInflightKey,nargisRpcInflightKey,nargisIsReadOnlyRpc,nargisRpcMemoTtl,nargisShouldRetryRequest,nargisRequestErrorMessage,nargisClearRequestMaps,nargisCanStoreRequestCache,nargisInFlightRequest,nargisShouldInvalidateRequestCaches})');
 
 test('request cache keys include identity and the complete URL path/query',()=>{
  const path='/rest/v1/app_sections?select=id&is_enabled=eq.true&limit=100';
@@ -34,16 +34,38 @@ test('request-level cancellation is limited to GETs and verified idempotent read
  assert.match(source,/if\(signal&&!cancellableRead\)throw Error\('Cancellation is supported only for read-only requests\.'\)/);
 });
 
-test('GET retry policy retries once for network and transient server failures only',()=>{
+test('safe data reads retry up to three attempts with transient errors only',()=>{
  const retry=helpers.nargisShouldRetryRequest;
  assert.equal(retry({method:'GET',path:'/rest/v1/businesses',network:true}),true);
  assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:503}),true);
- assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:500,attempt:1}),false);
+ assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:500,errorCode:'57014'}),true);
+ assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:500,errorCode:'42501'}),false);
+ assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:500,errorCode:'PGRST204'}),false);
+ assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:500,attempt:1}),true);
+ assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:500,attempt:2}),false);
  assert.equal(retry({method:'GET',path:'/rest/v1/businesses',status:404}),false);
+ assert.equal(retry({method:'GET',path:'/auth/v1/settings',network:true}),false,'Google auth endpoints keep their existing retry behavior');
  assert.equal(retry({method:'POST',path:'/rest/v1/favorites',network:true}),false);
  assert.equal(retry({method:'PATCH',path:'/rest/v1/businesses',status:503}),false);
  assert.equal(retry({method:'POST',path:'/rest/v1/rpc/business_rating_summaries',idempotent:true,status:502}),true);
  assert.equal(retry({method:'POST',path:'/rest/v1/rpc/submit_business_rating',idempotent:false,status:502}),false);
+});
+
+test('data requests use a 10-second total deadline without changing Google auth defaults',()=>{
+ assert.match(source,/const authRequest=String\(path\|\|''\)\.startsWith\('\/auth\/v1\/'\)/);
+ assert.match(source,/authRequest\?\(method==='GET'\?8000:15000\):10000/);
+ assert.match(source,/const requestDeadline=Date\.now\(\)\+requestTimeout/);
+ assert.match(source,/function nargisRetryDelay\(attempt=0\).*250\*\(2\*\*Math\.max\(0,attempt\)\)/);
+});
+
+test('data error messages distinguish network, timeout, permissions and PostgREST failures',()=>{
+ const message=helpers.nargisRequestErrorMessage;
+ assert.match(message({code:'NARGIS_NETWORK'}),/اتصال الإنترنت/);
+ assert.match(message({code:'NARGIS_TIMEOUT'}),/وقتًا أطول/);
+ assert.match(message({code:'57014'}),/الخادم/);
+ assert.match(message({code:'42501',status:500}),/الصلاحيات/);
+ assert.match(message({code:'PGRST204',status:400}),/PGRST204/);
+ assert.match(message({status:503}),/HTTP 503/);
 });
 
 test('identical concurrent GETs share one in-flight promise, while identity differs',async()=>{
