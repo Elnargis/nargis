@@ -36,7 +36,8 @@ test('public rating comments are deferred and rating reads can retry',()=>{
  const backend=read('backend.js');
  assert.match(ratings,/IntersectionObserver/);
  assert.match(ratings,/loading:true/);
- assert.match(ratings,/values:enabled\?result\.values:\{\}/);
+ assert.match(ratings,/values:enabled&&result\.key===ids\?result\.values:\{\}/);
+ assert.match(ratings,/\[businessId,nearBusinessId,retry\]/);
  assert.match(backend,/timeoutMs:4500/);
  assert.match(backend,/business_rating_public_comments/);
  assert.match(backend,/business_rating_public_comments','admin_queue_counts/);
