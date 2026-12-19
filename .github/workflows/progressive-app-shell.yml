@@ -66,6 +66,20 @@ jobs:
           mv "$GITHUB_WORKSPACE/baseline-main/dist" /tmp/nargis-main-dist
           rm -rf "$GITHUB_WORKSPACE/baseline-main"
           npm run build
+      - name: Verify staging-only backend and CSP in generated artifact
+        run: |
+          set -euo pipefail
+          staging='tvjghotcgsdzafnkeudn.supabase.co'
+          production='bgvexegmjzzwjnovikqx.supabase.co'
+          test -s dist/legacy-runtime.js
+          test -s dist/_headers
+          grep -Fq "$staging" dist/legacy-runtime.js
+          if grep -R -Fq "$production" dist; then
+            echo 'Production Supabase host leaked into isolated staging artifact'
+            exit 1
+          fi
+          grep -Fq "connect-src 'self' https://$staging;" dist/_headers
+          grep -Fq "img-src 'self' data: blob: https://$staging/storage/v1/object/public/nargis-notice-images-v2/;" dist/_headers
       - run: npm test
       - name: Install isolated browser test runner
         run: npm install --no-save --package-lock=false playwright

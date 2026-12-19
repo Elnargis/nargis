@@ -392,7 +392,15 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   return true;
  }
 
- return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session,mfaFactors,mfaAdminState,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending,sendStartupDiagnostics};
+ async function healthCheck({signal}={}){
+  if(signal?.aborted){const error=new Error('Request cancelled');error.name='AbortError';throw error;}
+  const response=await fetch(url+'/rest/v1/app_sections?select=id&limit=1',{method:'GET',headers:{apikey:key,Accept:'application/json'},cache:'no-store',credentials:'omit',...(signal?{signal}:{})});
+  if(!response.ok)throw Object.assign(new Error('خدمات النرجس غير متاحة'),{status:response.status});
+  const payload=await response.json();
+  if(!Array.isArray(payload))throw Error('استجابة فحص الاتصال غير صالحة');
+  return true;
+ }
+ return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session,mfaFactors,mfaAdminState,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending,sendStartupDiagnostics,healthCheck};
 })();
 
 
@@ -430,6 +438,7 @@ if(typeof window!=='undefined'){
  if(typeof window.addEventListener==='function')window.addEventListener('nargis-startup-diagnostic',event=>queueStartupDiagnostics(event.detail));
  try{queueStartupDiagnostics((window.nargisGetStartupDiagnostics?.()||[]).slice(-15))}catch{}
  window.nargisIdentityKey=()=>api.identityKey();
+ window.nargisCheckServiceHealth=options=>api.healthCheck(options);
  window.nargisAdminMfaState=()=>api.mfaAdminState();
  window.nargisAdminMfaChallenge=id=>api.mfaChallenge(id);
  window.nargisAdminMfaVerify=(id,challengeId,code)=>api.mfaVerify(id,challengeId,code);

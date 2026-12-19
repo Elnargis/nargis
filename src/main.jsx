@@ -24,6 +24,40 @@ class RouteChunkBoundary extends React.Component {
   render(){return this.state.failed?<main className="smart-page"><section className="resident-empty"><h2>تعذر تحميل الصفحة</h2><p>تحقق من الاتصال ثم حاول مرة أخرى.</p><button className="btn secondary" type="button" onClick={()=>location.reload()}>إعادة المحاولة</button></section></main>:this.props.children;}
 }
 function LazyRoute({children}){return <RouteChunkBoundary><React.Suspense fallback={<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري التحميل…</section></main>}>{children}</React.Suspense></RouteChunkBoundary>;}
+function NetworkStatus({ready}){
+ const [state,setState]=useState('unknown');
+ const [attempt,setAttempt]=useState(0);
+ useEffect(()=>{
+  if(!ready)return;
+  let stopped=false,lastCheckAt=0,controller=null,timer=null;
+  const check=async(force=false)=>{
+   if(stopped||document.visibilityState==='hidden')return;
+   if(navigator.onLine===false){controller?.abort();setState('offline');return;}
+   if(!force&&Date.now()-lastCheckAt<30000)return;
+   const health=window.nargisCheckServiceHealth;
+   if(typeof health!=='function')return;
+   lastCheckAt=Date.now();controller?.abort();
+   const active=new AbortController();controller=active;let timedOut=false;
+   const timeout=setTimeout(()=>{timedOut=true;active.abort();},5000);
+   try{await health({signal:active.signal});if(!stopped&&controller===active)setState('online');}
+   catch(error){if(!stopped&&controller===active&&(error?.name!=='AbortError'||timedOut))setState('unavailable');}
+   finally{clearTimeout(timeout);}
+  };
+  const online=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>check(true),250);};
+  const offline=()=>{controller?.abort();lastCheckAt=0;setState('offline');};
+  const visibility=()=>{if(document.visibilityState==='visible')check(false);else{controller?.abort();lastCheckAt=0;}};
+  const bootReady=()=>check(true);
+  window.addEventListener('online',online);
+  window.addEventListener('offline',offline);
+  window.addEventListener('nargis-boot-ready',bootReady);
+  document.addEventListener('visibilitychange',visibility);
+  check(true);
+  return()=>{stopped=true;controller?.abort();if(timer)clearTimeout(timer);window.removeEventListener('online',online);window.removeEventListener('offline',offline);window.removeEventListener('nargis-boot-ready',bootReady);document.removeEventListener('visibilitychange',visibility);};
+ },[ready,attempt]);
+ if(state!=='offline'&&state!=='unavailable')return null;
+ return <div className="network-status-banner" role="status" aria-live="polite"><span>{state==='offline'?'لا يوجد اتصال بالشبكة.':'الشبكة متصلة لكن خدمات النرجس لا تستجيب حاليًا.'}</span><button type="button" onClick={()=>setAttempt(value=>value+1)}>إعادة المحاولة</button></div>;
+}
+
 installNavigation();
 const legacyScripts = ['legacy-runtime.js'];
 window.nargisReactShell = true;
@@ -351,6 +385,7 @@ function AppShell({entryRole}={}) {
         {<div className="ref-region-wrap" hidden={role!=='resident'} aria-hidden={role!=='resident'?true:undefined}><label className="region"><span className="region-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span className="region-copy"><small>منطقتك</small><select id="region" aria-label="اختر المنطقة" defaultValue="all"><option value="all">النرجس 1 و 2</option><option value="n1">النرجس 1</option><option value="n2">النرجس 2</option></select></span><span className="region-arrow" aria-hidden="true">⌄</span></label></div>}
         <div id="ref-head-actions">{role==='resident'&&<button className="video-circle" id="video-menu" type="button" aria-label="فتح القائمة"><Icon name="menu" size={20}/></button>}{role==='business'&&!merchantGuest&&<a className="merchant-header-add" href="#business/new"><Icon name="plus" size={18}/><span>إضافة نشاط</span></a>}{role==='business'&&merchantGuest&&<a className="merchant-header-auth" href="#account">تسجيل الدخول / إنشاء حساب</a>}{(!merchantGuest||role!=='business')&&<NotificationBell ready={legacyReady} routeHash={routeHash} onRouteChange={setRouteHash}/>}</div>
       </div></header>
+       <NetworkStatus ready={legacyReady}/>
       {(!merchantGuest||role!=='business')&&<InstallOffer role={role} ready={legacyReady} routeHash={routeHash} installSlot={installSlot}/>}
       {(!merchantGuest||role!=='business')&&<PushOffer role={role} ready={legacyReady} routeHash={routeHash}/>}
       {role==='resident'&&!residentStylesReady&&<main className="smart-page" aria-busy="true"><section className="resident-empty" role="status">جاري تجهيز الصفحة…</section></main>}
