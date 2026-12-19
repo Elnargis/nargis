@@ -40,7 +40,7 @@ export function RatingFeedback({role,ready,routeHash}){
  return <main className="rating-feedback-page">
   <a className="form-back" href={role==='control'?'#ratings-admin':'#manage/'+encodeURIComponent(id||'')}>‹ رجوع</a>
   <header className="rating-feedback-heading"><h1>{role==='control'?'متابعة جودة الأنشطة':'تحسين جودة نشاطك'}</h1><p>{role==='control'?'راجع التقييمات والتعليقات قبل إظهارها للجمهور.':'كل تقييم فرصة لتحسين الخدمة. التقييمات خاصة بك وبإدارة النرجس.'}</p></header>
-  {metrics.state==='loading'&&<p className="quality-note" role="status">جاري تحميل مؤشرات الجودة…</p>}
+  {metrics.state==='loading'&&<div className="quality-loading-skeleton" role="status" aria-label="جاري تحميل مؤشرات الجودة"><i/><i/><i/></div>}
   {metrics.state==='signed-out'&&<section className="panel"><p>سجّل الدخول لعرض مؤشرات الجودة.</p><a className="btn" href="#account">تسجيل الدخول</a></section>}
   {metrics.state==='error'&&<section className="panel"><p className="quality-note">تعذر تحميل مؤشرات الجودة أو لا تملك الصلاحية.</p><button className="btn secondary" type="button" onClick={load}>إعادة المحاولة</button></section>}
   {metrics.state==='ready'&&<section className="quality-dashboard" aria-label="مؤشرات الجودة">
@@ -53,7 +53,7 @@ export function RatingFeedback({role,ready,routeHash}){
   {metrics.state==='ready'&&!metricRows.length&&<section className="panel">{role==='control'&&!id?'لا توجد مؤشرات تقييمات متاحة حاليًا.':'لا توجد تقييمات مسجلة لهذا النشاط حتى الآن.'}</section>}
   {role==='control'&&!id&&metrics.state==='ready'&&!!metricRows.length&&<section className="quality-business-list"><h2>مؤشرات الأنشطة</h2>{metricRows.map(r=><a key={r.business_id} href={'#ratings-admin/'+r.business_id}><b>{r.business_name}</b><span>{r.total_reviews} تقييم · {r.average_stars??'—'} ★ · {r.low_reviews} منخفض</span></a>)}</section>}
   <h2 className="quality-section-title">{role==='control'?'مراجعة التعليقات والتقييمات':'تقييمات العملاء وردودك'}</h2>
-  {result.state==='loading'&&<p role="status">جاري تحميل التقييمات…</p>}
+  {result.state==='loading'&&<div className="rating-loading-skeleton" role="status" aria-label="جاري تحميل التقييمات"><i/><i/><i/></div>}
   {result.state==='signed-out'&&<section className="panel"><p>سجّل الدخول للوصول إلى التقييمات.</p><a className="btn" href="#account">تسجيل الدخول</a></section>}
   {result.state==='error'&&<section className="panel"><p>تعذر تحميل التقييمات أو لا تملك الصلاحية.</p><button className="btn secondary" type="button" onClick={load}>إعادة المحاولة</button></section>}
   {result.state==='ready'&&!result.rows.length&&<section className="panel">{page>0?'لا توجد تقييمات إضافية في هذه الصفحة.':'لا توجد تقييمات بعد.'}</section>}
