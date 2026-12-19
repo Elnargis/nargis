@@ -201,7 +201,8 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
     if(signal?.aborted){if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
     try{
      const fetchAndRead=async()=>{const response=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});const text=await response.text();return {response,text};};
-     const fetched=method==='GET'&&path.startsWith('/rest/v1/')?await restReadGate(fetchAndRead,requestSignal):await fetchAndRead();
+     const limitedRead=(method==='GET'&&path.startsWith('/rest/v1/'))||(method==='POST'&&idempotent===true&&path.startsWith('/rest/v1/rpc/'));
+     const fetched=limitedRead?await restReadGate(fetchAndRead,requestSignal):await fetchAndRead();
      r=fetched.response;raw=fetched.text;
      try{data=raw?JSON.parse(raw):null}catch{}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1,scope:diagnosticScope||null,...(!r.ok?{errorCode:data?.error_code||data?.code||null,errorMessage:data?.message||data?.error_description||data?.error||(raw?raw.slice(0,240):'HTTP '+r.status)}:{})});
