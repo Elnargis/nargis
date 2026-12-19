@@ -10,13 +10,14 @@ export function BusinessForm({active,ready,routeHash,shared}) {
   const [form,setForm]=useState({name:'',category_id:'shops',subcategory_id:'',area_id:'n1',description:'',public_location:'',hours_text:'',service_mode:'contact',public_phone:'',social_links:{facebook:'',instagram:'',tiktok:'',youtube:'',website:''},contact_consent:false,directory_section_ids:['shops']});
   const [notice,setNotice]=useState('');
   const [saving,setSaving]=useState(false);
+  const [partialSaved,setPartialSaved]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const [step,setStep]=useState(1);
   const formRef=useRef(null);
   const moveStep=n=>{setStep(n);setNotice('');requestAnimationFrame(()=>{formRef.current?.scrollIntoView({block:'start',behavior:'instant'});formRef.current?.querySelector('[data-step="'+n+'"] input')?.focus({preventScroll:true})});};
   useEffect(()=>{
     if(!active||!ready||typeof window.nargisBusinessFormData!=='function')return;
-    let cancelled=false;const controller=new AbortController();setState('loading');setNotice('');
+    let cancelled=false;const controller=new AbortController();setState('loading');setNotice('');setPartialSaved(false);
     window.nargisBusinessFormData(editId,{signal:controller.signal}).then(data=>{if(cancelled||controller.signal.aborted)return;if(data.state!=='ready'){setState(data.state||'error');return;}setConfig({categories:data.categories,specialties:data.specialties,directorySections:data.directorySections||[],modes:data.modes});setForm(data.business);setState('ready');})
       .catch(error=>{if(!cancelled&&!controller.signal.aborted&&error?.code!=='NARGIS_ABORTED'&&error?.name!=='AbortError')setState('error');});
     return()=>{cancelled=true;controller.abort();};
@@ -24,7 +25,7 @@ export function BusinessForm({active,ready,routeHash,shared}) {
   if(!active)return null;
   const set=(key,value)=>setForm(current=>({...current,[key]:value}));
   const specialties=config.specialties.filter(x=>x.category_id===form.category_id);
-  const submit=async e=>{e.preventDefault();if(step!==2||saving)return;setSaving(true);setNotice('');try{const saved=await window.nargisSaveBusiness(editId,form);if(location.hash===routeHash){window.nargisSuccessV51?.(saved?.status==='approved'?'تم حفظ النشاط ونشر التعديلات':'تم حفظ النشاط. تابع حالته');setNotice('تم حفظ النشاط. تابع حالة النشر من أنشطتي.');location.hash='#mine';}}catch(error){setNotice(error?.message||'تعذر الحفظ. راجع البيانات وحاول مرة أخرى.');setSaving(false);}};
+  const submit=async e=>{e.preventDefault();if(step!==2||saving||partialSaved)return;setSaving(true);setNotice('');try{const saved=await window.nargisSaveBusiness(editId,form);if(location.hash===routeHash){window.nargisSuccessV51?.(saved?.status==='approved'?'تم حفظ النشاط ونشر التعديلات':'تم حفظ النشاط. تابع حالته');setNotice('تم حفظ النشاط. تابع حالة النشر من أنشطتي.');location.hash='#mine';}}catch(error){if(error?.code==='NARGIS_BUSINESS_SAVED_DIRECTORY_SECTIONS_FAILED'){setPartialSaved(true);setNotice(error.message||'تم حفظ بيانات النشاط، لكن تعذر تحديث الأدلة. لا تعِد الإرسال.');}else setNotice(error?.message||'تعذر الحفظ. راجع البيانات وحاول مرة أخرى.');setSaving(false);}};
   return <div className="business-form-page">
     <a className="form-back" href="#mine">‹ رجوع لأنشطتي</a>
     <header className="business-form-heading"><small>النرجس بيزنس</small><h1>{editId?'تعديل النشاط':'أضف نشاطك'}</h1><p>{editId?'التعديلات العادية تظهر فورًا للنشاط المعتمد. تغييرات هوية النشاط تحتاج مراجعة.':'اعتماد النشاط لأول مرة فقط، ثم يمكنك النشر مباشرة.'}</p></header>
@@ -57,7 +58,7 @@ export function BusinessForm({active,ready,routeHash,shared}) {
         <label className="field">الموقع الإلكتروني<input type="url" inputMode="url" maxLength="300" placeholder="https://example.com" value={form.social_links?.website||''} onChange={e=>set('social_links',{...form.social_links,website:e.target.value})}/></label>
       </details>
       <button type="button" className="btn secondary business-prev" onClick={()=>moveStep(1)} disabled={saving}>رجوع للبيانات</button>
-      <button className="btn business-submit" type="submit" disabled={saving}>{saving?'جارٍ الإرسال…':editId?'حفظ التعديلات':'إرسال للاعتماد الأول'}</button><p className="business-form-status" role="status" aria-live="polite">{notice}</p>
+      <button className="btn business-submit" type="submit" disabled={saving||partialSaved}>{saving?'جارٍ الإرسال…':partialSaved?'تم حفظ بيانات النشاط':editId?'حفظ التعديلات':'إرسال للاعتماد الأول'}</button><p className="business-form-status" role="status" aria-live="polite">{notice}</p>{partialSaved?<a className="form-back" href="#mine">العودة لأنشطتي دون إعادة الإرسال</a>:null}
       </div>
     </form>:null}
   </div>;
