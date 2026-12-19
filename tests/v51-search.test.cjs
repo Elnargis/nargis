@@ -30,6 +30,17 @@ test('V5.1 query syntax cannot be injected by search input',()=>{
  assert.doesNotMatch(p.and||p.or,/status\.eq\.suspended/);
 });
 
+test('global discovery search uses cursor stack and preserves visible results while refreshing',()=>{
+ assert.match(source,/let page=0,cursorStack=\[null\]/);
+ const start=source.indexOf('async function load(){const request=\+\+seq');
+ const end=source.indexOf('await load();}',start);
+ const loader=source.slice(start,end);
+ assert.match(loader,/cursor=cursorStack\[page\]\|\|null/);
+ assert.match(loader,/queryParams\(d\.type,\{\.\.\.d,area:region\.value,cursor\}\)/);
+ assert.doesNotMatch(loader,/offset/);
+ assert.match(loader,/const previous=result\.innerHTML/);
+ assert.match(loader,/تعذر تحديث النتائج\. ما زالت النتائج السابقة ظاهرة/);
+});
 test('directory first page omits OFFSET and later pages use created_at plus id cursor',()=>{
  const first=query('','businesses',null);
  assert.equal(first.offset,undefined);
