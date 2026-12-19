@@ -208,5 +208,7 @@ test('telemetry and notification read-state writes do not evict unrelated home c
  assert.equal(shouldInvalidate('/rest/v1/rpc/record_search_interest_v2'),false);
  assert.equal(shouldInvalidate('/rest/v1/smart_notice_inbox_v1?id=eq.notice-1'),false);
  assert.equal(shouldInvalidate('/rest/v1/businesses?id=eq.business-1'),true);
- assert.equal(shouldInvalidate('/rest/v1/rpc/submit_business_rating'),true);
+  assert.equal(shouldInvalidate('/rest/v1/rpc/submit_business_rating'),false,'rating summaries use targeted invalidation');
+  assert.equal(shouldInvalidate('/rest/v1/rpc/reply_business_rating'),false,'public comments use business-scoped invalidation');
+  assert.equal(shouldInvalidate('/rest/v1/rpc/moderate_business_rating'),false,'moderation uses business-scoped invalidation');
 });
