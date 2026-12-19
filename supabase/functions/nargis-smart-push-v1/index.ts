@@ -5,7 +5,11 @@ const headers={"Content-Type":"application/json","Cache-Control":"no-store"};
 function response(value:unknown,status=200){return new Response(JSON.stringify(value),{status,headers})}
 async function rpc(name:string,body:Record<string,unknown>){
  if(!url||!serviceKey)throw Error("environment unavailable");
- const result=await fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:serviceKey,Authorization:"Bearer "+serviceKey,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ const rpcHeaders:Record<string,string>={apikey:serviceKey,"Content-Type":"application/json"};
+ // Supabase sb_secret keys authenticate through apikey and are not JWTs.
+ // Keep the Bearer header only for legacy JWT-based service_role keys.
+ if(!serviceKey.startsWith("sb_secret_"))rpcHeaders.Authorization="Bearer "+serviceKey;
+ const result=await fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers:rpcHeaders,body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  if(!result.ok)throw Error("worker rpc failed");
  return await result.json();
 }
