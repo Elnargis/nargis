@@ -100,7 +100,7 @@ const api=(()=>{
   }
  }
 try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
- function save(s){sessionUserVerified=false;const changed=Boolean(session)!==Boolean(s)||session?.user?.id!==s?.user?.id;sessionEpoch++;userCache=null;userLookup=null;if(changed)identityEpoch++;session=s;try{if(s)localStorage.setItem(sessionKey,JSON.stringify(s));else localStorage.removeItem(sessionKey)}catch{}if(changed&&typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function')window.dispatchEvent(new Event('nargis-auth-changed'));}
+ function save(s){sessionUserVerified=false;const changed=Boolean(session)!==Boolean(s)||session?.user?.id!==s?.user?.id;sessionEpoch++;userCache=null;userLookup=null;if(changed)identityEpoch++;session=s;try{if(s)localStorage.setItem(sessionKey,JSON.stringify(s));else localStorage.removeItem(sessionKey)}catch{}if(typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof Event==='function'){window.dispatchEvent(new Event('nargis-auth-session-updated'));if(changed)window.dispatchEvent(new Event('nargis-auth-changed'));}}
  const requestCache=new Map(),requestInflight=new Map(),rpcInflight=new Map(),rpcMemo=new Map();let requestCacheEpoch=0,rpcMemoEpoch=0;
  function clearRequestCaches(){nargisClearRequestMaps(requestCache,requestInflight,rpcInflight,rpcMemo);requestCacheEpoch++;rpcMemoEpoch++;}
  function requestIdentity(){return session?.user?.id||'anon';}
@@ -313,6 +313,36 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   return result;
  }
  async function mfaFactors(){return mfaRequest('/auth/v1/factors');}
+ function mfaTokenAal(){
+  const part=String(session?.access_token||'').split('.')[1];
+  if(!part)return 'aal1';
+  try{
+   const base64=part.replace(/-/g,'+').replace(/_/g,'/');
+   const binary=atob(base64+'='.repeat((4-base64.length%4)%4));
+   const bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));
+   const claims=JSON.parse(new TextDecoder().decode(bytes));
+   return claims?.aal==='aal2'?'aal2':'aal1';
+  }catch{return 'aal1';}
+ }
+ async function mfaAdminState(){
+  const currentUser=await user();
+  if(!currentUser?.id)return {isAdmin:false,aal:'aal1',verified:[]};
+  const token=session?.access_token,epoch=sessionEpoch,identity=identityEpoch;
+  const stable=()=>epoch===sessionEpoch&&identity===identityEpoch&&token===session?.access_token&&currentUser.id===session?.user?.id;
+  const membership=await rest('admin_members',{select:'user_id',user_id:'eq.'+currentUser.id,limit:'1'});
+  if(!stable())throw Error('تغيرت جلسة الدخول أثناء فحص المصادقة');
+  if(!Array.isArray(membership))throw Error('تعذر التحقق من عضوية الإدارة');
+  if(!membership.length)return {isAdmin:false,aal:'aal1',verified:[]};
+  const payload=await mfaFactors();
+  if(!stable())throw Error('تغيرت جلسة الدخول أثناء فحص المصادقة');
+  if(!Array.isArray(payload?.all)&&!Array.isArray(payload?.totp))throw Error('تعذر قراءة عوامل المصادقة');
+  const all=Array.isArray(payload?.all)?payload.all:[...payload.totp];
+  const verifiedFactors=all.filter(f=>f?.factor_type==='totp'&&f.status==='verified');
+  if(verifiedFactors.some(f=>!validMfaFactorId(f?.id)))throw Error('تعذر التحقق من عامل مصادقة موثّق');
+  const verified=verifiedFactors.map(f=>({id:f.id,friendly_name:typeof f.friendly_name==='string'?f.friendly_name.slice(0,80):'تطبيق المصادقة'}));
+  return {isAdmin:true,aal:mfaTokenAal(),verified};
+ }
+
  async function mfaEnroll(){return mfaRequest('/auth/v1/factors',{method:'POST',body:{factor_type:'totp',friendly_name:'Nargis Admin',issuer:'Nargis'}});}
  async function mfaChallenge(factorId){
   if(!validMfaFactorId(factorId))throw Error('معرّف عامل المصادقة غير صالح');
@@ -362,7 +392,7 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   return true;
  }
 
- return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session,mfaFactors,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending,sendStartupDiagnostics};
+ return {rest,rpc,adEvent,searchInterest,noticeImageUrl,uploadNoticeImage,user,sessionUser,identityKey:requestIdentity,cached:path=>requestCache.get(nargisRequestCacheKey(requestIdentity(),path,'public'))?.value,googleEnabled,signInGoogle,signIn,signUp,signOut,resendConfirmation,recover,recoveryUser,completeRecovery,cancelRecovery,hasSession:()=>!!session,mfaFactors,mfaAdminState,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending,sendStartupDiagnostics};
 })();
 
 
@@ -400,6 +430,9 @@ if(typeof window!=='undefined'){
  if(typeof window.addEventListener==='function')window.addEventListener('nargis-startup-diagnostic',event=>queueStartupDiagnostics(event.detail));
  try{queueStartupDiagnostics((window.nargisGetStartupDiagnostics?.()||[]).slice(-15))}catch{}
  window.nargisIdentityKey=()=>api.identityKey();
+ window.nargisAdminMfaState=()=>api.mfaAdminState();
+ window.nargisAdminMfaChallenge=id=>api.mfaChallenge(id);
+ window.nargisAdminMfaVerify=(id,challengeId,code)=>api.mfaVerify(id,challengeId,code);
  // Auth-only session check; an expired token may use the existing Auth refresh flow.
  window.nargisMerchantSessionCheck=async()=>Boolean(await api.sessionUser({timeoutMs:10000,diagnosticScope:'merchant-shell-auth'}));
  window.nargisRequestDiagnostics=()=>[...(window.__NARGIS_REQUEST_DIAGNOSTICS__||[])];
