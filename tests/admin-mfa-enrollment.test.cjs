@@ -1,0 +1,41 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const backend = fs.readFileSync('backend.js', 'utf8');
+const adminRoutes = fs.readFileSync('n18.js', 'utf8');
+const controlHome = fs.readFileSync('src/control-home-workspace.jsx', 'utf8');
+
+test('admin TOTP endpoints always use the current authenticated session', () => {
+  assert.match(backend, /async function mfaFactors\(\)[\s\S]*?request\('\/auth\/v1\/factors',\{token\}\)/);
+  assert.match(backend, /async function mfaEnroll\(\)[\s\S]*?factor_type:'totp'/);
+  assert.match(backend, /async function mfaChallenge\(factorId\)[\s\S]*?\/challenge/);
+  assert.match(backend, /async function mfaVerify\(factorId,challengeId,code\)[\s\S]*?\/verify/);
+  assert.match(backend, /epoch!==sessionEpoch\|\|token!==session\?\.access_token/);
+  assert.match(backend, /if\(!accept\(result\)\)throw Error/);
+  assert.match(backend, /mfaFactors,mfaEnroll,mfaChallenge,mfaVerify,mfaRemovePending/);
+});
+
+test('only an unverified TOTP factor can be removed from the enrollment screen', () => {
+  assert.match(backend, /factor\.status==='verified'\)throw Error/);
+  assert.match(backend, /method:'DELETE',token/);
+  assert.match(adminRoutes, /admin_members[\s\S]*?أمان حساب الإدارة/);
+  assert.match(adminRoutes, /pending=\s*factors\(\)\.find/);
+});
+
+test('admin MFA enrollment is explicit, six-digit, and does not enforce AAL2 prematurely', () => {
+  assert.match(adminRoutes, /إعداد المصادقة الثنائية/);
+  assert.match(adminRoutes, /pattern="\[0-9\]\{6\}"/);
+  assert.match(adminRoutes, /رمز التحقق المكوّن من 6 أرقام/);
+  assert.match(adminRoutes, /لم يتم فرض مستوى AAL2 على النظام بعد/);
+  assert.match(adminRoutes, /لن نمنع دخول الإدارة أو نغيّر سياسات قاعدة البيانات قبل اكتمال تسجيل جميع المسؤولين/);
+  assert.doesNotMatch(adminRoutes, /localStorage\.(?:setItem|getItem).*secret/i);
+  assert.doesNotMatch(adminRoutes, /console\.(?:log|info|warn).*secret/i);
+});
+
+test('the control home exposes the MFA enrollment route', () => {
+  assert.match(controlHome, /#admin-security/);
+  assert.match(adminRoutes, /'admin-security':adminSecurity18/);
+});
