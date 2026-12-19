@@ -403,7 +403,7 @@ if(typeof window!=='undefined'){
  window.nargisSubmitRating=async (id,stars,reason)=>{
   if(!validRatingId(id)||!Number.isInteger(stars)||stars<1||stars>5||typeof reason!=='string'||reason.trim().length>500||(reason.trim().length>0&&reason.trim().length<3))throw Error('التعليق اختياري، ولو هتكتب تعليق اكتب من 3 إلى 500 حرف.');
   if(!api.hasSession())return 'signed-out';
-  if(await api.rpc('submit_business_rating',{p_business_id:id,p_stars:stars,p_reason:reason.trim()})!==true)throw Error('تعذر حفظ التقييم.');
+  try{const saved=await api.rpc('submit_business_rating',{p_business_id:id,p_stars:stars,p_reason:reason.trim()});if(saved!==true)throw Error('تعذر حفظ التقييم.')}catch(error){const detail=String(error?.message||'');if(error?.code==='23505'||detail.toLowerCase().includes('rating already submitted'))throw Error('سبق لك تقييم هذا النشاط. التقييم مرة واحدة لكل نشاط.');throw error;}
   ratingSummaryEpoch++;ratingSummaryCache.clear();
   for(const entry of ratingSummaryInflight.values())entry.controller.abort();
   ratingSummaryInflight.clear();
