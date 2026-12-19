@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync('n03.js','utf8').split('function itemCards(')[0];
 const context=vm.createContext({businessFields:'id,name,description'});
 vm.runInContext(source,context);
-const query=(q,type='catalog_items')=>vm.runInContext('queryParams('+JSON.stringify(type)+',{q:'+JSON.stringify(q)+'})',context);
+const query=(q,type='catalog_items',cursor=undefined)=>vm.runInContext('queryParams('+JSON.stringify(type)+',{q:'+JSON.stringify(q)+',cursor:'+JSON.stringify(cursor)+'})',context);
 test('V5.1 Arabic search strips vowel marks, keeps the literal product and parent visibility guards',()=>{
  const p=query('زَيْت');
  assert.match(p.or,/name\.ilike\.\*زيت\*/);
@@ -28,4 +28,34 @@ test('V5.1 query syntax cannot be injected by search input',()=>{
  const p=query('زيت),status.eq.suspended,*');
  assert.equal(p.status,'eq.approved');
  assert.doesNotMatch(p.and||p.or,/status\.eq\.suspended/);
+});
+
+test('directory first page omits OFFSET and later pages use created_at plus id cursor',()=>{
+ const first=query('','businesses',null);
+ assert.equal(first.offset,undefined);
+ const cursor={created_at:'2026-12-19T10:00:00.000Z',id:'11111111-1111-4111-8111-111111111111'};
+ const next=query('','businesses',cursor);
+ assert.equal(next.offset,undefined);
+ assert.match(next.or,/created_at\.lt\.2026-12-19T10:00:00\.000Z/);
+ assert.match(next.or,/id\.gt\.11111111/);
+ assert.equal(next.order,'created_at.desc,id.asc');
+});
+test('cursor pagination preserves multiword Arabic search filters',()=>{
+ const cursor={created_at:'2026-12-19T10:00:00.000Z',id:'11111111-1111-4111-8111-111111111111'};
+ const p=query('ألبان طازجة','catalog_items',cursor);
+ assert.equal(p.offset,undefined);
+ assert.match(p.or,/created_at\.lt/);
+ assert.match(p.and,/or\(name\.ilike/);
+ assert.match(p.and,/ألبان/);
+ assert.match(p.and,/طازجة/);
+});
+test('directory page keeps independent cursor stacks for businesses, products, offers and posts',()=>{
+ const ui=fs.readFileSync('reference-ui.js','utf8');
+ assert.match(ui,/const directoryCursorPages=new Map\(\)/);
+ assert.match(ui,/directoryCursorState\(cursorKey\)/);
+ assert.match(ui,/rememberDirectoryCursor\(cursors,'businesses'/);
+ assert.match(ui,/rememberDirectoryCursor\(cursors,source/);
+ assert.match(ui,/rememberDirectoryCursor\(cursors,'posts'/);
+ const page=ui.slice(ui.indexOf('window.nargisDirectoryPage=async function'),ui.indexOf('window.nargisOffersFeed='));
+ assert.doesNotMatch(page,/offset:String\(safePage\*24\)/);
 });
