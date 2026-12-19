@@ -14,6 +14,8 @@ export function createResidentDirectory(shared) {
     const [sort,setSort]=useState('auto');
     const [page,setPage]=useState(0);
     const [filters,setFilters]=useState([]);
+    const [filtersState,setFiltersState]=useState('loading');
+    const [filtersRetry,setFiltersRetry]=useState(0);
     const [specialties,setSpecialties]=useState([]);
     const [taxonomyState,setTaxonomyState]=useState('loading');
     const [taxonomyRetry,setTaxonomyRetry]=useState(0);
@@ -47,23 +49,26 @@ export function createResidentDirectory(shared) {
       let cancelled=false;
       const selection=window.nargisDirectorySelection?.();
       if(selection){setQ(selection.q||'');setCat(selection.cat||'');setSort(selection.sort||'auto');setPage(selection.page||0);}
-      Promise.resolve().then(()=>window.nargisDirectoryFilters?.()||[]).then(rows=>{if(!cancelled)setFilters(Array.isArray(rows)?rows:[]);}).catch(()=>{if(!cancelled)setFilters([]);});
+      setFiltersState('loading');
+      Promise.resolve().then(()=>window.nargisDirectoryFilters?.()||[]).then(rows=>{if(!cancelled){setFilters(Array.isArray(rows)?rows:[]);setFiltersState('ready');}}).catch(()=>{if(!cancelled){setFilters([]);setFiltersState('error');}});
       return()=>{cancelled=true;};
-    },[active,ready,refresh]);
+    },[active,ready,refresh,filtersRetry]);
     useEffect(()=>{if(!active||!ready)return;let cancelled=false;setTaxonomyState('loading');Promise.resolve().then(()=>window.nargisDirectorySpecialties()).then(rows=>{if(!cancelled){setSpecialties(rows);setTaxonomyState('ready');}}).catch(()=>{if(!cancelled)setTaxonomyState('error');});return()=>{cancelled=true;};},[active,ready,taxonomyRetry]);
     useEffect(()=>{
       if(!active||!ready||typeof window.nargisDirectoryPage!=='function')return;
       let cancelled=false;
       const controller=new AbortController();
+      const area=document.getElementById('region')?.value||'all';
+      const requestKey=JSON.stringify([q,cat,sort,page,area]);
       const delay=q.trim()&&q!==previousQuery.current?400:0;previousQuery.current=q;
-      setResult(old=>old.state==='ready'&&old.queryKey===q
+      setResult(old=>old.state==='ready'&&old.requestKey===requestKey
         ?{...old,refreshing:true,refreshError:false}
-        :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});
-      const timer=window.setTimeout(()=>window.nargisDirectoryPage({q,cat,sort,page,area:document.getElementById('region')?.value||'all',signal:controller.signal})
-        .then(data=>{if(!cancelled&&data){lastSuccessfulLoad.current=Date.now();setResult({state:'ready',...data,queryKey:q,refreshing:false,refreshError:false});}})
-        .catch(error=>{if(cancelled||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')return;setResult(old=>old.state==='ready'&&old.queryKey===q
+        :{state:'loading',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q,requestKey});
+      const timer=window.setTimeout(()=>window.nargisDirectoryPage({q,cat,sort,page,area,signal:controller.signal})
+        .then(data=>{if(!cancelled&&data){lastSuccessfulLoad.current=Date.now();setResult({state:'ready',...data,queryKey:q,requestKey,refreshing:false,refreshError:false});}})
+        .catch(error=>{if(cancelled||error?.name==='AbortError'||error?.code==='NARGIS_ABORTED')return;setResult(old=>old.state==='ready'&&old.requestKey===requestKey
           ?{...old,refreshing:false,refreshError:true}
-          :{state:'error',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q});}),delay);
+          :{state:'error',items:[],listings:[],posts:[],hasMore:false,demo:false,queryKey:q,requestKey});}),delay);
       return()=>{cancelled=true;window.clearTimeout(timer);controller.abort();window.nargisCancelDirectoryPage?.();};
     },[active,ready,q,cat,sort,page,refresh,areaVersion]);
     useEffect(()=>{if(!active||!ready||!q.trim()||page!==0||result.state!=='ready'||result.demo||result.queryKey!==q)return;const timer=setTimeout(()=>recordSearchInterest(q),850);return()=>clearTimeout(timer);},[active,ready,q,page,result,areaVersion]);
@@ -78,7 +83,7 @@ export function createResidentDirectory(shared) {
     return <div className="resident-directory">
       <header className="directory-heading directory-compact"><div><h1>استكشف النرجس</h1><p>المحلات والخدمات القريبة منك</p></div></header>
       <form className="directory-search" role="search" onSubmit={e=>{e.preventDefault();setPage(0);window.nargisDirectoryUpdate?.({q,cat,sort,page:0});setRefresh(x=>x+1);}}><Icon name="search" size={21}/><input type="search" maxLength="80" value={q} onChange={e=>{const value=e.target.value;setQ(value);setPage(0);window.nargisDirectoryUpdate?.({q:value,cat,sort,page:0});}} aria-label="ابحث عن نشاط أو منتج أو خدمة" placeholder="اسم محل، منتج، أو خدمة"/><button type="submit" aria-label="تحديث النتائج"><Icon name="search" size={20}/></button></form>
-      <div className="commerce-result-toolbar"><h2>{q?'نتائج البحث عن «'+q+'»':'الأنشطة'}</h2><CommerceFilters cat={cat} sort={sort} filters={filters} specialties={specialties} taxonomyState={taxonomyState} retry={()=>setTaxonomyRetry(x=>x+1)} onApply={(value,order)=>{setCat(value);setSort(order);setPage(0);window.nargisDirectoryUpdate?.({q,cat:value,sort:order,page:0})}}/></div>
+      <div className="commerce-result-toolbar"><h2>{q?'نتائج البحث عن «'+q+'»':'الأنشطة'}</h2><CommerceFilters cat={cat} sort={sort} filters={filters} filtersState={filtersState} retryFilters={()=>setFiltersRetry(x=>x+1)} specialties={specialties} taxonomyState={taxonomyState} retry={()=>setTaxonomyRetry(x=>x+1)} onApply={(value,order)=>{setCat(value);setSort(order);setPage(0);window.nargisDirectoryUpdate?.({q,cat:value,sort:order,page:0})}}/></div>
       {result.state==='ready'&&!result.demo&&<SmartPlacement placement={categoryMode?'A07':'A04'} match={directoryAds.ads[categoryMode?'A07':'A04']}/>}
       {result.state==='loading'?<div className="directory-result-grid" role="status" aria-label="جاري تحميل النتائج">{[0,1,2,3].map(i=><ContentSkeleton key={i}/>)}</div>:null}
       {result.refreshing?<p className="directory-refresh-status" role="status">جاري تحديث النتائج…</p>:null}
@@ -87,7 +92,7 @@ export function createResidentDirectory(shared) {
       {result.state==='ready'&&result.listings?.length?<section className="v51-search-section"><h2>المنتجات والخدمات والعروض</h2><div className="v51-search-results">{result.listings.map((x,i)=><React.Fragment key={x.type+x.id}><article className="panel"><span className="tag">{x.type==='offer'?'عرض':'منتج أو خدمة'}</span><h3><a href={'#listing/'+x.type+'/'+x.id}>{x.title}</a></h3><p>{x.description}</p>{x.price!=null&&<strong>{new Intl.NumberFormat('ar-EG').format(x.price)} ج.م</strong>}<a className="btn secondary" href={'#store/'+x.businessId}>متوفر لدى {x.business}</a></article>{i===2&&!result.demo&&<SmartPlacement placement="A05" match={middle}/>}</React.Fragment>)}</div></section>:null}
       {result.state==='ready'&&result.items.length?<>{q&&<h2>محلات وأنشطة مطابقة</h2>}<div className="directory-result-grid">{result.items.map((row,index)=><React.Fragment key={`${row.demo?'demo-':''}${row.id}`}><ApprovedBusinessCard row={row} index={index} rating={ratings[row.id]} saved={favoriteState.ids.has(row.id)} favoriteState={favoriteState.status} onFavoriteSaved={favoriteState.markSaved}/>{index+(result.listings?.length||0)===2&&!result.demo&&<SmartPlacement placement="A05" match={middle}/>}</React.Fragment>)}</div></>:null}
       {result.state==='ready'&&result.posts?.length?<section className="v51-search-section"><h2>منشورات المجتمع</h2>{result.posts.map((x,index)=><React.Fragment key={x.id}><article className="panel"><span className="tag">{x.kind} · {x.area}</span><h3><a href={'#post/'+x.id}>{x.title}</a></h3></article>{index+(result.listings?.length||0)+result.items.length===2&&!result.demo&&<SmartPlacement placement="A05" match={middle}/>}</React.Fragment>)}</section>:null}
-      {result.state==='ready'&&!result.items.length&&!result.listings?.length&&!result.posts?.length?<section className="resident-empty"><b>مفيش نتائج لبحثك</b><p>جرّب كلمة أبسط أو اختار قسم تاني.</p><button type="button" className="btn secondary" onClick={()=>{setQ('');setCat('');setPage(0);window.nargisDirectoryUpdate?.({q:'',cat:'',sort,page:0});}}>مسح البحث والفلاتر</button></section>:null}
+      {result.state==='ready'&&!result.items.length&&!result.listings?.length&&!result.posts?.length?<section className="resident-empty directory-empty" role="status" aria-live="polite"><b>{q.trim()?'مفيش نتائج لبحثك':cat?'مفيش أنشطة في التصنيف ده':'مفيش أنشطة منشورة حاليًا'}</b><p>{q.trim()?'ملقيناش نشاط أو منتج أو خدمة مطابقة لـ «'+q.trim()+'». جرّب كلمة أبسط أو غيّر الفلاتر.':cat?'مش ظاهر حاليًا أنشطة منشورة ضمن «'+categoryLabel+'». جرّب تصنيف تاني أو اعرض الكل.':'مفيش نتائج متاحة في الدليل دلوقتي. تقدر تحدّث النتائج أو ترجع تستكشف بعدين.'}</p><button type="button" className="btn secondary" onClick={()=>{if(q.trim()||cat){setQ('');setCat('');setPage(0);window.nargisDirectoryUpdate?.({q:'',cat:'',sort,page:0});}else{setRefresh(x=>x+1);}}}>{q.trim()||cat?'مسح البحث والفلاتر':'تحديث النتائج'}</button></section>:null}
       {result.state==='ready'&&(page>0||result.hasMore)?<div className="directory-pagination">{page>0?<button type="button" className="btn secondary" onClick={()=>{const next=Math.max(0,page-1);setPage(next);window.nargisDirectoryUpdate?.({q,cat,sort,page:next});}}>السابق</button>:<span/>}{result.hasMore&&page<100?<button type="button" className="btn" onClick={()=>{const next=page+1;setPage(next);window.nargisDirectoryUpdate?.({q,cat,sort,page:next});}}>نتائج أكثر</button>:null}</div>:null}
     </div>;
   }
