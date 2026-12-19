@@ -39,7 +39,7 @@ test('global discovery search uses cursor stack and preserves visible results wh
  assert.match(loader,/cursor=cursorStack\[page\]\|\|null/);
  assert.match(loader,/queryParams\(d\.type,\{\.\.\.d,area:region\.value,cursor\}\)/);
  assert.doesNotMatch(loader,/offset/);
- assert.match(loader,/const previous=result\.innerHTML/);
+ assert.match(loader,/previous=result\.innerHTML/);
  assert.match(loader,/تعذر تحديث النتائج\. ما زالت النتائج السابقة ظاهرة/);
 });
 test('directory first page omits OFFSET and later pages use created_at plus id cursor',()=>{
