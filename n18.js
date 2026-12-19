@@ -158,7 +158,7 @@ async function adminSecurity18(v){
  let payload=await api.mfaFactors();
  const factors=()=>Array.isArray(payload?.all)?payload.all:[...(Array.isArray(payload?.totp)?payload.totp:[])];
  let verified=factors().filter(f=>f?.factor_type==='totp'&&f.status==='verified');
- let pending=factors().find(f=>f?.factor_type==='totp'&&f.status!=='verified');
+ let pending=factors().find(f=>f?.factor_type==='totp'&&f.status==='unverified');
  let enrollment=null,challengeId=null,busy=false;
  const render=()=>{
   if(!current(v))return;
