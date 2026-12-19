@@ -395,7 +395,7 @@ window.nargisSaveBusiness=async function(id,form){
  const selected=[...new Set([...(Array.isArray(form.directory_section_ids)?form.directory_section_ids:[]),...(activeIds.has(payload.category_id)?[payload.category_id]:[])])].filter(sectionId=>activeIds.has(sectionId));
  const savedBusiness=rows[0];
  if(!editing){try{storage.set('nargis-preview-draft',{});}catch{}}
- if(selected.length){try{const sectionsSaved=await api.rpc('save_business_directory_sections',{p_business_id:savedBusiness.id,p_section_ids:selected});if(sectionsSaved!==true)throw Error('تعذر تحديث الأدلة.');}catch(cause){const error=new Error('تم حفظ بيانات النشاط بالفعل، لكن تعذر تحديث الأدلة التي يظهر فيها. لا تعِد إرسال النشاط؛ راجع أنشطتي وتواصل مع الدعم لتصحيح الأدلة.');error.code='NARGIS_BUSINESS_SAVED_DIRECTORY_SECTIONS_FAILED';error.businessId=savedBusiness.id;error.savedBusiness=savedBusiness;error.cause=cause;throw error;}}
+ if(selected.length){try{await api.rpc('save_business_directory_sections',{p_business_id:savedBusiness.id,p_section_ids:selected});}catch(cause){const error=new Error('تم حفظ بيانات النشاط بالفعل، لكن تعذر تحديث الأدلة التي يظهر فيها. لا تعِد إرسال النشاط؛ راجع أنشطتي وتواصل مع الدعم لتصحيح الأدلة.');error.code='NARGIS_BUSINESS_SAVED_DIRECTORY_SECTIONS_FAILED';error.businessId=savedBusiness.id;error.savedBusiness=savedBusiness;error.cause=cause;throw error;}}
  return savedBusiness;
 };
 window.nargisSoftDeleteBusiness=async function(id){
