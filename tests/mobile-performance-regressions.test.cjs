@@ -38,9 +38,9 @@ test('public rating comments are deferred and rating reads can retry',()=>{
  assert.match(ratings,/loading:true/);
  assert.match(ratings,/values:enabled&&result\.key===ids\?result\.values:\{\}/);
  assert.match(ratings,/\[businessId,nearBusinessId,retry\]/);
- assert.match(backend,/timeoutMs:4500/);
+ assert.doesNotMatch(backend,/business_rating_public_comments'[\s\S]*?timeoutMs/);
  assert.match(backend,/business_rating_public_comments/);
- assert.match(backend,/business_rating_public_comments','business_rating_feedback','business_rating_quality_metrics','admin_queue_counts/);
+ assert.match(backend,/business_rating_public_comments','business_rating_feedback','business_rating_quality_metrics','merchant_metrics','admin_queue_counts/);
 });
 
 test('smart ad reads avoid the nested campaign-to-creative RLS join',()=>{
