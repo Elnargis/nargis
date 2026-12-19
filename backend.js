@@ -41,16 +41,30 @@ function nargisRequestInflightKey(identity,method,path,mode='auth'){return Strin
 function nargisRpcInflightKey(identity,name,body){return nargisRequestInflightKey(identity,'POST','/rest/v1/rpc/'+String(name)+'|'+JSON.stringify(body??{}));}
 function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','business_rating_public_comments','business_rating_feedback','business_rating_quality_metrics','admin_queue_counts','v5_admin_access_status','v5_admin_access_list','get_business_directory_sections','push_public_key_v1','merchant_ad_campaigns_v1','my_account_control','ad_delivery_load_v2','notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','merchant_demand_v2','ad_admin_campaigns_read_v1'].includes(name);}
 function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status'].includes(name))return 30000;if(name==='admin_queue_counts')return 30000;if(['ad_admin_summary_v1','ad_admin_campaigns_read_v1','notice_permissions_read_v2','broadcast_stats_v2'].includes(name))return 15000;return 0;}
-function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false}={}){
- const safe=method==='GET'||(method==='POST'&&idempotent===true&&String(path).startsWith('/rest/v1/rpc/'));
- return safe&&attempt===0&&(network||[500,502,503,504].includes(status));
+function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false,errorCode=''}={}){
+ const target=String(path||'');
+ const safe=target.startsWith('/rest/v1/')&&(method==='GET'||(method==='POST'&&idempotent===true&&target.startsWith('/rest/v1/rpc/')));
+ const code=String(errorCode||'').toUpperCase();
+ const transient=network||[500,502,503,504].includes(status)||code==='57014';
+ return safe&&attempt<2&&transient;
+}
+function nargisRequestErrorMessage(error){
+ const code=String(error?.code||'').toUpperCase(),status=Number(error?.status)||0;
+ if(code==='NARGIS_NETWORK')return 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.';
+ if(code==='NARGIS_TIMEOUT'||code==='57014')return 'استغرق الخادم وقتًا أطول من المسموح لتنفيذ الاستعلام. حاول مرة أخرى، وإذا تكرر الخطأ فالمشكلة من معالجة البيانات على الخادم وليست بالضرورة من الإنترنت.';
+ if(code==='42501'||status===401||status===403||code==='PGRST301')return 'تم رفض الوصول إلى البيانات بسبب الجلسة أو الصلاحيات. سجّل الدخول مجددًا أو اطلب مراجعة صلاحية الحساب.';
+ if(code.startsWith('PGRST'))return 'رفضت واجهة البيانات الطلب ('+code+'). حدّث الصفحة، وإذا استمر الخطأ أرسل رمز الخطأ للدعم.';
+ if(status>=500)return 'الخادم واجه خطأ مؤقتًا (HTTP '+status+'). حاول مرة أخرى بعد قليل.';
+ if(status>=400)return 'رفض الخادم الطلب (HTTP '+status+'). راجع البيانات أو صلاحية الوصول.';
+ if(code==='NARGIS_BAD_RESPONSE')return 'وصلت استجابة غير صالحة من الخادم. حاول مرة أخرى.';
+ return 'تعذر تحميل البيانات لسبب غير معروف. حاول مرة أخرى.';
 }
 function nargisClearRequestMaps(cache,inflight,rpcInflight,rpcMemo){cache.clear();inflight.clear();if(rpcInflight)rpcInflight.clear();if(rpcMemo)rpcMemo.clear();}
 function nargisCanStoreRequestCache(identity,currentIdentity,requestEpoch,currentEpoch){return identity===currentIdentity&&requestEpoch===currentEpoch;}
 function nargisShouldInvalidateRequestCaches(path){const target=String(path||'').split('?')[0];return !['/rest/v1/smart_notice_inbox_v1','/rest/v1/rpc/record_smart_ad_v1','/rest/v1/rpc/record_search_interest_v2','/rest/v1/rpc/submit_business_rating','/rest/v1/rpc/reply_business_rating','/rest/v1/rpc/moderate_business_rating'].includes(target);}
 function nargisStoreRequestCache(cache,key,value,maxSize=100){cache.set(key,value);while(cache.size>maxSize)cache.delete(cache.keys().next().value);}
 function nargisInFlightRequest(map,key,factory){if(map.has(key))return map.get(key);const promise=Promise.resolve().then(factory);map.set(key,promise);return promise;}
-function nargisRetryDelay(){const delay=300+Math.floor(Math.random()*301);return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
+function nargisRetryDelay(attempt=0){const delay=Math.min(1000,250*(2**Math.max(0,attempt)))+Math.floor(Math.random()*101);return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
 function nargisRecordRequestDiagnosticV1(entry){
  const row={at:new Date().toISOString(),...entry};
  if(typeof window!=='undefined'){
@@ -120,7 +134,9 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  }
  if(typeof window!=='undefined'&&typeof window.addEventListener==='function')window.addEventListener('nargis-auth-changed',clearRequestCaches);
  async function request(path,{method='GET',body,token,prefer,idempotent=false,skipCache=false,timeoutMs,noRetry=false,diagnosticScope,signal}={}){
-  const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(method==='GET'?8000:15000);
+  const authRequest=String(path||'').startsWith('/auth/v1/');
+  const requestTimeout=Number.isFinite(timeoutMs)?Math.max(500,timeoutMs):(authRequest?(method==='GET'?8000:15000):10000);
+  const requestDeadline=Date.now()+requestTimeout;
   const cacheTtl=requestCacheTtl(path,method),identity=requestIdentity(),requestEpoch=requestCacheEpoch,authMode=token?'auth':'public',cacheKey=nargisRequestCacheKey(identity,path,authMode),inflightKey=nargisRequestInflightKey(identity,method,path,authMode);
   if(signal?.aborted){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
   const cancellableRead=method==='GET'||(method==='POST'&&idempotent===true&&path.startsWith('/rest/v1/rpc/'));
@@ -141,17 +157,20 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
    while(true){
     let r,raw,data=null,timeoutController=null,timeoutId=null,externalAbortHandler=null,timedOut=false;
     const requestStarted=Date.now();
+    const remainingTimeout=requestDeadline-Date.now();
+    if(remainingTimeout<=0){const e=new Error('انتهت مهلة تحميل البيانات بعد 10 ثوانٍ.');e.code='NARGIS_TIMEOUT';throw e;}
+    const attemptTimeout=Math.min(remainingTimeout,remainingTimeout>8500?8000:remainingTimeout);
     let requestSignal;
     if(typeof AbortController!=='undefined'){
      timeoutController=new AbortController();
-     timeoutId=setTimeout(()=>{timedOut=true;timeoutController.abort();},requestTimeout);
+     timeoutId=setTimeout(()=>{timedOut=true;timeoutController.abort();},attemptTimeout);
      if(signal){
       externalAbortHandler=()=>timeoutController.abort();
       signal.addEventListener('abort',externalAbortHandler,{once:true});
       if(signal.aborted)timeoutController.abort();
      }
      requestSignal=timeoutController.signal;
-    }else if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)requestSignal=AbortSignal.timeout(requestTimeout);
+    }else if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)requestSignal=AbortSignal.timeout(attemptTimeout);
     if(signal?.aborted){if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
     try{
      r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});
@@ -163,14 +182,17 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);
      if(signal?.aborted&&!timedOut){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:0,attempt:attempt+1,scope:diagnosticScope||null,errorCode:error?.name||'network',errorMessage:error?.message||String(error||'network error')});
-     const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
-     if(!noRetry&&retry){attempt++;await nargisRetryDelay();continue;}
-     const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
-     e.code=error?.name==='TimeoutError'||error?.name==='AbortError'?'NARGIS_TIMEOUT':'NARGIS_NETWORK';throw e;
+     const isTimeout=timedOut||error?.name==='TimeoutError'||error?.name==='AbortError';
+     const errorCode=isTimeout?'NARGIS_TIMEOUT':'NARGIS_NETWORK';
+     const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true,errorCode});
+     if(!noRetry&&retry&&Date.now()<requestDeadline){attempt++;await nargisRetryDelay(attempt-1);continue;}
+     const e=new Error(isTimeout?'انتهت مهلة تحميل البيانات. حاول مرة أخرى.':'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.');
+     e.code=errorCode;throw e;
     }finally{if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);}
     try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}
     if(!r.ok){
-     if(!noRetry&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status})){attempt++;await new Promise(resolve=>setTimeout(resolve,300+Math.floor(Math.random()*301)));continue;}
+     const responseCode=typeof data?.error_code==='string'?data.error_code:typeof data?.code==='string'?data.code:'';
+     if(!noRetry&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status,errorCode:responseCode})&&Date.now()<requestDeadline){attempt++;await nargisRetryDelay(attempt-1);continue;}
      const e=new Error('تعذر إتمام العملية ('+r.status+')');e.status=r.status;e.code=typeof data?.error_code==='string'?data.error_code:typeof data?.code==='string'?data.code:'';if(data?.message==='daily write limit exceeded')e.message='تم بلوغ الحد اليومي للنشر. حاول مرة أخرى غدًا.';throw e;
     }
     if(cacheTtl&&nargisCanStoreRequestCache(identity,requestIdentity(),requestEpoch,requestCacheEpoch))nargisStoreRequestCache(requestCache,cacheKey,{at:Date.now(),value:data});
@@ -430,6 +452,7 @@ if(typeof window!=='undefined'){
  if(typeof window.addEventListener==='function')window.addEventListener('nargis-startup-diagnostic',event=>queueStartupDiagnostics(event.detail));
  try{queueStartupDiagnostics((window.nargisGetStartupDiagnostics?.()||[]).slice(-15))}catch{}
  window.nargisIdentityKey=()=>api.identityKey();
+ window.nargisRequestErrorMessage=nargisRequestErrorMessage;
  window.nargisAdminMfaState=()=>api.mfaAdminState();
  window.nargisAdminMfaChallenge=id=>api.mfaChallenge(id);
  window.nargisAdminMfaVerify=(id,challengeId,code)=>api.mfaVerify(id,challengeId,code);
