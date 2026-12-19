@@ -4,7 +4,7 @@ const backend=fs.readFileSync('backend.js','utf8');
 const ratings=fs.readFileSync('src/ratings.jsx','utf8');
 const feedback=fs.readFileSync('src/rating-feedback.jsx','utf8');
 
-test('rating feedback and quality metrics RPCs are explicitly read-only and abortable',()=>{
+test('feedback reads are explicitly read-only and abortable; untracked metrics stay non-abortable',()=>{
  assert.match(backend,/nargisIsReadOnlyRpc\(name\).*'business_rating_feedback'/);
  assert.match(backend,/nargisRatingFeedback=async \(id,offset=0,\{signal\}=\{\}\)/);
  assert.match(backend,/api\.rpc\('business_rating_feedback',[\s\S]*?signal\?\{signal\}/);
