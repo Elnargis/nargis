@@ -17,7 +17,7 @@ test('business manage data no longer waits for merchant metrics RPC',()=>{
 });
 
 test('business activity metrics show loading skeleton, zero for empty rows, and retryable errors',()=>{
- assert.match(workspace,/metricsState==='loading'\?/);
+ assert.match(workspace,/metricsState==='loading'\|\|metricsState==='idle'/);
  assert.match(workspace,/business-metrics-skeleton/);
  assert.match(workspace,/metricsState==='error'\?/);
  assert.match(workspace,/تعذر تحميل الإحصائيات/);
