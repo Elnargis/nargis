@@ -78,6 +78,21 @@ async function videoMenuOpen(trigger){
 }
 function videoDemoNotice(){demoNotice();const n=document.querySelector('#demo-mode');if(n){n.querySelector('span').textContent=demoOn()?'أمثلة توضيحية — ليست أنشطة حقيقية':'البيانات الحقيقية';n.querySelector('button').onclick=()=>{storage.set('nargis-demo',!demoOn());window.dispatchEvent(new Event('nargis-demo-change'));route();};}}
 function directorySpecialtyId(value){const v=String(value||'');return v.startsWith('specialty:')&&validId(v.slice(10))?v.slice(10):null;}
+const directoryCursorPages=new Map();
+function directoryCursorState(key){
+ let value=directoryCursorPages.get(key);
+ if(!value){value={businesses:[null],products:[null],offers:[null],posts:[null]};directoryCursorPages.set(key,value);}
+ while(directoryCursorPages.size>20)directoryCursorPages.delete(directoryCursorPages.keys().next().value);
+ return value;
+}
+function directoryCursorFor(state,source,page){return state[source][page]===false?false:(state[source][page]||null);}
+function rememberDirectoryCursor(state,source,page,rows){
+ const visible=(rows||[]).slice(0,24),last=visible[visible.length-1];
+ if((rows||[]).length>24&&last){const cursor=last.__directoryCursor||last;state[source][page+1]={created_at:cursor.created_at,id:cursor.id};}
+ else state[source][page+1]=false;
+}
+window.addEventListener('nargis-auth-changed',()=>directoryCursorPages.clear());
+window.addEventListener('nargis-data-cache-invalidated',()=>directoryCursorPages.clear());
 async function videoDirectoryRows(state,stillCurrent=()=>true,signal){
  const specialty=directorySpecialtyId(state.cat),selected=videoCats.find(x=>x[0]===state.cat)||null;
  let sectionId=selected?.[2]||'',subIds=specialty?[specialty]:[];
@@ -296,21 +311,6 @@ window.nargisDirectoryUpdate=({q=videoState.q,cat=videoState.cat,sort=videoState
 window.nargisDirectoryFilters=async()=>{const rows=await api.rest('app_sections',{select:'id',is_enabled:'eq.true',limit:'100'});const active=new Set(rows.map(x=>x.id));return videoCats.filter(row=>row[0]&&(!row[2]||active.has(row[2]))).map(([id,label])=>[id,label]);};
 window.nargisDirectorySpecialties=async()=>{const rows=await api.rest('business_subcategories',{select:'id,name,category_id',enabled:'eq.true',order:'category_id.asc,name.asc,id.asc',limit:'1000'});return rows.filter(r=>validId(r.id)&&businessCategories.has(r.category_id)).map(r=>({id:'specialty:'+r.id,name:r.name,group:catName(r.category_id)}));};
 let directoryPageRequestEpoch=0;
-const directoryCursorPages=new Map();
-function directoryCursorState(key){
- let value=directoryCursorPages.get(key);
- if(!value){value={businesses:[null],products:[null],offers:[null],posts:[null]};directoryCursorPages.set(key,value);}
- while(directoryCursorPages.size>20)directoryCursorPages.delete(directoryCursorPages.keys().next().value);
- return value;
-}
-function directoryCursorFor(state,source,page){return state[source][page]===false?false:(state[source][page]||null);}
-function rememberDirectoryCursor(state,source,page,rows){
- const visible=(rows||[]).slice(0,24),last=visible[visible.length-1];
- if((rows||[]).length>24&&last){const cursor=last.__directoryCursor||last;state[source][page+1]={created_at:cursor.created_at,id:cursor.id};}
- else state[source][page+1]=false;
-}
-window.addEventListener('nargis-auth-changed',()=>directoryCursorPages.clear());
-window.addEventListener('nargis-data-cache-invalidated',()=>directoryCursorPages.clear());
 window.nargisCancelDirectoryPage=()=>{directoryPageRequestEpoch++;};
 window.nargisDirectoryPage=async function({q='',cat='',sort='auto',page=0,area='all',signal}={}){
  const requestEpoch=++directoryPageRequestEpoch,stillCurrent=()=>requestEpoch===directoryPageRequestEpoch;
