@@ -41,16 +41,19 @@ function nargisRequestInflightKey(identity,method,path,mode='auth'){return Strin
 function nargisRpcInflightKey(identity,name,body){return nargisRequestInflightKey(identity,'POST','/rest/v1/rpc/'+String(name)+'|'+JSON.stringify(body??{}));}
 function nargisIsReadOnlyRpc(name){return ['business_rating_summaries','business_rating_public_comments','business_rating_feedback','business_rating_quality_metrics','admin_queue_counts','v5_admin_access_status','v5_admin_access_list','get_business_directory_sections','push_public_key_v1','merchant_ad_campaigns_v1','my_account_control','ad_delivery_load_v2','notice_permissions_read_v2','broadcast_stats_v2','ad_admin_summary_v1','merchant_demand_v2','ad_admin_campaigns_read_v1'].includes(name);}
 function nargisRpcMemoTtl(name){if(['my_account_control','v5_admin_access_status'].includes(name))return 30000;if(name==='admin_queue_counts')return 30000;if(['ad_admin_summary_v1','ad_admin_campaigns_read_v1','notice_permissions_read_v2','broadcast_stats_v2'].includes(name))return 15000;return 0;}
-function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,network=false}={}){
- const safe=method==='GET'||(method==='POST'&&idempotent===true&&String(path).startsWith('/rest/v1/rpc/'));
- return safe&&attempt<2&&(network||[500,502,503,504].includes(status));
+function nargisShouldRetryRequest({method='GET',path='',idempotent=false,attempt=0,status=0,code='',network=false}={}){
+ const safe=method==='GET'||(idempotent===true&&String(path).startsWith('/rest/v1/rpc/'));
+ const transient=network||[500,502,503,504].includes(Number(status))||String(code)==='57014';
+ return safe&&attempt<1&&transient;
 }
 function nargisClearRequestMaps(cache,inflight,rpcInflight,rpcMemo){cache.clear();inflight.clear();if(rpcInflight)rpcInflight.clear();if(rpcMemo)rpcMemo.clear();}
 function nargisCanStoreRequestCache(identity,currentIdentity,requestEpoch,currentEpoch){return identity===currentIdentity&&requestEpoch===currentEpoch;}
 function nargisShouldInvalidateRequestCaches(path){const target=String(path||'').split('?')[0];return !['/rest/v1/smart_notice_inbox_v1','/rest/v1/rpc/record_smart_ad_v1','/rest/v1/rpc/record_search_interest_v2','/rest/v1/rpc/submit_business_rating','/rest/v1/rpc/reply_business_rating','/rest/v1/rpc/moderate_business_rating'].includes(target);}
 function nargisStoreRequestCache(cache,key,value,maxSize=100){cache.set(key,value);while(cache.size>maxSize)cache.delete(cache.keys().next().value);}
 function nargisInFlightRequest(map,key,factory){if(map.has(key))return map.get(key);const promise=Promise.resolve().then(factory);map.set(key,promise);return promise;}
-function nargisRetryDelay(attempt=0){const delay=Math.min(1800,300*(2**attempt))+Math.floor(Math.random()*151);return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
+function nargisRetryDelay(attempt=0){const base=Math.min(1800,300*(2**attempt));const delay=Math.floor(base*(0.75+Math.random()*0.5));return new Promise(resolve=>{if(typeof setTimeout==='function')setTimeout(resolve,delay);else resolve();});}
+function nargisShowRetryStatusV1(){if(typeof document==='undefined'||!document.body)return;let node=document.getElementById('nargis-retry-status');if(!node){node=document.createElement('div');node.id='nargis-retry-status';node.setAttribute('role','status');node.setAttribute('aria-live','polite');node.style.cssText='position:fixed;z-index:2147483000;inset:auto 16px 16px 16px;margin:auto;max-width:420px;padding:12px 16px;border-radius:12px;background:#24205f;color:#fff;text-align:center;font:600 14px system-ui;box-shadow:0 4px 20px #0003';document.body.appendChild(node);}node.textContent='جاري إعادة المحاولة…';node.hidden=false;}
+function nargisHideRetryStatusV1(){if(typeof document==='undefined')return;const node=document.getElementById('nargis-retry-status');if(node)node.hidden=true;}
 function nargisRecordRequestDiagnosticV1(entry){
  const row={at:new Date().toISOString(),...entry};
  if(typeof window!=='undefined'){
@@ -157,20 +160,22 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
      r=await fetch(url+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',...(requestSignal?{signal:requestSignal}:{})});
      raw=await r.text();
      try{data=raw?JSON.parse(raw):null}catch{}
-     nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1,scope:diagnosticScope||null,...(!r.ok?{errorCode:data?.error_code||data?.code||null,errorMessage:data?.message||data?.error_description||data?.error||(raw?raw.slice(0,240):'HTTP '+r.status)}:{})});
+     nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0].slice(0,120),method,durationMs:Date.now()-requestStarted,status:r.status,attempt:attempt+1,scope:diagnosticScope||null,requestId:r.headers.get('x-sb-request-id')||r.headers.get('sb-request-id')||null,...(!r.ok?{errorCode:data?.error_code||data?.code||null,errorMessage:data?.message||data?.error_description||data?.error||(raw?raw.slice(0,240):'HTTP '+r.status)}:{})});
     }catch(error){
      if(timeoutId)clearTimeout(timeoutId);
      if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);
      if(signal?.aborted&&!timedOut){const e=new Error('Request cancelled');e.name='AbortError';e.code='NARGIS_ABORTED';throw e;}
      nargisRecordRequestDiagnosticV1({endpoint:path.split('?')[0],method,durationMs:Date.now()-requestStarted,status:0,attempt:attempt+1,scope:diagnosticScope||null,errorCode:error?.name||'network',errorMessage:error?.message||String(error||'network error')});
      const retry=nargisShouldRetryRequest({method,path,idempotent,attempt,network:true});
-     if(!noRetry&&retry){attempt++;await nargisRetryDelay(attempt-1);continue;}
+     if(!noRetry&&retry){attempt++;nargisShowRetryStatusV1();await nargisRetryDelay(attempt-1);continue;}
+     nargisHideRetryStatusV1();
      const e=new Error(method==='GET'?'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.':'تعذر تأكيد نتيجة العملية. تحقق من حالتها قبل إعادة المحاولة.');
      e.code=error?.name==='TimeoutError'||error?.name==='AbortError'?'NARGIS_TIMEOUT':'NARGIS_NETWORK';throw e;
     }finally{if(timeoutId)clearTimeout(timeoutId);if(externalAbortHandler)signal.removeEventListener('abort',externalAbortHandler);}
     try{data=raw?JSON.parse(raw):null}catch{if(r.ok){const e=new Error('استجابة غير صالحة من الخادم. تحقق من حالة العملية.');e.code='NARGIS_BAD_RESPONSE';throw e;}}
     if(!r.ok){
-     if(!noRetry&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status})){attempt++;await nargisRetryDelay(attempt-1);continue;}
+     if(!noRetry&&nargisShouldRetryRequest({method,path,idempotent,attempt,status:r.status,code:data?.code||data?.error_code||''})){attempt++;nargisShowRetryStatusV1();await nargisRetryDelay(attempt-1);continue;}
+     nargisHideRetryStatusV1();
      const e=new Error('تعذر إتمام العملية ('+r.status+')');e.status=r.status;e.code=typeof data?.error_code==='string'?data.error_code:typeof data?.code==='string'?data.code:'';if(data?.message==='daily write limit exceeded')e.message='تم بلوغ الحد اليومي للنشر. حاول مرة أخرى غدًا.';throw e;
     }
     if(cacheTtl&&nargisCanStoreRequestCache(identity,requestIdentity(),requestEpoch,requestCacheEpoch))nargisStoreRequestCache(requestCache,cacheKey,{at:Date.now(),value:data});
@@ -240,7 +245,9 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   // The access token is still validated by Supabase RLS on every data request; this avoids a redundant /auth/v1/user waterfall.
   return session.user;
  }
- async function user({verify=false}={}){
+ async function user({verify=false,source='unspecified'}={}){
+  const lookupStarted=Date.now(),refreshAtStart=Boolean(refreshing);
+  const finishUserLookup=(status)=>{nargisRecordRequestDiagnosticV1({endpoint:'/auth/v1/user',method:'GET',durationMs:Date.now()-lookupStarted,status,attempt:1,scope:String(source||'unspecified').slice(0,48),refreshOverlap:refreshAtStart||Boolean(refreshing)});};
   const token=await access();
   if(!token||token!==session?.access_token)return null;
   // The authenticated session already carries its verified user; avoid a network lookup for UI reads.
@@ -251,11 +258,13 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
   const lookup={token,epoch,promise:null};
   lookup.promise=(async()=>{
    try{
-    const u=await request('/auth/v1/user',{token});
+    const u=await request('/auth/v1/user',{token,diagnosticScope:String(source||'unspecified').slice(0,48)});
+    finishUserLookup(200);
     if(epoch!==sessionEpoch||token!==session?.access_token)return null;
     if(u&&typeof u.id==='string'){sessionUserVerified=true;session.user=u;try{localStorage.setItem(sessionKey,JSON.stringify(session))}catch{}userCache={token,epoch,at:Date.now(),value:u};}
     return u;
    }catch(e){
+    finishUserLookup(Number(e.status)||0);
     if(e.status===401||e.status===403){if(epoch===sessionEpoch)save(null);return null}
     throw e;
    }finally{if(userLookup===lookup)userLookup=null}
