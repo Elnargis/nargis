@@ -327,16 +327,21 @@ try{session=JSON.parse(localStorage.getItem(sessionKey))}catch{}
  async function mfaAdminState(){
   const currentUser=await user();
   if(!currentUser?.id)return {isAdmin:false,aal:'aal1',verified:[]};
+  const token=session?.access_token,epoch=sessionEpoch,identity=identityEpoch;
+  const stable=()=>epoch===sessionEpoch&&identity===identityEpoch&&token===session?.access_token&&currentUser.id===session?.user?.id;
   const membership=await rest('admin_members',{select:'user_id',user_id:'eq.'+currentUser.id,limit:'1'});
+  if(!stable())throw Error('تغيرت جلسة الدخول أثناء فحص المصادقة');
   if(!Array.isArray(membership))throw Error('تعذر التحقق من عضوية الإدارة');
   if(!membership.length)return {isAdmin:false,aal:'aal1',verified:[]};
   const payload=await mfaFactors();
+  if(!stable())throw Error('تغيرت جلسة الدخول أثناء فحص المصادقة');
   if(!Array.isArray(payload?.all)&&!Array.isArray(payload?.totp))throw Error('تعذر قراءة عوامل المصادقة');
   const all=Array.isArray(payload?.all)?payload.all:[...payload.totp];
   const verified=all.filter(f=>f?.factor_type==='totp'&&f.status==='verified'&&validMfaFactorId(f.id))
    .map(f=>({id:f.id,friendly_name:typeof f.friendly_name==='string'?f.friendly_name.slice(0,80):'تطبيق المصادقة'}));
   return {isAdmin:true,aal:mfaTokenAal(),verified};
  }
+
  async function mfaEnroll(){return mfaRequest('/auth/v1/factors',{method:'POST',body:{factor_type:'totp',friendly_name:'Nargis Admin',issuer:'Nargis'}});}
  async function mfaChallenge(factorId){
   if(!validMfaFactorId(factorId))throw Error('معرّف عامل المصادقة غير صالح');
