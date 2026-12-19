@@ -52,12 +52,24 @@ const offerFields='id,business_id,title,description,price,old_price,starts_at,en
 const embedded='businesses!inner(id,name,area_id,category_id,public_phone,status)';
 const priceText=n=>n==null?'السعر عند التواصل':new Intl.NumberFormat('ar-EG',{maximumFractionDigits:2}).format(Number(n))+' ج.م';
 const kinds={product:'منتج',menu:'منيو',service:'خدمة'};
-function queryParams(type,{q='',area='all',cat='',offset=0,kind='',maxPrice=''}={}){
+function nargisApplyCursorParams(params,cursor,idField='id'){
+ if(!cursor||typeof cursor.created_at!=='string'||typeof cursor.id!=='string')return params;
+ const clauses=[];
+ if(params.and){const value=String(params.and);clauses.push(value.startsWith('(')&&value.endsWith(')')?value.slice(1,-1):value);}
+ if(params.or)clauses.push('or'+String(params.or));
+ if(clauses.length)params.and='('+clauses.join(',')+')';
+ params.or='(created_at.lt.'+cursor.created_at+',and(created_at.eq.'+cursor.created_at+','+idField+'.gt.'+cursor.id+'))';
+ delete params.offset;
+ return params;
+}
+function queryParams(type,{q='',area='all',cat='',offset=0,cursor=null,kind='',maxPrice=''}={}){
  const biz=type==='businesses',offer=type==='offers',p={select:biz?businessFields:(offer?offerFields:catalogFields)+','+embedded,status:'eq.approved',order:'created_at.desc,id.asc',limit:String(PAGE_SIZE),offset:String(Math.max(0,offset))};
  const prefix=biz?'':'businesses.';if(!biz)p['businesses.status']='eq.approved';p[prefix+'paused']='eq.false';p[prefix+'deleted_at']='is.null';if(area!=='all')p[prefix+'area_id']='eq.'+area;if(cat)p[prefix+'category_id']='eq.'+cat;
  if(!biz&&!offer){p.available='eq.true';if(kind)p.kind='eq.'+kind;}if(offer){const now=new Date().toISOString();p.starts_at='lte.'+now;p.ends_at='gt.'+now;}
  if(!biz&&maxPrice!==''&&Number.isFinite(Number(maxPrice))&&Number(maxPrice)>=0)p.price='lte.'+Number(maxPrice);
- const term=cleanSearch(q);if(term)Object.assign(p,smartSearchV51(q,[offer?'title':'name','description']));return p;
+ const term=cleanSearch(q);if(term)Object.assign(p,smartSearchV51(q,[offer?'title':'name','description']));
+ if(cursor)nargisApplyCursorParams(p,cursor,'id');
+ return p;
 }
 function itemCards(rows,type,{manage=false,review=false}={}){const offer=type==='offers';return rows.length?'<div class="feature-grid">'+rows.map(x=>`<article class="panel"><span class="tag">${offer?'عرض':esc(kinds[x.kind]||'منتج')}${x.businesses?' · '+esc(areaName(x.businesses.area_id)):''}</span><h2>${!manage&&!review?`<a href="#listing/${offer?'offer':'product'}/${esc(x.id)}">${esc(offer?x.title:x.name)}</a>`:esc(offer?x.title:x.name)}</h2><p>${esc(x.description)}</p><div class="price-line">${offer&&x.old_price!=null?`<del>${esc(priceText(x.old_price))}</del>`:''}<strong>${esc(priceText(x.price))}</strong></div>${offer?`<p class="muted">حتى ${esc(new Date(x.ends_at).toLocaleString('ar-EG'))}</p>`:''}${manage||review?`<p class="muted">${esc(names[x.status])}${!offer&&!x.available?' · غير متاح':''}</p>`:''}${x.businesses&&!manage&&!review?`<a class="btn secondary" href="#store/${esc(x.business_id)}">${esc(x.businesses.name)}</a>`:''}${manage&&x.status!=='suspended'?`<a class="btn secondary" href="#item/${type}/${esc(x.business_id)}/${esc(x.id)}">تعديل</a>`:''}${!manage&&!review?`<a class="btn secondary" href="#report/${offer?'offer_id':'catalog_id'}/${esc(x.id)}">إبلاغ</a>`:''}${review?`<div class="actions">${['approved','rejected','suspended'].filter(s=>s!==x.status).map(s=>`<button class="btn secondary" data-item-review="${esc(x.id)}" data-table="${type}" data-state="${s}">${names[s]}</button>`).join('')}</div>`:''}</article>`).join('')+'</div>':empty('مفيش نتائج','جرّب تغيير البحث أو المنطقة.');}
 function wireStores(){document.querySelectorAll('article.business').forEach(a=>{const fav=a.querySelector('[data-fav]'),edit=a.querySelector('a[href^="#edit/"]');const id=fav?.dataset.fav||edit?.getAttribute('href').split('/')[1];if(id&&!a.querySelector('a[href="#manage/'+id+'"],a[href="#store/'+id+'"]')){const link=document.createElement('a');link.className='btn secondary';link.href=edit?'#manage/'+id:'#store/'+id;link.textContent=edit?'إدارة المتجر':'عرض المتجر';a.append(link)}});}
