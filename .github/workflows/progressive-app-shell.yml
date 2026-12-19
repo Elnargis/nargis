@@ -79,8 +79,6 @@ jobs:
         run: node tests/browser/progressive-app-shell.browser.cjs
       - name: Verify resident/business data loading, guest smart ads, and browser cache isolation
         run: node tests/browser/data-loading.browser.cjs
-      - name: Verify resident data recovery and business startup in Chromium
-        run: node tests/browser/data-loading.browser.cjs
       - name: Profile role CSS usage and admin data startup in Chromium
         run: node tests/browser/role-performance.browser.cjs
       - name: Compare main vs. performance branch under 4G and 4x CPU
