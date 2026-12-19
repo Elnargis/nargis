@@ -3,10 +3,12 @@ name: NARGIS Security Baseline
 on:
   pull_request:
     branches:
-      - work/nargis-performance-repair-v1
+      - main
   push:
     branches:
-      - security/**
+      - main
+  schedule:
+    - cron: '23 4 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -19,10 +21,14 @@ concurrency:
 jobs:
   security:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out source (pinned action)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 22 (pinned action)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22
           cache: npm
