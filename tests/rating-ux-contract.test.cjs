@@ -34,17 +34,18 @@ test('rating replies and moderation invalidate only the affected public comments
  assert.match(ratings,/globalEpoch!==publicRatingCommentsCacheEpoch/);
 });
 
-test('rating moderation reads abort when their screen or route changes',()=>{
+test('rating feedback and quality metrics load in parallel with independent errors and route cancellation',()=>{
  assert.match(feedback,/new AbortController\(\)/);
- assert.match(feedback,/nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)/);
- assert.match(feedback,/nargisRatingQualityMetrics\(id,\{signal:controller\.signal\}\)/);
- assert.match(feedback,/const controller=new AbortController\(\);setMetrics/);
+ assert.match(feedback,/Promise\.all\(\[/);
+ assert.match(feedback,/settle\(window\.nargisRatingFeedback\(id,page\*25,\{signal:controller\.signal\}\)\)/);
+ assert.match(feedback,/settle\(window\.nargisRatingQualityMetrics\(id,\{signal:controller\.signal\}\)\)/);
+ assert.match(feedback,/setResult\(feedback\.error\?\{state:'error',rows:\[\]\}:feedback\.value\)/);
+ assert.match(feedback,/setMetrics\(quality\.error\?\{state:'error',rows:\[\]\}:quality\.value\)/);
  assert.match(feedback,/return\(\)=>controller\.abort\(\)/);
  assert.match(feedback,/response!=='saved'/);
  assert.match(feedback,/response==='signed-out'/);
  assert.match(feedback,/reviewDate\(row\.updated_at\)/);
 });
-
 test('resident cards distinguish rating loading and failure from a new unrated business',()=>{
  const shared=fs.readFileSync('src/resident-catalog-shared.jsx','utf8');
  const directory=fs.readFileSync('src/resident-directory-workspace.jsx','utf8');
