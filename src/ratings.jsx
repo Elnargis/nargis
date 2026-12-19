@@ -84,8 +84,8 @@ export function RatingPanel({business,ready}){
    const result=await window.nargisSubmitRating(business.id,stars,reason.trim());
    if(result==='signed-out'){setSignIn(true);setMessage('سجّل الدخول لتتمكن من إرسال تقييمك.');return}
    if(result!=='saved')throw Error('لم نتلقَّ تأكيدًا بحفظ التقييم. حاول مرة أخرى.');
-   setReason('');setStars(0);setOpen(false);setMessage('تم حفظ تقييمك بنجاح. يمكنك تحديثه بإرسال تقييم جديد، والتعليق لا يظهر للجمهور إلا بعد مراجعته واعتماده.');window.nargisSuccessV51?.('تم حفظ تقييمك');
-  }catch{setMessage('تعذر حفظ التقييم. تأكد من توثيق حسابك وأن النشاط متاح للتقييم، ثم حاول مرة أخرى.') }
+   setReason('');setStars(0);setOpen(false);setMessage('تم حفظ تقييمك بنجاح. يمكنك إرسال تقييم واحد لكل نشاط، والتعليق لا يظهر للجمهور إلا بعد مراجعته واعتماده.');window.nargisSuccessV51?.('تم حفظ تقييمك');
+  }catch(error){setMessage(error?.message||'تعذر حفظ التقييم. تأكد من توثيق حسابك وأن النشاط متاح للتقييم، ثم حاول مرة أخرى.') }
   finally{setBusy(false)}
  };
  return <section className="store-rating-panel">
