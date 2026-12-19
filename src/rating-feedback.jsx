@@ -11,16 +11,18 @@ export function RatingFeedback({role,ready,routeHash}){
  useEffect(()=>{setPage(0);setDrafts({});setNotice('');setSignIn(false)},[id]);
  useEffect(()=>{
   if(!ready)return;
-  const controller=new AbortController();setResult({state:'loading',rows:[]});
-  window.nargisRatingFeedback(id,page*25,{signal:controller.signal}).then(data=>{if(!controller.signal.aborted)setResult(data)}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setResult({state:'error',rows:[]})});
+  const controller=new AbortController();setResult({state:'loading',rows:[]});setMetrics({state:'loading',rows:[]});
+  const settle=promise=>Promise.resolve(promise).then(value=>({value}),error=>({error}));
+  Promise.all([
+   settle(window.nargisRatingFeedback(id,page*25,{signal:controller.signal})),
+   settle(window.nargisRatingQualityMetrics(id,{signal:controller.signal}))
+  ]).then(([feedback,quality])=>{
+   if(controller.signal.aborted)return;
+   setResult(feedback.error?{state:'error',rows:[]}:feedback.value);
+   setMetrics(quality.error?{state:'error',rows:[]}:quality.value);
+  });
   return()=>controller.abort();
  },[id,page,retry,ready]);
- useEffect(()=>{
-  if(!ready)return;
-  const controller=new AbortController();setMetrics({state:'loading',rows:[]});
-  window.nargisRatingQualityMetrics(id,{signal:controller.signal}).then(data=>{if(!controller.signal.aborted)setMetrics(data)}).catch(error=>{if(!controller.signal.aborted&&error?.name!=='AbortError'&&error?.code!=='NARGIS_ABORTED')setMetrics({state:'error',rows:[]})});
-  return()=>controller.abort();
- },[id,retry,ready]);
  const act=async(key,fn)=>{
   if(busy)return;setBusy(key);setNotice('');setSignIn(false);
   try{
