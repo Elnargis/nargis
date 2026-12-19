@@ -56,6 +56,7 @@ test('verified admin TOTP is challenged before React and legacy control routes l
   assert.match(mfaGate, /if\(state==='allow'\)return children/);
   assert.match(mfaGate, /window\.nargisAdminMfaChallenge\(selected\)/);
   assert.match(mfaGate, /window\.nargisAdminMfaVerify\(selected,challenge\.id,code\)/);
+  assert.match(mfaGate, /window\.dispatchEvent\(new Event\('hashchange'\)\)/);
   assert.match(mfaGate, /legacyMain\.style\.visibility=hidden\?'hidden':''/);
   assert.match(mfaGate, /routeHash==='#admin-security'/);
   assert.match(mfaGate, /لم نفتح صفحات الإدارة لأن حالة المصادقة الثنائية لم تُفحص بنجاح/);
