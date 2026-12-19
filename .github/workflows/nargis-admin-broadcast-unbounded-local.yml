@@ -68,7 +68,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           set -o pipefail
-          if ! supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor 2>&1 | tee /tmp/nargis-supabase-start.log; then
+          if ! supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,inbucket 2>&1 | tee /tmp/nargis-supabase-start.log; then
             echo "::error::Local Supabase startup or migration failed. Raw CLI output follows:"
             cat /tmp/nargis-supabase-start.log
             grep -E 'Applying migration|ERROR|Error|error|failed|Failed' /tmp/nargis-supabase-start.log | tail -n 40 || true
