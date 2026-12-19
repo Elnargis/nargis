@@ -55,6 +55,9 @@ test('verified admin TOTP is challenged before React and legacy control routes l
   assert.match(mfaGate, /result\.aal==='aal2'/);
   assert.match(mfaGate, /verified\.length===0/);
   assert.match(mfaGate, /checkedFor!==gateKey\|\|state==='checking'/);
+  assert.match(mfaGate, /if\(!active\|\|exempt\)return children/);
+  assert.match(mfaGate, /if\(!ready\|\|checkedFor!==gateKey\|\|state==='checking'\)/);
+  assert.match(mfaGate, /active&&!exempt&&\(!ready\|\|state!=='allow'/);
   assert.match(mfaGate, /sequence!==checkSequence\.current/);
   assert.match(mfaGate, /nargis-auth-session-updated/);
   assert.match(mfaGate, /if\(state==='allow'\)return children/);
